@@ -1166,11 +1166,11 @@ window.moSuaOnlineGiaoAnGA = async function(fileId, tenFile) {
     if (!fileId) return;
     let infoUser = window.layThongTinNguoiDangNhapGA();
     let low = String(tenFile || '').toLowerCase();
-    let urlSua = `https://docs.google.com/document/d/${encodeURIComponent(fileId)}/edit`;
+    let urlSua = `https://docs.google.com/document/d/${encodeURIComponent(fileId)}/edit?rm=minimal`;
     if (/\.xlsx?$/.test(low)) {
-        urlSua = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(fileId)}/edit`;
+        urlSua = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(fileId)}/edit?rm=minimal`;
     } else if (/\.pptx?$/.test(low)) {
-        urlSua = `https://docs.google.com/presentation/d/${encodeURIComponent(fileId)}/edit`;
+        urlSua = `https://docs.google.com/presentation/d/${encodeURIComponent(fileId)}/edit?rm=minimal`;
     }
 
     let w = Math.max(820, Math.round((window.screen.availWidth || 1280) * 0.9));
