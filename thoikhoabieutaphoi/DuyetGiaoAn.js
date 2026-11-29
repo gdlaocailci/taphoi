@@ -1173,28 +1173,36 @@ window.moSuaOnlineGiaoAnGA = async function(fileId, tenFile) {
         urlSua = `https://docs.google.com/presentation/d/${encodeURIComponent(fileId)}/edit`;
     }
 
-    let tabMoi = window.open('about:blank', '_blank');
+    let w = Math.max(820, Math.round((window.screen.availWidth || 1280) * 0.9));
+    let h = Math.max(600, Math.round((window.screen.availHeight || 800) * 0.88));
+    let left = Math.round(((window.screen.availWidth || 1280) - w) / 2);
+    let top = Math.round(((window.screen.availHeight || 800) - h) / 2);
+    let opts = `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no,resizable=yes,scrollbars=yes`;
+    let tabMoi = window.open('about:blank', 'suaGiaoAnOnlineGA', opts);
     let btn = document.getElementById('btnSuaOnlineGA');
     let txtGoc = btn ? btn.innerHTML : '✏️ Sửa online';
     if (btn) { btn.disabled = true; btn.innerHTML = 'Đang mở...'; }
 
     try {
-        if (infoUser.email && infoUser.email.includes('@')) {
-            await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
-                method: 'POST',
-                body: JSON.stringify({
-                    thaoTac: 'capQuyenSuaOnlineGiaoAn',
-                    fileId: fileId,
-                    emailTruyCap: infoUser.email
-                })
-            }, 1, 20000);
+        const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
+            method: 'POST',
+            body: JSON.stringify({
+                thaoTac: 'capQuyenSuaOnlineGiaoAn',
+                fileId: fileId,
+                emailTruyCap: infoUser.email || infoUser.maGV
+            })
+        }, 1, 20000);
+        const kq = await phanHoi.json();
+        if (!kq || kq.trangThai !== 'thanh_cong') {
+            throw new Error((kq && kq.thongBao) ? kq.thongBao : 'Không thể mở quyền chỉnh sửa trên Drive.');
         }
-    } catch (e) {
-        console.warn('Không thể tự cấp quyền sửa trước khi mở:', e);
-    } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = txtGoc; }
         if (tabMoi) tabMoi.location.href = urlSua;
         else window.open(urlSua, '_blank', 'noopener');
+    } catch (e) {
+        if (tabMoi) tabMoi.close();
+        alert('⚠️ ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = txtGoc; }
     }
 };
 
