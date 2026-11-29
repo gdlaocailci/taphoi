@@ -64,6 +64,25 @@
             });
         }
 
+        // Tổng hợp sẵn số lượng lớp theo khối để AI không phải tự đếm/cộng nhẩm
+        const dsLopHienThi = dsLop.filter(Boolean);
+        const theoKhoi = {};
+        dsLopHienThi.forEach(tenLop => {
+            const m = String(tenLop).trim().match(/^(\d+)/);
+            const khoi = m ? `Khối ${m[1]}` : 'Khác';
+            if (!theoKhoi[khoi]) theoKhoi[khoi] = [];
+            theoKhoi[khoi].push(tenLop);
+        });
+        const dongTheoKhoi = Object.keys(theoKhoi)
+            .sort((a, b) => {
+                const na = parseInt(a.replace(/\D/g, ''), 10);
+                const nb = parseInt(b.replace(/\D/g, ''), 10);
+                if (!isNaN(na) && !isNaN(nb)) return na - nb;
+                return a.localeCompare(b, 'vi');
+            })
+            .map(k => `- ${k}: ${theoKhoi[k].length} lớp (${theoKhoi[k].join(', ')})`)
+            .join('\n');
+
         const rows = Array.from(document.querySelectorAll('#vungHienThiDuLieu tr'));
         let curThu = '';
         let curBuoi = '';
@@ -134,11 +153,15 @@
         if (locLop) ketQua += ` | Đang lọc Lớp: ${locLop}`;
         ketQua += '\n';
 
+        if (dsLopHienThi.length > 0) {
+            ketQua += `\n[Tổng hợp số lớp trên TKB đang hiển thị]\n- Tổng số lớp: ${dsLopHienThi.length} lớp\n`;
+            if (dongTheoKhoi) ketQua += `${dongTheoKhoi}\n`;
+        }
         if (canhBaoLop.length > 0) ketQua += `\n[Tình trạng số tiết các lớp]\n${canhBaoLop.join('\n')}\n`;
         if (tomTatGV) ketQua += `\n[Tổng hợp số tiết theo Giáo viên đang hiển thị]\n${tomTatGV}\n`;
         if (chiTietTheoTiet.length > 0) ketQua += `\n[Chi tiết từng tiết học]\n${chiTietTheoTiet.join('\n')}`;
 
-        return ketQua.slice(0, 30000);
+        return ketQua.slice(0, 80000);
     }
 
     // 2. Bộ đọc tổng quát cho Sổ đầu bài, Thống kê, Chuyên cần và các Modal đang mở
@@ -166,7 +189,7 @@
 
         const noiDungBang = blocks.join('\n\n');
         const vanBanBoSung = noiDungBang || (container.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
-        return `MÀN HÌNH: ${tieuDe}\n${vanBanBoSung}`.slice(0, 30000);
+        return `MÀN HÌNH: ${tieuDe}\n${vanBanBoSung}`.slice(0, 80000);
     }
 
     function layFileIdModalDangMo() {
@@ -306,7 +329,7 @@
 
                 <div id="noiDungChatAI" class="flex-1 p-3 overflow-y-auto space-y-2.5 bg-slate-50 text-sm">
                     <div class="bg-blue-50 border border-blue-200 text-slate-700 p-2.5 rounded-xl text-xs leading-relaxed">
-                        Xin chào! Tôi có thể đọc dữ liệu trên màn hình đang mở, ghi nhớ mạch trò chuyện nối tiếp, hoặc bạn bấm biểu tượng <b>ghim đính kèm</b> để tải lên file <b>Excel, PDF, Ảnh, TXT/CSV</b> cùng đối chiếu nhé.
+                        Xin chào! Tôi có thể đọc dữ liệu trên màn hình đang mở, ghi nhớ mạch trò chuyện nối tiếp, hoặc bạn có thể <b>dán trực tiếp bảng dữ liệu / ảnh chụp màn hình (Ctrl+V)</b> vào ô nhập, hay bấm <b>ghim đính kèm</b> file <b>Excel, PDF, Ảnh, TXT/CSV</b>.
                     </div>
                 </div>
 
@@ -317,15 +340,15 @@
 
                 <form id="formGuiCauHoiAI" class="p-2.5 bg-white border-t border-slate-200">
                     <input id="inputFileAI" type="file" accept=".pdf,.xlsx,.docx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden">
-                    <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-300 rounded-full px-2 py-1 shadow-inner focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-white transition-all">
+                    <div class="flex items-end gap-1.5 bg-slate-100 border border-slate-300 rounded-2xl px-2 py-1.5 shadow-inner focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-white transition-all">
                         <button id="btnChonFileAI" type="button" title="Đính kèm tệp (Excel, PDF, Ảnh, TXT)"
                             class="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-[#0b5394] hover:bg-slate-200/70 rounded-full cursor-pointer transition-colors flex-none">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
                             </svg>
                         </button>
-                        <input id="inputCauHoiAI" type="text" placeholder="Đặt câu hỏi nối tiếp" autocomplete="off"
-                            class="flex-1 min-w-0 bg-transparent px-1 py-1 text-sm text-slate-800 placeholder-slate-500 focus:outline-none">
+                        <textarea id="inputCauHoiAI" rows="1" placeholder="Đặt câu hỏi hoặc dán dữ liệu/ảnh..."
+                            class="flex-1 min-w-0 bg-transparent px-1 py-1 text-sm text-slate-800 placeholder-slate-500 focus:outline-none resize-none max-h-32 overflow-y-auto leading-snug"></textarea>
                         <button id="btnGuiAI" type="submit" title="Gửi câu hỏi"
                             class="w-8 h-8 flex items-center justify-center bg-[#0b5394] hover:bg-[#1e70b8] text-white rounded-full cursor-pointer disabled:opacity-50 flex-none transition-colors">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
@@ -353,6 +376,46 @@
         const tenTep = document.getElementById('tenTepDinhKemAI');
         const btnXoaTep = document.getElementById('btnXoaTepAI');
         const btnMoiHoiThoai = document.getElementById('btnMoiHoiThoaiAI');
+
+        function tuDongGianOInput() {
+            input.style.height = 'auto';
+            input.style.height = `${Math.min(input.scrollHeight, 128)}px`;
+        }
+
+        input.addEventListener('input', tuDongGianOInput);
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    document.getElementById('btnGuiAI')?.click();
+                }
+            }
+        });
+
+        input.addEventListener('paste', async (e) => {
+            const items = Array.from(e.clipboardData?.items || []);
+            const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+            if (imgItem) {
+                e.preventDefault();
+                const blob = imgItem.getAsFile();
+                if (!blob) return;
+                const ext = (blob.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '');
+                const file = new File([blob], `anh_dan_${Date.now()}.${ext}`, { type: blob.type || 'image/png' });
+                try {
+                    tepDangChon = await docTepDinhKem(file);
+                    tenTep.textContent = `📎 ${tepDangChon.tenFile}`;
+                    vungTep.classList.remove('hidden');
+                    input.focus();
+                } catch (err) {
+                    alert(err.message || 'Không thể đọc ảnh vừa dán.');
+                }
+                return;
+            }
+            setTimeout(tuDongGianOInput, 0);
+        });
 
         const KHOA_VI_TRI_AI = 'TRO_LY_AI_VI_TRI_NUT';
         const KHOA_VI_TRI_KHUNG_AI = 'TRO_LY_AI_VI_TRI_KHUNG';
@@ -644,7 +707,7 @@
                 vungTep.classList.add('hidden');
                 khungTin.innerHTML = `
                     <div class="bg-blue-50 border border-blue-200 text-slate-700 p-2.5 rounded-xl text-xs leading-relaxed">
-                        Đã bắt đầu cuộc trò chuyện mới! Hãy đặt câu hỏi hoặc bấm biểu tượng <b>ghim</b> để đính kèm tệp nhé.
+                        Đã bắt đầu cuộc trò chuyện mới! Hãy đặt câu hỏi, dán trực tiếp dữ liệu/ảnh hoặc bấm biểu tượng <b>ghim</b> để đính kèm tệp nhé.
                     </div>
                 `;
                 input.focus();
@@ -810,6 +873,7 @@
                 : cauHoi;
 
             input.value = '';
+            tuDongGianOInput();
             tepDangChon = null;
             inputFile.value = '';
             vungTep.classList.add('hidden');
@@ -829,8 +893,8 @@
                     : '';
                 const nguCanhManHinh = layNguCanhTrangHienTai();
                 const nguCanhGui = lichSuText
-                    ? `${lichSuText}\n\n${nguCanhManHinh}`.slice(0, 35000)
-                    : nguCanhManHinh;
+                    ? `${nguCanhManHinh.slice(0, 80000)}\n\n${lichSuText}`
+                    : nguCanhManHinh.slice(0, 80000);
 
                 const phanHoi = await fetch(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
                     method: 'POST',
