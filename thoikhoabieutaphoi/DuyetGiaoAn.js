@@ -398,6 +398,29 @@ window.kichHoatTaiGiaoAn1Cham = function(tuanSo, maGV, fileIdCu = '') {
         fileIdCu: fileIdCu || ''
     };
 
+    if (!_nguCanhTaiLenGA.fileIdCu && Array.isArray(window.duLieuGiaoAnToanCuc)) {
+        let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maDung) : String(maDung).toLowerCase();
+        let dsCu = [];
+        let tapFileId = new Set();
+        [...window.duLieuGiaoAnToanCuc]
+            .sort((a, b) => (parseInt(b.tuan, 10) || 0) - (parseInt(a.tuan, 10) || 0))
+            .forEach(g => {
+                let gaNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(g.maGV) : String(g.maGV || '').toLowerCase();
+                if (gaNorm === maNorm && g.fileId && !tapFileId.has(g.fileId)) {
+                    tapFileId.add(g.fileId);
+                    dsCu.push(g);
+                }
+            });
+        if (dsCu.length > 0) {
+            window.moModalChonNguonGiaoAnGA(_nguCanhTaiLenGA, dsCu);
+            return;
+        }
+    }
+
+    window.moHopChonFileGiaoAnTuMayGA();
+};
+
+window.moHopChonFileGiaoAnTuMayGA = function() {
     let inp = document.getElementById('inputFileGiaoAn1Cham');
     if (!inp) {
         window.khoiTaoDOMDuyetGiaoAn();
@@ -407,6 +430,43 @@ window.kichHoatTaiGiaoAn1Cham = function(tuanSo, maGV, fileIdCu = '') {
         inp.value = '';
         inp.click();
     }
+};
+
+window.moModalChonNguonGiaoAnGA = function(ctx, dsGiaoAnCu) {
+    let cu = document.getElementById('modalChonNguonGiaoAnGA');
+    if (cu) cu.remove();
+
+    let listHtml = dsGiaoAnCu.map(g => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition">
+            <div class="min-w-0">
+                <div class="text-xs font-extrabold text-blue-900 truncate" title="${String(g.tenFile || '').replace(/"/g, '&quot;')}">${g.tenFile}</div>
+                <div class="text-[11px] text-slate-500 font-semibold">Đã tải ở Tuần ${g.tuan}</div>
+            </div>
+            <button type="button" onclick="dungLaiGiaoAnChoTuanGA('${String(g.fileId).replace(/'/g, "\\'")}', '${String(g.tenFile || '').replace(/'/g, "\\'")}', [${ctx.tuan}], '${String(ctx.maGV).replace(/'/g, "\\'")}', '${String(ctx.tenGV).replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded shadow cursor-pointer flex-none">Dùng lại</button>
+        </div>
+    `).join('');
+
+    let modal = document.createElement('div');
+    modal.id = 'modalChonNguonGiaoAnGA';
+    modal.className = 'fixed inset-0 z-[10040] bg-black/50 flex items-center justify-center p-3 font-sans';
+    modal.onclick = () => modal.remove();
+    modal.innerHTML = `
+        <div class="bg-white w-full max-w-md rounded-xl shadow-2xl border border-slate-300 overflow-hidden" onclick="event.stopPropagation()">
+            <div class="bg-blue-900 text-white px-4 py-2.5 flex items-center justify-between">
+                <span class="font-extrabold text-sm">Tải giáo án Tuần ${ctx.tuan}</span>
+                <button type="button" onclick="document.getElementById('modalChonNguonGiaoAnGA')?.remove()" class="text-white/80 hover:text-white text-xl font-bold leading-none cursor-pointer">&times;</button>
+            </div>
+            <div class="p-4 space-y-3">
+                <button type="button" onclick="document.getElementById('modalChonNguonGiaoAnGA')?.remove(); moHopChonFileGiaoAnTuMayGA()" class="w-full py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-lg shadow cursor-pointer flex items-center justify-center gap-2">
+                    <span>📤 Tải file mới từ máy tính</span>
+                </button>
+                <div class="border-t border-slate-200 pt-3">
+                    <div class="text-xs font-extrabold text-slate-700 uppercase mb-2">Hoặc dùng lại giáo án đã tải (không tạo file rác):</div>
+                    <div class="max-h-60 overflow-y-auto space-y-2">${listHtml}</div>
+                </div>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
 };
 
 async function xuLyChonFileGiaoAn1Cham(event) {
@@ -892,11 +952,15 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800"><b>Nhận xét chung của BGH:</b><br>${ga.nhanXetChung}</div>` : '');
 
     let dangCanSua = (ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA');
+    let coTheSuaOnline = /\.(docx?|xlsx?|pptx?)$/i.test(String(ga.tenFile || '').trim());
+    let nutSuaOnline = coTheSuaOnline ? `<button type="button" id="btnSuaOnlineGA" onclick="moSuaOnlineGiaoAnGA('${String(ga.fileId || '').replace(/'/g, "\\'")}', '${String(ga.tenFile || '').replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition" title="Mở trình soạn thảo trực tuyến để sửa nhanh, sau đó quay lại bấm Đã điều chỉnh">✏️ Sửa online</button>` : '';
     let nutDaDieuChinh = dangCanSua ? `<button type="button" id="btnBaoDaSuaGA" onclick="baoDaDieuChinhGiaoAn('${ga.id.replace(/'/g, "\\'")}', '${String(monFocus || '').replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition" title="Bấm sau khi đã sửa trực tiếp file trên Drive">✓ Đã điều chỉnh</button>` : '';
     let htmlNutNguoiTai = laNguoiTai ? `
         <div class="mt-3 pt-3 border-t border-slate-200 flex flex-wrap gap-2">
+            ${nutSuaOnline}
             ${nutDaDieuChinh}
-            <button type="button" onclick="kichHoatTaiGiaoAn1Cham(${ga.tuan}, '${String(ga.maGV).replace(/'/g, "\\'")}', '${String(ga.fileId).replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Sửa / Thay file</button>
+            <button type="button" onclick="kichHoatDungChoTuanKhacGA('${String(ga.fileId || '').replace(/'/g, "\\'")}', '${String(ga.tenFile || '').replace(/'/g, "\\'")}', ${ga.tuan}, '${String(ga.maGV).replace(/'/g, "\\'")}', '${String(ga.tenGV || ga.maGV).replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition" title="Áp dụng giáo án này cho các tuần khác mà không cần tải lại file">📋 Dùng tuần khác</button>
+            <button type="button" onclick="kichHoatTaiGiaoAn1Cham(${ga.tuan}, '${String(ga.maGV).replace(/'/g, "\\'")}', '${String(ga.fileId).replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Thay file</button>
             <button type="button" onclick="xoaGiaoAn1Cham('${ga.id.replace(/'/g, "\\'")}')" class="py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Xóa</button>
         </div>` : '';
 
@@ -1098,6 +1162,113 @@ window.luuPheDuyetGiaoAn = async function(giaoAnId) {
     }
 };
 
+window.moSuaOnlineGiaoAnGA = async function(fileId, tenFile) {
+    if (!fileId) return;
+    let infoUser = window.layThongTinNguoiDangNhapGA();
+    let low = String(tenFile || '').toLowerCase();
+    let urlSua = `https://docs.google.com/document/d/${encodeURIComponent(fileId)}/edit`;
+    if (/\.xlsx?$/.test(low)) {
+        urlSua = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(fileId)}/edit`;
+    } else if (/\.pptx?$/.test(low)) {
+        urlSua = `https://docs.google.com/presentation/d/${encodeURIComponent(fileId)}/edit`;
+    }
+
+    let tabMoi = window.open('about:blank', '_blank');
+    let btn = document.getElementById('btnSuaOnlineGA');
+    let txtGoc = btn ? btn.innerHTML : '✏️ Sửa online';
+    if (btn) { btn.disabled = true; btn.innerHTML = 'Đang mở...'; }
+
+    try {
+        if (infoUser.email && infoUser.email.includes('@')) {
+            await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
+                method: 'POST',
+                body: JSON.stringify({
+                    thaoTac: 'capQuyenSuaOnlineGiaoAn',
+                    fileId: fileId,
+                    emailTruyCap: infoUser.email
+                })
+            }, 1, 20000);
+        }
+    } catch (e) {
+        console.warn('Không thể tự cấp quyền sửa trước khi mở:', e);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = txtGoc; }
+        if (tabMoi) tabMoi.location.href = urlSua;
+        else window.open(urlSua, '_blank', 'noopener');
+    }
+};
+
+window.kichHoatDungChoTuanKhacGA = function(fileIdGoc, tenFileGoc, tuanGoc, maGV, tenGV) {
+    let goiY = String((parseInt(tuanGoc, 10) || 1) + 1);
+    let nhap = prompt(`Nhập số tuần muốn dùng chung giáo án "${tenFileGoc}"\n(Có thể nhập nhiều tuần cách nhau dấu phẩy, VD: 14, 15):`, goiY);
+    if (!nhap) return;
+    let dsTuan = nhap.split(/[,;\s]+/)
+        .map(s => parseInt(s.replace(/\D/g, ''), 10))
+        .filter(n => n > 0 && n !== parseInt(tuanGoc, 10));
+    dsTuan = Array.from(new Set(dsTuan));
+    if (dsTuan.length === 0) return alert('⚠️ Vui lòng nhập số tuần hợp lệ khác tuần hiện tại.');
+    window.dungLaiGiaoAnChoTuanGA(fileIdGoc, tenFileGoc, dsTuan, maGV, tenGV);
+};
+
+window.dungLaiGiaoAnChoTuanGA = async function(fileIdGoc, tenFileGoc, dsTuanDich, maGV, tenGV) {
+    let modalChon = document.getElementById('modalChonNguonGiaoAnGA');
+    if (modalChon) modalChon.remove();
+    _nguCanhTaiLenGA = null;
+
+    let thongBao = document.getElementById('thongBaoTaiGiaoAnDangChay');
+    if (!thongBao) {
+        thongBao = document.createElement('div');
+        thongBao.id = 'thongBaoTaiGiaoAnDangChay';
+        thongBao.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 bg-blue-900 text-white px-5 py-3 rounded-xl shadow-2xl z-[10050] flex items-center gap-3 font-bold text-sm';
+        document.body.appendChild(thongBao);
+    }
+    thongBao.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang gắn giáo án cho Tuần ${dsTuanDich.join(', ')}...</span>`;
+    thongBao.classList.remove('hidden');
+
+    try {
+        let dsMonTheoTuan = {};
+        dsTuanDich.forEach(t => {
+            dsMonTheoTuan[String(t)] = window.layDanhSachMonPhanCongCuaGvTheoTuan(maGV, t).map(x => x.mon);
+        });
+        const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
+            method: 'POST',
+            body: JSON.stringify({
+                thaoTac: 'dungLaiGiaoAnChoTuanKhac',
+                namHoc: window.layNamHocHienTaiGA(),
+                maGV: maGV,
+                tenGV: tenGV,
+                fileIdGoc: fileIdGoc,
+                tenFileGoc: tenFileGoc,
+                dsTuanDich: dsTuanDich,
+                dsMonTheoTuan: dsMonTheoTuan,
+                emailTruyCap: window.layThongTinNguoiDangNhapGA().email || maGV
+            })
+        }, 2, 30000);
+        const kq = await phanHoi.json();
+
+        if (kq && kq.trangThai === 'thanh_cong' && Array.isArray(kq.danhSachMoi)) {
+            kq.danhSachMoi.forEach(gaMoi => {
+                let idx = window.duLieuGiaoAnToanCuc.findIndex(g => g.id === gaMoi.id);
+                if (idx !== -1) window.duLieuGiaoAnToanCuc[idx] = gaMoi;
+                else window.duLieuGiaoAnToanCuc.push(gaMoi);
+            });
+            if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function' && !document.getElementById('khungSoDauBai')?.classList.contains('hidden')) {
+                thucThiKetXuatSoDauBaiLenLuoi();
+            }
+            if (!document.getElementById('khungDuyetGiaoAn')?.classList.contains('hidden')) {
+                window.napBoLocTuanDuyetGA();
+                window.ketXuatBangDuyetGiaoAn();
+            }
+        } else {
+            throw new Error((kq && kq.thongBao) ? kq.thongBao : 'Không thể gắn giáo án cho tuần khác.');
+        }
+    } catch (err) {
+        alert('⚠️ Lỗi dùng lại giáo án: ' + err.message);
+    } finally {
+        thongBao.classList.add('hidden');
+    }
+};
+
 window.baoDaDieuChinhGiaoAn = async function(giaoAnId, monFocus = '') {
     let infoUser = window.layThongTinNguoiDangNhapGA();
     let btn = document.getElementById('btnBaoDaSuaGA');
@@ -1115,6 +1286,12 @@ window.baoDaDieuChinhGiaoAn = async function(giaoAnId, monFocus = '') {
         }, 2, 30000);
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.giaoAn) {
+            let fId = kq.giaoAn.fileId;
+            if (fId) {
+                if (window.boNhoNoiDungGiaoAn) delete window.boNhoNoiDungGiaoAn[fId];
+                if (window._boNhoPhanTichPdfGA) delete window._boNhoPhanTichPdfGA[fId];
+                if (typeof window.xoaCacheNoiDungGA_IDB === 'function') window.xoaCacheNoiDungGA_IDB(fId);
+            }
             let idx = window.duLieuGiaoAnToanCuc.findIndex(g => g.id === kq.giaoAn.id);
             if (idx !== -1) window.duLieuGiaoAnToanCuc[idx] = kq.giaoAn;
             if (document.getElementById('modalXemDuyetGiaoAn')) {
