@@ -105,6 +105,7 @@
         taiTepBcao: function(tdtai, khiTcong, khiLoi) { this.yeucauApi("taitepbcao", { tdtai: tdtai }, khiTcong, khiLoi); },
         xoaTepBcao: function(tdtai, khiTcong, khiLoi) { this.yeucauApi("xoatepbcao", { tdtai: tdtai }, khiTcong, khiLoi); },
         hoiDapAi: function(cauHoi, khiTcong, khiLoi) { this.yeucauApi("hoidapai", { cauhoi: cauHoi }, khiTcong, khiLoi); },
+        hoiTroLyAi: function(tdtai, khiTcong, khiLoi) { this.yeucauApi("hoitrolyai", tdtai, khiTcong, khiLoi); },
         ghiKetQuaThop: function(dl, khiTcong, khiLoi) { this.yeucauApi("ghiketquathop", { dldeu: dl }, khiTcong, khiLoi); },
         ghiNhatKy: function(tk, khiTcong, khiLoi) { this.yeucauApi("ghinhatky", { taikhoan: tk }, khiTcong, khiLoi); },
         layDlLichSu: function(khiTcong, khiLoi) { this.yeucauApi("laydllichsu", {}, khiTcong, khiLoi); },
@@ -2572,6 +2573,9 @@ $(document).on('click', '#tabNhacBaoCao', () => {
     });
   */
 })();
+</script>
+<script>
+  document.write('<script src="PGV_TroLyAI.js?v=' + new Date().getTime() + '"><\/script>');
 </script>
 </body>
 </html>
