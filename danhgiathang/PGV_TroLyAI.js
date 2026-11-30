@@ -692,7 +692,22 @@
             }
         });
 
+        function lamSachKyHieuKyThuat(vanBan) {
+            return String(vanBan || '')
+                .replace(/\$\\rightarrow\$|\\rightarrow/g, '→')
+                .replace(/\$\\leftarrow\$|\\leftarrow/g, '←')
+                .replace(/\$\\leftrightarrow\$|\\leftrightarrow/g, '↔')
+                .replace(/\$\\Rightarrow\$|\\Rightarrow/g, '⇒')
+                .replace(/\$\\geq?\$|\\geq?/g, '≥')
+                .replace(/\$\\leq?\$|\\leq?/g, '≤')
+                .replace(/\$\\times\$|\\times/g, '×')
+                .replace(/\$\\approx\$|\\approx/g, '≈')
+                .replace(/\$\\neq\$|\\neq/g, '≠')
+                .replace(/\$([^$\n]{1,40})\$/g, '$1');
+        }
+
         function dinhDangTraLoiDep(vanBan) {
+            vanBan = lamSachKyHieuKyThuat(vanBan);
             let safe = String(vanBan || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             return safe.split('\n').map(line => {
                 let s = line.trim();
@@ -736,7 +751,7 @@
                 div.appendChild(footerEl);
                 div._ndEl = ndEl;
                 div._footerEl = footerEl;
-                div._rawText = String(noiDung || '');
+                div._rawText = lamSachKyHieuKyThuat(noiDung);
             }
             khungTin.appendChild(div);
             khungTin.scrollTop = khungTin.scrollHeight;
@@ -746,7 +761,7 @@
         function capNhatTraLoi(div, noiDung, choCopy, dinhDang) {
             if (!div._ndEl) { div.textContent = String(noiDung || ''); return; }
             div._ndEl.innerHTML = dinhDang ? dinhDangTraLoiDep(noiDung) : String(noiDung || '');
-            div._rawText = String(noiDung || '');
+            div._rawText = lamSachKyHieuKyThuat(noiDung);
             if (div._footerEl) div._footerEl.style.display = (choCopy && div._rawText.trim()) ? 'block' : 'none';
         }
 
