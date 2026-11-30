@@ -789,16 +789,13 @@
             dangTraLoi = true;
             document.getElementById('btnGuiAI').disabled = true;
 
-            const lichSuGanDay = lichSuHoiThoai.slice(-10);
-            const lichSuText = lichSuGanDay.length > 0
-                ? `[Lịch sử hội thoại gần đây]\n` + lichSuGanDay.map(m => `${m.vaiTro === 'user' ? 'Người dùng' : 'Trợ lý'}: ${m.noiDung}`).join('\n').slice(-10000)
-                : '';
-            const nguCanhManHinh = layNguCanhTrangHienTai();
-            const nguCanhGui = lichSuText ? `${nguCanhManHinh}\n\n${lichSuText}` : nguCanhManHinh;
+            const lichSuGanDay = lichSuHoiThoai.slice(-12);
+            const nguCanhGui = layNguCanhTrangHienTai();
 
             window.khachApi.hoiTroLyAi({
                 cauHoi: cauHoi,
                 nguCanh: nguCanhGui,
+                lichSuHoiThoai: lichSuGanDay,
                 tepDinhKem: tepGui,
                 urlMinhChung: layThongTinMinhChungDangMo()
             }, function (kq) {
