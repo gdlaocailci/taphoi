@@ -39,6 +39,46 @@
     white-space: nowrap;
   }
 
+  /* Điểm nhấn cho cột tháng đang được xếp hạng & hiển thị điểm góc trên ô báo cáo */
+  th.th-thang-bam-duoc-bcao {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.2s ease;
+  }
+  th.th-thang-bam-duoc-bcao:hover:not(.cot-thang-hien-tai-bcao-th) {
+    background-color: #0b5ed7 !important;
+  }
+  th.cot-thang-hien-tai-bcao-th {
+    background-color: #ffc107 !important;
+    color: #000 !important;
+    border-bottom: 2px solid #d39e00 !important;
+  }
+  td.cot-thang-hien-tai-bcao {
+    background-color: #fff8e1 !important;
+    border-left: 2px solid #ffc107 !important;
+    border-right: 2px solid #ffc107 !important;
+  }
+  .pgv-bcao-cell-has-score {
+    position: relative;
+    padding-top: 22px !important;
+  }
+  .pgv-bcao-diem-badge {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: #e7f1ff;
+    color: #0d6efd;
+    border: 1px solid #b6d4fe;
+    pointer-events: none;
+    z-index: 2;
+    white-space: nowrap;
+  }
+
   /* Trên máy tính (Desktop >= 769px): Toàn bộ dàn ngang 1 hàng hoàn chỉnh */
   @media (min-width: 769px) {
     .pgv-header-top {
@@ -138,18 +178,18 @@
           <tr>
             <th class="text-center align-middle" style="width: 50px; min-width: 50px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">#</th>
             <th class="text-center align-middle" style="min-width: 180px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">Họ và tên</th> 
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T7</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T8</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T9</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T10</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T11</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T12</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T1</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T2</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T3</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T4</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T5</th>
-            <th class="text-center align-middle" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;">T6</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="7" onclick="doiThangSapXepBcao(7)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 7">T7</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="8" onclick="doiThangSapXepBcao(8)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 8">T8</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="9" onclick="doiThangSapXepBcao(9)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 9">T9</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="10" onclick="doiThangSapXepBcao(10)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 10">T10</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="11" onclick="doiThangSapXepBcao(11)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 11">T11</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="12" onclick="doiThangSapXepBcao(12)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 12">T12</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="1" onclick="doiThangSapXepBcao(1)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 1">T1</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="2" onclick="doiThangSapXepBcao(2)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 2">T2</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="3" onclick="doiThangSapXepBcao(3)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 3">T3</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="4" onclick="doiThangSapXepBcao(4)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 4">T4</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="5" onclick="doiThangSapXepBcao(5)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 5">T5</th>
+            <th class="text-center align-middle th-thang-bam-duoc-bcao" data-thang="6" onclick="doiThangSapXepBcao(6)" style="min-width: 90px; position: sticky; top: 0; z-index: 10; background-color: #0d6efd !important; color: white !important;" title="Bấm để xếp từ cao xuống thấp theo Tháng 6">T6</th>
           </tr>
         </thead>
         <tbody>
@@ -168,6 +208,37 @@
           let chul = toanchu.replace(/\[FILE:(.+?)\|([^\]]+)\]/g, function(khop, ten, ddan) { cactep.push({ tentep: ten, duongd: ddan }); return ""; });
           return { chu: chul.trim(), tepdinhk: cactep };
       };
+  }
+
+  window.thangDangSapXepBcao = null;
+  window._daThuTaiThopChoBcao = false;
+
+  function doiThangSapXepBcao(thang) {
+    let thangSo = parseInt(thang, 10);
+    if (!isNaN(thangSo)) {
+      window.thangDangSapXepBcao = thangSo;
+    }
+    veBangBcao();
+  }
+
+  function phanTichKetQuaThangBcao(chuoiKq) {
+    if (!chuoiKq || typeof chuoiKq !== 'string') return { rank: 0, diem: null };
+    let txt = chuoiKq.toLowerCase().trim();
+    if (txt === "" || txt === "-" || txt.includes("chưa đánh giá")) return { rank: 0, diem: null };
+
+    let rank = 0;
+    if (txt.includes("xuất sắc")) rank = 4;
+    else if (txt.includes("tốt")) rank = 3;
+    else if (txt.includes("chưa hoàn thành")) rank = 1;
+    else if (txt.includes("hoàn thành")) rank = 2;
+
+    let diem = null;
+    let match = txt.match(/([-+]?\d+([.,]\d+)?)/);
+    if (match) {
+      let so = parseFloat(match[1].replace(',', '.'));
+      if (!isNaN(so)) diem = so;
+    }
+    return { rank: rank, diem: diem };
   }
 
   function taidlBcao(batbuoc = false, amtham = false) {
@@ -194,19 +265,90 @@
     if (!Array.isArray(dlBcaoGoc)) dlBcaoGoc = [];
     const nchon = $('#locNamBcao').val(), tb = $('#bangBcao tbody').empty();
     if (!nchon) { tb.append('<tr><td colspan="14" class="text-center text-muted py-4">Vui lòng chọn Năm học.</td></tr>'); return; }
+
+    // Nếu dữ liệu tổng hợp (chứa điểm) chưa được tải, tự động tải ngầm 1 lần nếu API sẵn sàng
+    if ((!Array.isArray(window.dlThopGoc) || window.dlThopGoc.length === 0) && !window._daThuTaiThopChoBcao && typeof khachApi !== 'undefined' && typeof khachApi.layDlThop === 'function') {
+      window._daThuTaiThopChoBcao = true;
+      khachApi.layDlThop(function(kqThop) {
+        let dltThop = Array.isArray(kqThop) ? kqThop : (kqThop && kqThop.dliu ? kqThop.dliu : null);
+        if (Array.isArray(dltThop) && dltThop.length > 0) {
+          window.dlThopGoc = dltThop;
+          veBangBcao();
+        }
+      }, function() {});
+    }
+
+    // Tạo bản đồ điểm theo từng cán bộ và từng tháng từ dữ liệu tổng hợp
+    let mapDiemThop = {};
+    if (Array.isArray(window.dlThopGoc)) {
+      window.dlThopGoc.forEach(r => {
+        if (!r || String(r[2]) !== String(nchon) || !r[0]) return;
+        let tenKey = String(r[0]).trim().toLowerCase();
+        let mt = parseInt(String(r[3]).match(/(\d{1,2})/)?.[0], 10);
+        if (!mt) return;
+        if (!mapDiemThop[tenKey]) mapDiemThop[tenKey] = {};
+        mapDiemThop[tenKey][mt] = phanTichKetQuaThangBcao(r[4]);
+      });
+    }
     
     let bc = {};
     dlBcaoGoc.forEach(r => {
       if (String(r.nam) !== nchon || !r.tenn) return;
-      if (!bc[r.tenn]) bc[r.tenn] = { tenn: r.tenn, thangs: {} };
-      let mt = parseInt(String(r.thang).match(/(\d{1,2})/)?.[0]);
-      if (mt) bc[r.tenn].thangs[mt] = r.ndung;
+      if (!bc[r.tenn]) bc[r.tenn] = { tenn: r.tenn, thangs: {}, diems: {} };
+      let mt = parseInt(String(r.thang).match(/(\d{1,2})/)?.[0], 10);
+      if (mt) {
+        bc[r.tenn].thangs[mt] = r.ndung;
+        if (r.diem !== undefined && r.diem !== null && String(r.diem).trim() !== "") {
+          let diemRieng = parseFloat(String(r.diem).replace(',', '.'));
+          if (!isNaN(diemRieng)) bc[r.tenn].diems[mt] = diemRieng;
+        }
+      }
+    });
+
+    // Gắn thông tin điểm & xếp loại từ bảng tổng hợp cho từng cán bộ
+    let dsCanBo = Object.values(bc).map(gr => {
+      let tenKey = gr.tenn.trim().toLowerCase();
+      gr.ketQuaThop = mapDiemThop[tenKey] || {};
+      return gr;
+    });
+
+    // Sắp xếp từ cao xuống thấp nếu người dùng đã nhấp vào một tháng
+    let thangMucTieu = window.thangDangSapXepBcao;
+    if (thangMucTieu) {
+      dsCanBo.sort((a, b) => {
+        let kqA = a.ketQuaThop[thangMucTieu] || { rank: 0, diem: null };
+        let kqB = b.ketQuaThop[thangMucTieu] || { rank: 0, diem: null };
+        let diemA = (a.diems[thangMucTieu] !== undefined) ? a.diems[thangMucTieu] : kqA.diem;
+        let diemB = (b.diems[thangMucTieu] !== undefined) ? b.diems[thangMucTieu] : kqB.diem;
+
+        let valDiemA = (diemA !== null && diemA !== undefined) ? diemA : -999;
+        let valDiemB = (diemB !== null && diemB !== undefined) ? diemB : -999;
+
+        if (valDiemA !== valDiemB) return valDiemB - valDiemA;
+        if (kqA.rank !== kqB.rank) return kqB.rank - kqA.rank;
+
+        let coBaoCaoA = (a.thangs[thangMucTieu] && String(a.thangs[thangMucTieu]).trim() !== "") ? 1 : 0;
+        let coBaoCaoB = (b.thangs[thangMucTieu] && String(b.thangs[thangMucTieu]).trim() !== "") ? 1 : 0;
+        if (coBaoCaoA !== coBaoCaoB) return coBaoCaoB - coBaoCaoA;
+
+        return a.tenn.localeCompare(b.tenn, 'vi');
+      });
+    }
+
+    // Đánh dấu cột tháng đang được xếp hạng trên tiêu đề bảng
+    $('#bangBcao thead th.th-thang-bam-duoc-bcao').each(function() {
+      let t = parseInt($(this).attr('data-thang'), 10);
+      if (thangMucTieu && t === thangMucTieu) {
+        $(this).addClass('cot-thang-hien-tai-bcao-th').attr('title', `Đang sắp xếp từ cao xuống thấp theo Tháng ${t} (Bấm tháng khác để đổi)`);
+        $(this).html(`T${t} <i class="bi bi-sort-down"></i>`);
+      } else {
+        $(this).removeClass('cot-thang-hien-tai-bcao-th').attr('title', `Bấm để xếp từ cao xuống thấp theo Tháng ${t}`);
+        $(this).text(`T${t}`);
+      }
     });
 
     let stth = 1; const tho = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
-    for (const k in bc) {
-      const gr = bc[k]; 
-      
+    dsCanBo.forEach(gr => {
       // Lấy ID từ bộ từ điển toàn cục (khắc phục độ trễ)
       let keyTimKiem = gr.tenn.trim().toLowerCase();
       let maId = (window.PGV_MAP_TEN_ID && window.PGV_MAP_TEN_ID[keyTimKiem]) ? window.PGV_MAP_TEN_ID[keyTimKiem] : "Chưa xác định";
@@ -233,10 +375,23 @@
           }
           chuh = `<div class="voBocYk"><div class="ndYk">${nhtml}${thtml}</div></div>`;
         }
-        dr += `<td class="p-2 align-middle">${chuh}</td>`;
+
+        let kqThang = gr.ketQuaThop[m];
+        let diemSo = (gr.diems[m] !== undefined) ? gr.diems[m] : (kqThang ? kqThang.diem : null);
+        let badgeDiem = '';
+        let clsCell = 'p-2 align-middle';
+        if (diemSo !== null && diemSo !== undefined) {
+          badgeDiem = `<span class="pgv-bcao-diem-badge" title="Điểm tháng ${m}">${diemSo}đ</span>`;
+          clsCell += ' pgv-bcao-cell-has-score';
+        }
+        if (thangMucTieu && m === thangMucTieu) {
+          clsCell += ' cot-thang-hien-tai-bcao';
+        }
+
+        dr += `<td class="${clsCell}">${badgeDiem}${chuh}</td>`;
       });
       tb.append(dr + '</tr>');
-    }
+    });
   }
 
   // =======================================================================
