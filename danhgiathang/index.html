@@ -1333,7 +1333,7 @@ function taiDsTrang() {
                 </td>`; 
             tho.forEach(m => { 
                 let v = gr.thangs[m], chuh = '-'; 
-                if (v && String(v).trim() !== "") chuh = `<div class="voBocYk"><div class="ndYk">${v}</div></div>`; 
+                if (v && String(v).trim() !== "") { let vSach = String(v).replace(/\[([^\[\]]+)\]\s*:\s*/g, "").trim(); chuh = `<div class="voBocYk"><div class="ndYk">${vSach}</div></div>`; } 
                 dr += `<td class="p-2 align-middle">${chuh}</td>`; 
             }); 
             tb.append(dr + '</tr>'); 
@@ -1801,11 +1801,8 @@ function taiTepDangXem() {
               let strDong = dong.trim();
               if (strDong !== "") {
                   strDong = strDong.replace(/^[-*•+]\s*/, '');
-                  // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID chuẩn xác
-                  strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
-                      let key = String(p1 || "").trim().toLowerCase();
-                      return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
-                  });
+                  // Bảo mật: Loại bỏ hoàn toàn mã ID / tên người góp ý đi kèm ý kiến
+                  strDong = strDong.replace(/\[([^\[\]]+)\]\s*:\s*/g, '').replace(/^[-*•+–—]\s*/, '').trim();
                   formattedYkien += `<li style="margin-bottom: 6px; word-wrap: break-word; white-space: normal;">${strDong}</li>`;
               }
           });
@@ -1909,13 +1906,8 @@ function taiTepDangXem() {
               if (strDong !== "") {
                   // Xóa ký tự gạch hoặc bullet cũ ở đầu dòng nếu có
                   strDong = strDong.replace(/^[-*•+–—]\s*/, '');
-                  // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID chuẩn xác
-                  strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
-                      let key = String(p1 || "").trim().toLowerCase();
-                      return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
-                  });
-                  // Bỏ dấu gạch trùng sau mã ID nếu có (vd: [H.ThuyA2]: - Đồng chí... -> [H.ThuyA2]: Đồng chí...)
-                  strDong = strDong.replace(/:\s*[-*•+–—]\s*/, ': ');
+                  // Bảo mật: Loại bỏ hoàn toàn mã ID / tên người góp ý đi kèm ý kiến
+                  strDong = strDong.replace(/\[([^\[\]]+)\]\s*:\s*/g, '').replace(/^[-*•+–—]\s*/, '');
                   strDong = strDong.trim();
                   if (strDong !== "") {
                       dsDongYkien.push("- " + strDong);
