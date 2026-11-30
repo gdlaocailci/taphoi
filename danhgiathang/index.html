@@ -94,7 +94,7 @@
         nopBcao: function(dl, khiTcong, khiLoi) { this.yeucauApi("nopbcao", { dldeu: dl }, khiTcong, khiLoi); },
         layDlThop: function(khiTcong, khiLoi) { this.yeucauApi("laydlthop", {}, khiTcong, khiLoi); },
         layDlNghi: function(khiTcong, khiLoi) { this.yeucauApi("laydlnghi", {}, khiTcong, khiLoi); },
-        layDlYkien: function(khiTcong, khiLoi) { this.yeucauApi("laydlykien", {}, khiTcong, khiLoi); },
+        layDlYkien: function(khiTcong, khiLoi) { this.yeucauApi("laydlykien", { tkcanb: window.PGV_ID_TC || "" }, khiTcong, khiLoi); },
         layDlBcao: function(khiTcong, khiLoi) { this.yeucauApi("laydlbcao", {}, khiTcong, khiLoi); },
         layDsTrang: function(khiTcong, khiLoi) { this.yeucauApi("laydstrang", {}, khiTcong, khiLoi); },
         ktraQuyenGv: function(taik, khiTcong, khiLoi) { this.yeucauApi("ktraquyengv", { tkcanb: taik }, khiTcong, khiLoi); },
@@ -1333,7 +1333,7 @@ function taiDsTrang() {
                 </td>`; 
             tho.forEach(m => { 
                 let v = gr.thangs[m], chuh = '-'; 
-                if (v && String(v).trim() !== "") { let vSach = String(v).replace(/\[([^\[\]]+)\]\s*:\s*/g, "").trim(); chuh = `<div class="voBocYk"><div class="ndYk">${vSach}</div></div>`; } 
+                if (v && String(v).trim() !== "") chuh = `<div class="voBocYk"><div class="ndYk">${v}</div></div>`; 
                 dr += `<td class="p-2 align-middle">${chuh}</td>`; 
             }); 
             tb.append(dr + '</tr>'); 
@@ -1801,8 +1801,11 @@ function taiTepDangXem() {
               let strDong = dong.trim();
               if (strDong !== "") {
                   strDong = strDong.replace(/^[-*•+]\s*/, '');
-                  // Bảo mật: Loại bỏ hoàn toàn mã ID / tên người góp ý đi kèm ý kiến
-                  strDong = strDong.replace(/\[([^\[\]]+)\]\s*:\s*/g, '').replace(/^[-*•+–—]\s*/, '').trim();
+                  // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID (chỉ có dữ liệu khi tài khoản dòng 1-4 đăng nhập)
+                  strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
+                      let key = String(p1 || "").trim().toLowerCase();
+                      return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
+                  });
                   formattedYkien += `<li style="margin-bottom: 6px; word-wrap: break-word; white-space: normal;">${strDong}</li>`;
               }
           });
@@ -1906,8 +1909,12 @@ function taiTepDangXem() {
               if (strDong !== "") {
                   // Xóa ký tự gạch hoặc bullet cũ ở đầu dòng nếu có
                   strDong = strDong.replace(/^[-*•+–—]\s*/, '');
-                  // Bảo mật: Loại bỏ hoàn toàn mã ID / tên người góp ý đi kèm ý kiến
-                  strDong = strDong.replace(/\[([^\[\]]+)\]\s*:\s*/g, '').replace(/^[-*•+–—]\s*/, '');
+                  // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID (chỉ có dữ liệu khi tài khoản dòng 1-4 đăng nhập)
+                  strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
+                      let key = String(p1 || "").trim().toLowerCase();
+                      return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
+                  });
+                  strDong = strDong.replace(/:\s*[-*•+–—]\s*/, ': ');
                   strDong = strDong.trim();
                   if (strDong !== "") {
                       dsDongYkien.push("- " + strDong);
