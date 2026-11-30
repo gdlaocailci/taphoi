@@ -147,6 +147,7 @@ window.khoiTaoDOMDuyetGiaoAn = function() {
                             <input type="text" id="timKiemChuaNopGA" oninput="ketXuatBangChuaNopGiaoAn()" placeholder="Tìm tên giáo viên (cách nhau dấu ,) hoặc môn học..." class="w-full border border-slate-300 rounded px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-rose-500">
                         </div>
                         <div id="thongKeNhanhChuaNopGA" class="text-xs font-bold text-rose-700"></div>
+                        <button type="button" id="btnCopyNhacZaloGA" onclick="saoChepDanhSachChuaNopZaloGA()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer inline-flex items-center gap-1.5 transition whitespace-nowrap" title="Sao chép danh sách chưa nộp để dán vào nhóm Zalo">📋 Sao chép nhắc Zalo</button>
                     </div>
 
                     <div class="flex-1 min-w-0 w-full overflow-auto border border-gray-400 shadow-sm bg-white relative">
@@ -433,6 +434,9 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false) {
         let khungSDB = document.getElementById('khungSoDauBai');
         if (khungSDB && !khungSDB.classList.contains('hidden') && typeof coThayDoiChuaLuu_SDB !== 'undefined' && !coThayDoiChuaLuu_SDB) {
             if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
+        }
+        if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
+            window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
         }
     }
     return window.duLieuGiaoAnToanCuc;
@@ -882,6 +886,8 @@ window.ketXuatBangChuaNopGiaoAn = function() {
         }
         return true;
     });
+
+    window._dsChuaNopHienTaiGA = { tuan: tuanChon, ds: dsLoc };
 
     let thongKeEl = document.getElementById('thongKeNhanhChuaNopGA');
     if (thongKeEl) {
@@ -2501,13 +2507,151 @@ window.hienThiVaDinhViPdfGA = async function(noiDungWrap, base64Str, monTxt, bai
     }
 };
 
+// =========================================================================
+// 10. CẢNH BÁO GIÁO VIÊN CHƯA NỘP / CẦN SỬA & SAO CHÉP NHẮC ZALO
+// =========================================================================
+window.saoChepDanhSachChuaNopZaloGA = async function() {
+    let data = window._dsChuaNopHienTaiGA || { tuan: '', ds: [] };
+    if (!data.ds || data.ds.length === 0) {
+        return alert('Hiện không có giáo viên nào trong danh sách chưa nộp để sao chép.');
+    }
+    let dong = data.ds.map((gv, i) => {
+        let monStr = gv.dsMon.map(m => m.lopList && m.lopList.length > 0 ? `${m.mon} (${m.lopList.join(', ')})` : m.mon).join(', ');
+        return `${i + 1}. ${gv.tenGV}${monStr ? ' — ' + monStr : ''}`;
+    });
+    let noiDung = `📢 NHẮC NỘP GIÁO ÁN TUẦN ${data.tuan}\nHiện còn ${data.ds.length} đ/c chưa nộp giáo án trên hệ thống:\n${dong.join('\n')}\nKính đề nghị các đ/c hoàn thiện và tải lên sớm. Trân trọng!`;
+
+    let thanhCong = false;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(noiDung);
+            thanhCong = true;
+        }
+    } catch (e) {}
+
+    if (!thanhCong) {
+        try {
+            let ta = document.createElement('textarea');
+            ta.value = noiDung;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            thanhCong = document.execCommand('copy');
+            ta.remove();
+        } catch (e2) {}
+    }
+
+    let btn = document.getElementById('btnCopyNhacZaloGA');
+    if (thanhCong && btn) {
+        let txtCu = btn.innerHTML;
+        btn.innerHTML = '✓ Đã sao chép!';
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+        btn.classList.add('bg-blue-700');
+        setTimeout(() => {
+            btn.innerHTML = txtCu;
+            btn.classList.remove('bg-blue-700');
+            btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        }, 2500);
+    } else if (!thanhCong) {
+        prompt('Trình duyệt không cho tự sao chép, bạn hãy copy đoạn bên dưới:', noiDung);
+    }
+};
+
+window.dongCanhBaoGiaoAnCaNhanGA = function(tuanHT, maGV) {
+    let box = document.getElementById('canhBaoGiaoAnCaNhanGA');
+    if (box) box.remove();
+    try {
+        sessionStorage.setItem(`daAnCanhBaoGA_${tuanHT}_${maGV}`, '1');
+    } catch (e) {}
+};
+
+window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
+    let boxCu = document.getElementById('canhBaoGiaoAnCaNhanGA');
+    let infoUser = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : { maGV: '' };
+    if (!infoUser || !infoUser.maGV) {
+        if (boxCu) boxCu.remove();
+        return;
+    }
+
+    let tuanHT = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TUAN_HIEN_TAI) ? parseInt(thongSoHocVu.TUAN_HIEN_TAI, 10) : 0;
+    if (!tuanHT) return;
+
+    try {
+        if (sessionStorage.getItem(`daAnCanhBaoGA_${tuanHT}_${infoUser.maGV}`) === '1') return;
+    } catch (e) {}
+
+    let dsMon = window.layDanhSachMonPhanCongCuaGvTheoTuan(infoUser.maGV, tuanHT);
+    if (!dsMon || dsMon.length === 0) {
+        if (boxCu) boxCu.remove();
+        return;
+    }
+
+    let ga = window.timGiaoAnTheoGvVaTuan(infoUser.maGV, tuanHT);
+    let dangCanSua = ga && ((ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA'));
+
+    if (ga && !dangCanSua) {
+        if (boxCu) boxCu.remove();
+        return;
+    }
+
+    if (boxCu) boxCu.remove();
+    let maSafe = String(infoUser.maGV).replace(/'/g, "\\'");
+    let box = document.createElement('div');
+    box.id = 'canhBaoGiaoAnCaNhanGA';
+    box.className = 'fixed bottom-5 right-5 z-[9980] max-w-sm w-[calc(100vw-2.5rem)] rounded-xl shadow-2xl border-2 p-3.5 font-sans transition-all ' + (dangCanSua ? 'bg-amber-50 border-amber-400 text-amber-950' : 'bg-rose-50 border-rose-400 text-rose-950');
+
+    if (!ga) {
+        let monTxt = dsMon.map(m => m.mon).join(', ');
+        box.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+                <div class="font-extrabold text-sm text-rose-800">⚠️ Chưa nộp giáo án Tuần ${tuanHT}</div>
+                <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="text-rose-500 hover:text-rose-800 text-lg font-bold leading-none cursor-pointer" title="Ẩn nhắc nhở">&times;</button>
+            </div>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">Bạn có lịch dạy Tuần ${tuanHT} (<b>${monTxt}</b>) nhưng chưa tải giáo án lên hệ thống.</p>
+            <div class="mt-2.5 flex justify-end gap-2">
+                <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-rose-100 rounded cursor-pointer">Để sau</button>
+                <button type="button" onclick="kichHoatTaiGiaoAn1Cham(${tuanHT}, '${maSafe}', '')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded shadow cursor-pointer">+ Nộp giáo án ngay</button>
+            </div>`;
+    } else {
+        let monCanSua = window.layChuoiMonCanSuaGA(ga, infoUser.maGV, tuanHT);
+        let gaIdSafe = String(ga.id || '').replace(/'/g, "\\'");
+        box.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+                <div class="font-extrabold text-sm text-amber-900">✏️ Giáo án Tuần ${tuanHT} cần sửa</div>
+                <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="text-amber-600 hover:text-amber-900 text-lg font-bold leading-none cursor-pointer" title="Ẩn nhắc nhở">&times;</button>
+            </div>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">BGH yêu cầu chỉnh sửa${monCanSua ? `: <b>${monCanSua}</b>` : '.'}</p>
+            <div class="mt-2.5 flex justify-end gap-2">
+                <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-amber-100 rounded cursor-pointer">Để sau</button>
+                <button type="button" onclick="moModalXemGiaoAnSDB('${gaIdSafe}', '', false)" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold rounded shadow cursor-pointer">Xem &amp; Sửa ngay</button>
+            </div>`;
+    }
+    document.body.appendChild(box);
+};
+
+// Tự động theo dõi khi giáo viên đăng nhập / đổi tài khoản để hiện hoặc ẩn cảnh báo ngay
+window._maGvCanhBaoCuGA = null;
+setInterval(() => {
+    let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : { maGV: '' };
+    let maHT = String(info.maGV || '').trim();
+    if (maHT !== window._maGvCanhBaoCuGA) {
+        window._maGvCanhBaoCuGA = maHT;
+        if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
+            window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
+        }
+    }
+}, 1500);
+
 // Tự động khởi tạo DOM & nạp ngầm danh sách giáo án
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
         window.khoiTaoDOMDuyetGiaoAn();
         setTimeout(() => window.taiDanhSachGiaoAnTuMayChu(false), 2500);
+        setTimeout(() => { if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA(); }, 6500);
     });
 } else {
     window.khoiTaoDOMDuyetGiaoAn();
     setTimeout(() => window.taiDanhSachGiaoAnTuMayChu(false), 2500);
+        setTimeout(() => { if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA(); }, 6500);
 }
