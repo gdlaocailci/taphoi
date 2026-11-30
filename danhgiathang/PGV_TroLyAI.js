@@ -243,18 +243,31 @@
     }
 
     // =========================================================================
-    // 2. TRÍCH XUẤT DỮ LIỆU MÀN HÌNH PHIẾU GIAO VIỆC
+    // 2. TRÍCH XUẤT TOÀN BỘ DỮ LIỆU UI (BAO GỒM VÙNG ẨN, CẮT DÒNG & CÁC TAB KHÁC)
     // =========================================================================
+    function layTextSach(el) {
+        if (!el) return '';
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll('script, style').forEach(n => n.remove());
+        return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
     function layGiaTriO(cell) {
         if (!cell) return '';
         const inputs = cell.querySelectorAll('input, select, textarea');
         if (inputs.length > 0) {
-            return Array.from(inputs)
-                .map(el => (el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text || el.value) : el.value) || '')
-                .join(' ')
-                .trim();
+            const vals = Array.from(inputs).map(el => {
+                if (el.tagName === 'SELECT') {
+                    return (el.options[el.selectedIndex]?.text || el.value || '').trim();
+                }
+                if (el.type === 'checkbox' || el.type === 'radio') {
+                    return el.checked ? (el.value || 'Đã chọn') : '';
+                }
+                return (el.value || '').trim();
+            }).filter(Boolean);
+            if (vals.length > 0) return vals.join(' ');
         }
-        return (cell.innerText || '').replace(/\s+/g, ' ').trim();
+        return layTextSach(cell);
     }
 
     function laPhanTuDangHien(el) {
@@ -270,10 +283,9 @@
 
         if (tables.length > 0) {
             tables.forEach((tbl, idx) => {
-                if (!laPhanTuDangHien(tbl)) return;
-                const rows = Array.from(tbl.querySelectorAll('tr')).filter(laPhanTuDangHien);
+                const rows = Array.from(tbl.querySelectorAll('tr'));
                 const lines = rows.map(tr => {
-                    const cells = Array.from(tr.querySelectorAll('th, td')).filter(laPhanTuDangHien);
+                    const cells = Array.from(tr.querySelectorAll('th, td'));
                     const vals = cells.map(c => layGiaTriO(c) || '-');
                     return vals.some(v => v !== '-') ? vals.join(' | ') : '';
                 }).filter(Boolean);
@@ -285,17 +297,18 @@
         }
 
         const noiDungBang = blocks.join('\n\n');
-        const vanBanBoSung = noiDungBang || (container.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
-        return `MÀN HÌNH: ${tieuDe}\n${vanBanBoSung}`.slice(0, 75000);
+        const vanBanBoSung = noiDungBang || layTextSach(container);
+        if (!vanBanBoSung || vanBanBoSung.includes('Đang tải dữ liệu...')) return '';
+        return `MÀN HÌNH: ${tieuDe}\n${vanBanBoSung}`.slice(0, 45000);
     }
 
     function trichXuatTabNhiemVu(pane) {
-        const tenGv = document.getElementById('chuTenGv')?.innerText?.trim() || '';
-        const chucVu = document.getElementById('chuChucVu')?.innerText?.trim() || '';
-        const namHoc = document.getElementById('chuNamHoc')?.innerText?.trim() || '';
-        const thang = document.getElementById('chuThoiGian')?.innerText?.trim() || '';
-        const trangThai = document.getElementById('chuTrangThai')?.innerText?.trim() || '';
-        const ketQua = document.getElementById('chuKqHthi')?.innerText?.trim() || '';
+        const tenGv = layTextSach(document.getElementById('chuTenGv'));
+        const chucVu = layTextSach(document.getElementById('chuChucVu'));
+        const namHoc = layTextSach(document.getElementById('chuNamHoc'));
+        const thang = layTextSach(document.getElementById('chuThoiGian'));
+        const trangThai = layTextSach(document.getElementById('chuTrangThai'));
+        const ketQua = layTextSach(document.getElementById('chuKqHthi'));
         const ngayNghi = document.getElementById('nhapSngayNghi')?.value || '0';
         const lyDoNghi = document.getElementById('nhapLdoNghi')?.value?.trim() || '';
         const diemThuong = document.getElementById('nhapDiemThuong')?.value || '0';
@@ -321,7 +334,7 @@
         ].filter(Boolean).join('\n');
 
         const bangNhiemVu = trichXuatBangTongQuat(pane, 'Bảng tiêu chí & nhiệm vụ cá nhân');
-        return `${nguCanh}\n\n${bangNhiemVu}`.slice(0, 75000);
+        return `${nguCanh}\n\n${bangNhiemVu}`.slice(0, 50000);
     }
 
     function trichXuatTabBaoCao(pane) {
@@ -329,26 +342,28 @@
         const bang = document.getElementById('bangBcao');
         if (!bang) return trichXuatBangTongQuat(pane, 'Tổng hợp báo cáo');
 
-        const headers = Array.from(bang.querySelectorAll('thead th')).map(th => (th.innerText || '').trim());
+        const headers = Array.from(bang.querySelectorAll('thead th')).map(th => layTextSach(th));
         const rows = Array.from(bang.querySelectorAll('tbody tr')).map(tr => {
             const cells = Array.from(tr.querySelectorAll('td'));
             if (cells.length === 0) return '';
             const dongVals = cells.map((td, idx) => {
-                const badge = td.querySelector('.pgv-bcao-diem-badge')?.innerText?.trim() || '';
+                const badge = layTextSach(td.querySelector('.pgv-bcao-diem-badge'));
+                const ndEl = td.querySelector('.ndYk');
                 const links = Array.from(td.querySelectorAll('a[onclick*="moKhungXemTep"]')).map(a => {
                     const m = (a.getAttribute('onclick') || '').match(/moKhungXemTep\(['"]([^'"]+)['"]\)/);
-                    return m ? `${a.innerText.trim()}: ${m[1]}` : a.innerText.trim();
+                    return m ? `${layTextSach(a)}: ${m[1]}` : layTextSach(a);
                 });
-                const txt = (td.innerText || '').replace(/\s+/g, ' ').trim();
+                let txt = ndEl ? layTextSach(ndEl) : layTextSach(td);
                 let kq = txt || '-';
                 if (badge && !kq.includes(badge)) kq = `[${badge}] ${kq}`;
-                if (links.length > 0) kq += ` (${links.join('; ')})`;
+                if (links.length > 0 && !kq.includes('http')) kq += ` (${links.join('; ')})`;
                 return `${headers[idx] || `Cột ${idx + 1}`}: ${kq}`;
             });
             return dongVals.join(' | ');
         }).filter(Boolean);
 
-        return `MÀN HÌNH: Tổng hợp báo cáo (Năm học: ${namHoc})\n${rows.join('\n')}`.slice(0, 75000);
+        if (rows.length === 0 || rows.every(r => r.includes('Đang tải dữ liệu'))) return '';
+        return `MÀN HÌNH: Tổng hợp báo cáo (Năm học: ${namHoc})\n${rows.join('\n')}`.slice(0, 50000);
     }
 
     function layThongTinMinhChungDangMo() {
@@ -380,15 +395,25 @@
             { id: 'khuTieuChiQL', ten: 'Tiêu chí đánh giá Quản lý' }
         ];
 
+        let tabDangMoText = '';
+        const cacTabAn = [];
+
         for (const p of panes) {
             const el = document.getElementById(p.id);
-            if (el && el.classList.contains('active') && laPhanTuDangHien(el)) {
-                const noiDung = p.fn ? p.fn(el) : trichXuatBangTongQuat(el, p.ten);
-                return (phanMoRong + noiDung).slice(0, 80000);
+            if (!el || !el.innerHTML.trim()) continue;
+            const dangActive = el.classList.contains('active') && laPhanTuDangHien(el);
+            const noiDung = p.fn ? p.fn(el) : trichXuatBangTongQuat(el, p.ten);
+            if (!noiDung || !noiDung.trim()) continue;
+
+            if (dangActive) {
+                tabDangMoText = `=== [TAB ĐANG MỞ TRÊN MÀN HÌNH: ${p.ten}] ===\n${noiDung}`;
+            } else {
+                cacTabAn.push(`=== [TAB ĐANG ẨN TRONG HỆ THỐNG: ${p.ten}] ===\n${noiDung.slice(0, 12000)}`);
             }
         }
 
-        return (phanMoRong + 'MÀN HÌNH: Hệ thống Đánh giá hiệu quả công việc (Phiếu giao việc).').slice(0, 80000);
+        const ketQua = [phanMoRong + tabDangMoText, ...cacTabAn].filter(Boolean).join('\n\n');
+        return (ketQua || 'MÀN HÌNH: Hệ thống Đánh giá hiệu quả công việc (Phiếu giao việc).').slice(0, 85000);
     }
 
     // =========================================================================
@@ -460,7 +485,7 @@
 
                 <div id="noiDungChatAI">
                     <div class="pgv-ai-welcome">
-                        Xin chào! Tôi có thể <b>đọc dữ liệu màn hình đang mở</b>, đọc trực tiếp <b>tệp minh chứng đang xem trước</b> và đối chiếu với <b>bộ tiêu chí đánh giá</b> của nhà trường để kiểm tra mức độ đảm bảo. Bạn cũng có thể dán ảnh (Ctrl+V) hoặc đính kèm file PDF/Excel/Ảnh.
+                        Xin chào! Tôi có thể <b>đọc toàn bộ dữ liệu trên màn hình (kể cả vùng ẩn/thu gọn và các tab khác)</b>, đọc trực tiếp <b>tệp minh chứng đang xem trước</b> và đối chiếu với <b>bộ tiêu chí đánh giá</b> của nhà trường. Bạn cũng có thể dán ảnh (Ctrl+V) hoặc đính kèm file PDF/Excel/Ảnh.
                     </div>
                 </div>
 
@@ -556,7 +581,6 @@
             });
         });
 
-        // Kéo thả nút & khung chat
         let vuaKeoXong = false;
         let dangToanManHinh = false;
         function kepViTri(left, top, el) {
