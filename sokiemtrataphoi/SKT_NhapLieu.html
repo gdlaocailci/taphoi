@@ -549,6 +549,13 @@
             </div>
           </label>
           <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; background:#f8fafc;">
+            <input type="radio" name="ky_so_method" value="VGCA_MPKI" onchange="capNhatGiaoDienKySo()" style="margin-top:3px;">
+            <div>
+              <div style="font-weight:bold; font-size:13px; color:#0f172a;">🛡️ Ban Cơ yếu Chính phủ - VGCA MPKI (Không dùng Token)</div>
+              <div style="font-size:11px; color:#475569;">Ký số tập trung cá nhân qua ứng dụng VGCA MPKI trên điện thoại (không cần cắm USB).</div>
+            </div>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; background:#f8fafc;">
             <input type="radio" name="ky_so_method" value="VNPT_SMARTCA" onchange="capNhatGiaoDienKySo()" style="margin-top:3px;">
             <div>
               <div style="font-weight:bold; font-size:13px; color:#0f172a;">📱 VNPT SmartCA (Xác thực trên điện thoại)</div>
@@ -567,7 +574,7 @@
 
       <div id="ky_so_remote_account_box" style="display:none; margin-bottom: 12px;">
         <label style="display:block; font-size:12px; font-weight:bold; color:#334155; margin-bottom:4px;">3. Tài khoản ký số từ xa (CCCD / User ID):</label>
-        <input type="text" id="ky_so_account_input" class="ky-so-input" style="width:100%; height:36px; border:1px solid #94a3b8; border-radius:4px; padding:6px 8px; box-sizing:border-box;" placeholder="Nhập số CCCD hoặc tên đăng nhập SmartCA / MySign...">
+        <input type="text" id="ky_so_account_input" class="ky-so-input" style="width:100%; height:36px; border:1px solid #94a3b8; border-radius:4px; padding:6px 8px; box-sizing:border-box;" placeholder="Nhập email công vụ, CCCD hoặc tên đăng nhập VGCA MPKI / SmartCA / MySign...">
       </div>
 
       <div id="ky_so_status_box" style="display:none; margin-bottom: 12px; padding: 10px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 12px; color: #1e3a8a;"></div>
@@ -1909,7 +1916,7 @@ function xulyxo() {
   function capNhatGiaoDienKySo() {
       const pt = layPhuongThucKySo();
       const box = document.getElementById('ky_so_remote_account_box');
-      box.style.display = (pt === 'VNPT_SMARTCA' || pt === 'VIETTEL_MYSIGN') ? 'block' : 'none';
+      box.style.display = (pt === 'VGCA_MPKI' || pt === 'VNPT_SMARTCA' || pt === 'VIETTEL_MYSIGN') ? 'block' : 'none';
   }
 
   function datTrangThaiKySo(msg, isError = false) {
