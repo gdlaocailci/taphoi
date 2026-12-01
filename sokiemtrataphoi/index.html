@@ -120,7 +120,11 @@ _call: function(hdong, tso, lan_thu = 1) { // NÂNG CẤP: Thêm tham số đế
             skt_luu_phanquyen: function(phamvi, cai_chau, mangdl) { this._call('skt_luu_phanquyen', { phamvi: phamvi, cai_chau: cai_chau, mangdl: mangdl }); },
             skt_lay_bophan: function() { this._call('skt_lay_bophan', {}); },
             skt_luu_bophan: function(mangdl) { this._call('skt_luu_bophan', { mangdl: mangdl }); },
-            skt_xoatep_dd: function(ddan) { this._call('skt_xoatep_dd', { ddan: ddan }); }
+            skt_xoatep_dd: function(ddan) { this._call('skt_xoatep_dd', { ddan: ddan }); },
+            skt_chuan_bi_pdf_ky_so: function(url) { this._call('skt_chuan_bi_pdf_ky_so', { url: url }); },
+            skt_hoan_tat_ky_so_vgca: function(oldUrl, signedBase64, fileName, allLinks, maHoSo) { this._call('skt_hoan_tat_ky_so_vgca', { oldUrl: oldUrl, signedBase64: signedBase64, fileName: fileName, allLinks: allLinks, maHoSo: maHoSo }); },
+            skt_ky_so_tu_xa: function(phuongThuc, oldUrl, allLinks, maHoSo, thongTinNguoiKy) { this._call('skt_ky_so_tu_xa', { phuongThuc: phuongThuc, oldUrl: oldUrl, allLinks: allLinks, maHoSo: maHoSo, thongTinNguoiKy: thongTinNguoiKy }); },
+            skt_kiem_tra_trang_thai_ky_so: function(phuongThuc, transactionId, oldUrl, allLinks, maHoSo, thongTinNguoiKy) { this._call('skt_kiem_tra_trang_thai_ky_so', { phuongThuc: phuongThuc, transactionId: transactionId, oldUrl: oldUrl, allLinks: allLinks, maHoSo: maHoSo, thongTinNguoiKy: thongTinNguoiKy }); }
         };
     }
     const google = { script: { get run() { return createRunner(null, null); } } };
