@@ -1943,23 +1943,44 @@ function xulyxo() {
           btnExec.innerText = '⏳ Đang chuẩn bị PDF...';
           datTrangThaiKySo('⏳ Đang chuẩn hóa tài liệu sang PDF và kết nối VGCA Sign Service trên máy tính...');
 
-          google.script.run
-              .withSuccessHandler(res => {
-                  if (!res || !res.tcon) {
-                      btnExec.disabled = false;
-                      btnExec.innerText = 'Thực hiện ký số';
-                      datTrangThaiKySo('❌ ' + ((res && res.tbao) || 'Không chuẩn bị được tệp PDF.'), true);
-                      return;
-                  }
-                  btnExec.innerText = '🔐 Chờ ký USB Token...';
-                  goiPluginVGCACucBo(res.pdfBase64, res.fileName, oldUrl, allLinks, maHoSo, btnExec);
-              })
-              .withFailureHandler(err => {
+          let daPhanHoiVgca = false;
+          const timerVgca = setTimeout(() => {
+              if (!daPhanHoiVgca) {
                   btnExec.disabled = false;
                   btnExec.innerText = 'Thực hiện ký số';
-                  datTrangThaiKySo('❌ Lỗi máy chủ: ' + err.message, true);
-              })
-              .skt_chuan_bi_pdf_ky_so(oldUrl);
+                  datTrangThaiKySo('❌ Quá thời gian chờ máy chủ chuẩn bị PDF (45s). Vui lòng kiểm tra lại kết nối hoặc triển khai phiên bản Apps Script mới.', true);
+              }
+          }, 45000);
+
+          try {
+              google.script.run
+                  .withSuccessHandler(res => {
+                      daPhanHoiVgca = true;
+                      clearTimeout(timerVgca);
+                      if (!res || !res.tcon) {
+                          btnExec.disabled = false;
+                          btnExec.innerText = 'Thực hiện ký số';
+                          datTrangThaiKySo('❌ ' + ((res && res.tbao) || 'Không chuẩn bị được tệp PDF.'), true);
+                          return;
+                      }
+                      btnExec.innerText = '🔐 Chờ ký USB Token...';
+                      goiPluginVGCACucBo(res.pdfBase64, res.fileName, oldUrl, allLinks, maHoSo, btnExec);
+                  })
+                  .withFailureHandler(err => {
+                      daPhanHoiVgca = true;
+                      clearTimeout(timerVgca);
+                      btnExec.disabled = false;
+                      btnExec.innerText = 'Thực hiện ký số';
+                      datTrangThaiKySo('❌ Lỗi máy chủ: ' + (err && err.message ? err.message : err), true);
+                  })
+                  .skt_chuan_bi_pdf_ky_so(oldUrl);
+          } catch (eSync) {
+              daPhanHoiVgca = true;
+              clearTimeout(timerVgca);
+              btnExec.disabled = false;
+              btnExec.innerText = 'Thực hiện ký số';
+              datTrangThaiKySo('❌ Chưa cập nhật cầu nối API ký số ở index.html hoặc hàm máy chủ chưa sẵn sàng: ' + eSync.message, true);
+          }
           return;
       }
 
@@ -1974,30 +1995,51 @@ function xulyxo() {
       btnExec.innerText = '⏳ Đang gửi yêu cầu...';
       datTrangThaiKySo('⏳ Đang chuẩn hóa PDF và gửi yêu cầu ký tới ứng dụng trên điện thoại...');
 
-      google.script.run
-          .withSuccessHandler(res => {
-              if (!res || !res.tcon) {
-                  btnExec.disabled = false;
-                  btnExec.innerText = 'Thực hiện ký số';
-                  datTrangThaiKySo('❌ ' + ((res && res.tbao) || 'Không thể khởi tạo ký số từ xa.'), true);
-                  return;
-              }
-              if (res.trangThai === 'DONE') {
-                  hoanTatCapNhatGiaoDienSauKy(res.updatedLinks, res.tbao);
-                  return;
-              }
-              if (res.trangThai === 'PENDING' && res.transactionId) {
-                  btnExec.innerText = '📱 Chờ xác nhận ĐT...';
-                  datTrangThaiKySo('📱 ' + res.tbao + ' (Hệ thống đang tự động kiểm tra...)');
-                  batDauTheoDoiKyTuXa(pt, res.transactionId, oldUrl, allLinks, maHoSo, { taiKhoan: taiKhoan }, btnExec);
-              }
-          })
-          .withFailureHandler(err => {
+      let daPhanHoiRemote = false;
+      const timerRemote = setTimeout(() => {
+          if (!daPhanHoiRemote) {
               btnExec.disabled = false;
               btnExec.innerText = 'Thực hiện ký số';
-              datTrangThaiKySo('❌ Lỗi kết nối: ' + err.message, true);
-          })
-          .skt_ky_so_tu_xa(pt, oldUrl, allLinks, maHoSo, { taiKhoan: taiKhoan });
+              datTrangThaiKySo('❌ Quá thời gian chờ phản hồi từ máy chủ ký số từ xa (45s).', true);
+          }
+      }, 45000);
+
+      try {
+          google.script.run
+              .withSuccessHandler(res => {
+                  daPhanHoiRemote = true;
+                  clearTimeout(timerRemote);
+                  if (!res || !res.tcon) {
+                      btnExec.disabled = false;
+                      btnExec.innerText = 'Thực hiện ký số';
+                      datTrangThaiKySo('❌ ' + ((res && res.tbao) || 'Không thể khởi tạo ký số từ xa.'), true);
+                      return;
+                  }
+                  if (res.trangThai === 'DONE') {
+                      hoanTatCapNhatGiaoDienSauKy(res.updatedLinks, res.tbao);
+                      return;
+                  }
+                  if (res.trangThai === 'PENDING' && res.transactionId) {
+                      btnExec.innerText = '📱 Chờ xác nhận ĐT...';
+                      datTrangThaiKySo('📱 ' + res.tbao + ' (Hệ thống đang tự động kiểm tra...)');
+                      batDauTheoDoiKyTuXa(pt, res.transactionId, oldUrl, allLinks, maHoSo, { taiKhoan: taiKhoan }, btnExec);
+                  }
+              })
+              .withFailureHandler(err => {
+                  daPhanHoiRemote = true;
+                  clearTimeout(timerRemote);
+                  btnExec.disabled = false;
+                  btnExec.innerText = 'Thực hiện ký số';
+                  datTrangThaiKySo('❌ Lỗi kết nối: ' + (err && err.message ? err.message : err), true);
+              })
+              .skt_ky_so_tu_xa(pt, oldUrl, allLinks, maHoSo, { taiKhoan: taiKhoan });
+      } catch (eSyncR) {
+          daPhanHoiRemote = true;
+          clearTimeout(timerRemote);
+          btnExec.disabled = false;
+          btnExec.innerText = 'Thực hiện ký số';
+          datTrangThaiKySo('❌ Chưa cập nhật cầu nối API ký số ở index.html: ' + eSyncR.message, true);
+      }
   }
 
   function batDauTheoDoiKyTuXa(pt, transactionId, oldUrl, allLinks, maHoSo, thongTinNguoiKy, btnExec) {
