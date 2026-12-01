@@ -525,6 +525,63 @@
       </div>
     </div>
   </div>
+
+  <div id="ky_so_modal" class="modal-overlay" style="display: none;">
+    <div class="modal-box" style="width: 520px; max-width: 95vw; text-align: left;">
+      <div class="modal-title" style="text-align: center; margin-bottom: 12px;">
+        <span style="font-size: 22px; margin-right: 5px;">✍️</span>
+        <span style="font-weight:bold; color: #1e3a8a;">CHỌN PHƯƠNG THỨC KÝ SỐ TÀI LIỆU</span>
+      </div>
+
+      <div style="margin-bottom: 12px;">
+        <label style="display:block; font-size:12px; font-weight:bold; color:#334155; margin-bottom:4px;">1. Chọn tài liệu cần ký:</label>
+        <select id="ky_so_file_select" class="f-input" style="width:100%; height:36px; border:1px solid #94a3b8; border-radius:4px; padding:4px 8px;"></select>
+      </div>
+
+      <div style="margin-bottom: 12px;">
+        <label style="display:block; font-size:12px; font-weight:bold; color:#334155; margin-bottom:6px;">2. Chọn phương thức ký số:</label>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; background:#f8fafc;">
+            <input type="radio" name="ky_so_method" value="VGCA_TOKEN" checked onchange="capNhatGiaoDienKySo()" style="margin-top:3px;">
+            <div>
+              <div style="font-weight:bold; font-size:13px; color:#0f172a;">🔐 USB Token Ban Cơ yếu Chính phủ (VGCA)</div>
+              <div style="font-size:11px; color:#475569;">Ký cục bộ qua phần mềm VGCA Sign Service trên máy tính (cần cắm USB Token).</div>
+            </div>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; background:#f8fafc;">
+            <input type="radio" name="ky_so_method" value="VNPT_SMARTCA" onchange="capNhatGiaoDienKySo()" style="margin-top:3px;">
+            <div>
+              <div style="font-weight:bold; font-size:13px; color:#0f172a;">📱 VNPT SmartCA (Xác thực trên điện thoại)</div>
+              <div style="font-size:11px; color:#475569;">Ký số từ xa, gửi yêu cầu xác thực trực tiếp về ứng dụng VNPT SmartCA.</div>
+            </div>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; background:#f8fafc;">
+            <input type="radio" name="ky_so_method" value="VIETTEL_MYSIGN" onchange="capNhatGiaoDienKySo()" style="margin-top:3px;">
+            <div>
+              <div style="font-weight:bold; font-size:13px; color:#0f172a;">📲 Viettel MySign (Xác thực trên điện thoại)</div>
+              <div style="font-size:11px; color:#475569;">Ký số từ xa, xác nhận bằng sinh trắc học hoặc mã PIN trên ứng dụng MySign.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div id="ky_so_remote_account_box" style="display:none; margin-bottom: 12px;">
+        <label style="display:block; font-size:12px; font-weight:bold; color:#334155; margin-bottom:4px;">3. Tài khoản ký số từ xa (CCCD / User ID):</label>
+        <input type="text" id="ky_so_account_input" class="f-input" style="width:100%; height:36px; border:1px solid #94a3b8; border-radius:4px; padding:6px 8px; box-sizing:border-box;" placeholder="Nhập số CCCD hoặc tên đăng nhập SmartCA / MySign...">
+      </div>
+
+      <div id="ky_so_status_box" style="display:none; margin-bottom: 12px; padding: 10px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 12px; color: #1e3a8a;"></div>
+
+      <div style="font-size: 11px; color: #64748b; margin-bottom: 12px;">
+        ℹ️ Sau khi ký thành công, hệ thống sẽ tự động lưu bản PDF đã ký, xóa tệp gốc cũ và cập nhật liên kết mới vào hồ sơ.
+      </div>
+
+      <div class="modal-actions" style="margin-top: 10px; text-align: center;">
+        <button id="btn_ky_so_cancel" class="btn-cancel" onclick="dong_ky_so_modal()">Hủy bỏ</button>
+        <button id="btn_ky_so_exec" class="btn-confirm reactbits-btn" style="background: #2563eb;" onclick="thuc_hien_ky_so()">Thực hiện ký số</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -796,6 +853,7 @@ function trallkch(ddn) {
                 <div style="display: flex; flex-direction: column; gap: 3px; max-height: 65px; overflow-y: auto; width: 100%;">${htlk}</div>
                 <button class="btn-upload-icon reactbits-btn" onclick="kichhta(this)" style="width: 100%; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:3px; padding:3px 2px; font-size:11px; cursor:pointer; color:#333; font-weight:bold; white-space:nowrap; line-height:1.2; box-sizing:border-box;">📎 File</button>
                 <button class="btn-ai-nhanxet reactbits-btn" onclick="goi_ai_nhanxet(this)" style="width: 100%; background:#10b981; color:white; border:none; border-radius:3px; padding:3px 2px; font-size:11px; cursor:pointer; font-weight:bold; white-space:nowrap; line-height:1.2; box-sizing:border-box;">🤖 AI</button>
+                <button class="btn-ky-so reactbits-btn" onclick="mo_ky_so_modal(this)" style="width: 100%; background:#2563eb; color:white; border:none; border-radius:3px; padding:3px 2px; font-size:11px; cursor:pointer; font-weight:bold; white-space:nowrap; line-height:1.2; box-sizing:border-box;">✍️ Ký số</button>
             </div>`;
     } else {
         nh.value = "";
@@ -839,7 +897,11 @@ function kiemtlqsu(dg) {
     const rowLocked = isSigned && !quyenQuanTri;
 
     const ntai = dg.querySelector('.btn-ai-nhanxet');
-    
+    const ntky = dg.querySelector('.btn-ky-so');
+    const isOwner = (Array.isArray(sysQ.dsTenGV) && document.getElementById('cbGiaoVien').value !== "" && sysQ.dsTenGV.includes(chuanhchu(document.getElementById('cbGiaoVien').value)));
+    if (ntky) {
+        ntky.style.display = (isSelectedInspector || quyenQuanTri || isOwner) ? 'inline-block' : 'none';
+    }
     if(ntai) {
         if (rowLocked) {
             ntai.style.display = 'none';
@@ -1009,6 +1071,11 @@ function apdquye() {
         const ntUp = dg.querySelector('.btn-upload-icon');
         if (ntUp) {
             ntUp.disabled = isRecordSigned ? !duocPhepCapNhatFile : false;
+        }
+
+        const ntKy = dg.querySelector('.btn-ky-so');
+        if (ntKy) {
+            ntKy.style.display = duocPhepCapNhatFile ? 'inline-block' : 'none';
         }
     });
     
@@ -1788,6 +1855,249 @@ function xulyxo() {
           }
       }
   }
+
+  // --- BẮT ĐẦU KHỐI KÝ SỐ TÀI LIỆU ĐÍNH KÈM (3 PHƯƠNG THỨC) ---
+  let dong_ky_so_dang_chon = null;
+  let ky_so_poll_timer = null;
+
+  function mo_ky_so_modal(btn) {
+      dong_ky_so_dang_chon = btn.closest('tr');
+      const nhlk = dong_ky_so_dang_chon.querySelector('.link-input');
+      const rawLinks = nhlk ? nhlk.value.trim() : "";
+      if (!rawLinks) {
+          hienhth("⚠️ Dòng này chưa có tệp đính kèm để ký số!");
+          return;
+      }
+
+      const dsLinks = rawLinks.split(',').map(s => s.trim()).filter(Boolean);
+      const sel = document.getElementById('ky_so_file_select');
+      sel.innerHTML = '';
+      dsLinks.forEach((lk, idx) => {
+          const opt = document.createElement('option');
+          opt.value = lk;
+          opt.text = `File ${idx + 1}`;
+          sel.appendChild(opt);
+      });
+
+      const statusBox = document.getElementById('ky_so_status_box');
+      statusBox.style.display = 'none';
+      statusBox.innerText = '';
+      document.getElementById('btn_ky_so_exec').disabled = false;
+      document.getElementById('btn_ky_so_exec').innerText = 'Thực hiện ký số';
+
+      capNhatGiaoDienKySo();
+      document.getElementById('ky_so_modal').style.display = 'flex';
+  }
+
+  function dong_ky_so_modal() {
+      if (ky_so_poll_timer) {
+          clearInterval(ky_so_poll_timer);
+          ky_so_poll_timer = null;
+      }
+      document.getElementById('ky_so_modal').style.display = 'none';
+      dong_ky_so_dang_chon = null;
+  }
+
+  function layPhuongThucKySo() {
+      const checked = document.querySelector('input[name="ky_so_method"]:checked');
+      return checked ? checked.value : 'VGCA_TOKEN';
+  }
+
+  function capNhatGiaoDienKySo() {
+      const pt = layPhuongThucKySo();
+      const box = document.getElementById('ky_so_remote_account_box');
+      box.style.display = (pt === 'VNPT_SMARTCA' || pt === 'VIETTEL_MYSIGN') ? 'block' : 'none';
+  }
+
+  function datTrangThaiKySo(msg, isError = false) {
+      const box = document.getElementById('ky_so_status_box');
+      box.style.display = 'block';
+      box.style.background = isError ? '#fef2f2' : '#eff6ff';
+      box.style.borderColor = isError ? '#fecaca' : '#bfdbfe';
+      box.style.color = isError ? '#991b1b' : '#1e3a8a';
+      box.innerText = msg;
+  }
+
+  function hoanTatCapNhatGiaoDienSauKy(updatedLinks, thongBao) {
+      if (dong_ky_so_dang_chon && updatedLinks) {
+          donghtta = dong_ky_so_dang_chon;
+          trallkch(updatedLinks);
+      }
+      dong_ky_so_modal();
+      hienhth("✅ " + (thongBao || "Đã ký số, xóa tệp cũ và cập nhật tệp mới thành công!"));
+  }
+
+  function thuc_hien_ky_so() {
+      if (!dong_ky_so_dang_chon) return;
+      const pt = layPhuongThucKySo();
+      const oldUrl = document.getElementById('ky_so_file_select').value;
+      const nhlk = dong_ky_so_dang_chon.querySelector('.link-input');
+      const allLinks = nhlk ? nhlk.value.trim() : oldUrl;
+      const maCell = dong_ky_so_dang_chon.querySelector('.ma-ho-so-cell');
+      const maHoSo = dong_ky_so_dang_chon.getAttribute('data-isnew') === '1' ? '' : (maCell ? maCell.innerText.trim() : '');
+
+      const btnExec = document.getElementById('btn_ky_so_exec');
+      btnExec.disabled = true;
+
+      if (pt === 'VGCA_TOKEN') {
+          btnExec.innerText = '⏳ Đang chuẩn bị PDF...';
+          datTrangThaiKySo('⏳ Đang chuẩn hóa tài liệu sang PDF và kết nối VGCA Sign Service trên máy tính...');
+
+          google.script.run
+              .withSuccessHandler(res => {
+                  if (!res || !res.tcon) {
+                      btnExec.disabled = false;
+                      btnExec.innerText = 'Thực hiện ký số';
+                      datTrangThaiKySo('❌ ' + ((res && res.tbao) || 'Không chuẩn bị được tệp PDF.'), true);
+                      return;
+                  }
+                  btnExec.innerText = '🔐 Chờ ký USB Token...';
+                  goiPluginVGCACucBo(res.pdfBase64, res.fileName, oldUrl, allLinks, maHoSo, btnExec);
+              })
+              .withFailureHandler(err => {
+                  btnExec.disabled = false;
+                  btnExec.innerText = 'Thực hiện ký số';
+                  datTrangThaiKySo('❌ Lỗi máy chủ: ' + err.message, true);
+              })
+              .skt_chuan_bi_pdf_ky_so(oldUrl);
+          return;
+      }
+
+      // Luồng ký số từ xa trên điện thoại (VNPT SmartCA / Viettel MySign)
+      const taiKhoan = document.getElementById('ky_so_account_input').value.trim();
+      if (!taiKhoan) {
+          btnExec.disabled = false;
+          datTrangThaiKySo('⚠️ Vui lòng nhập tài khoản (CCCD / User ID) của dịch vụ ký số từ xa.', true);
+          return;
+      }
+
+      btnExec.innerText = '⏳ Đang gửi yêu cầu...';
+      datTrangThaiKySo('⏳ Đang chuẩn hóa PDF và gửi yêu cầu ký tới ứng dụng trên điện thoại...');
+
+      google.script.run
+          .withSuccessHandler(res => {
+              if (!res || !res.tcon) {
+                  btnExec.disabled = false;
+                  btnExec.innerText = 'Thực hiện ký số';
+                  datTrangThaiKySo('❌ ' + ((res && res.tbao) || 'Không thể khởi tạo ký số từ xa.'), true);
+                  return;
+              }
+              if (res.trangThai === 'DONE') {
+                  hoanTatCapNhatGiaoDienSauKy(res.updatedLinks, res.tbao);
+                  return;
+              }
+              if (res.trangThai === 'PENDING' && res.transactionId) {
+                  btnExec.innerText = '📱 Chờ xác nhận ĐT...';
+                  datTrangThaiKySo('📱 ' + res.tbao + ' (Hệ thống đang tự động kiểm tra...)');
+                  batDauTheoDoiKyTuXa(pt, res.transactionId, oldUrl, allLinks, maHoSo, { taiKhoan: taiKhoan }, btnExec);
+              }
+          })
+          .withFailureHandler(err => {
+              btnExec.disabled = false;
+              btnExec.innerText = 'Thực hiện ký số';
+              datTrangThaiKySo('❌ Lỗi kết nối: ' + err.message, true);
+          })
+          .skt_ky_so_tu_xa(pt, oldUrl, allLinks, maHoSo, { taiKhoan: taiKhoan });
+  }
+
+  function batDauTheoDoiKyTuXa(pt, transactionId, oldUrl, allLinks, maHoSo, thongTinNguoiKy, btnExec) {
+      let soLan = 0;
+      if (ky_so_poll_timer) clearInterval(ky_so_poll_timer);
+      ky_so_poll_timer = setInterval(() => {
+          soLan++;
+          if (soLan > 30) {
+              clearInterval(ky_so_poll_timer);
+              ky_so_poll_timer = null;
+              btnExec.disabled = false;
+              btnExec.innerText = 'Thực hiện ký số';
+              datTrangThaiKySo('⌛ Hết thời gian chờ xác nhận trên điện thoại. Vui lòng thử lại.', true);
+              return;
+          }
+          google.script.run
+              .withSuccessHandler(st => {
+                  if (!st) return;
+                  if (!st.tcon || st.trangThai === 'FAILED') {
+                      clearInterval(ky_so_poll_timer);
+                      ky_so_poll_timer = null;
+                      btnExec.disabled = false;
+                      btnExec.innerText = 'Thực hiện ký số';
+                      datTrangThaiKySo('❌ ' + (st.tbao || 'Giao dịch ký thất bại.'), true);
+                      return;
+                  }
+                  if (st.trangThai === 'DONE') {
+                      clearInterval(ky_so_poll_timer);
+                      ky_so_poll_timer = null;
+                      hoanTatCapNhatGiaoDienSauKy(st.updatedLinks, st.tbao);
+                  }
+              })
+              .skt_kiem_tra_trang_thai_ky_so(pt, transactionId, oldUrl, allLinks, maHoSo, thongTinNguoiKy);
+      }, 3000);
+  }
+
+  function goiPluginVGCACucBo(pdfBase64, fileName, oldUrl, allLinks, maHoSo, btnExec) {
+      try {
+          const ws = new WebSocket('wss://127.0.0.1:8987/SignApproved');
+          let daNhan = false;
+
+          ws.onopen = function() {
+              const payload = JSON.stringify({
+                  FileName: fileName,
+                  FileData: pdfBase64
+              });
+              ws.send(payload);
+          };
+
+          ws.onmessage = function(evt) {
+              daNhan = true;
+              ws.close();
+              try {
+                  const kq = JSON.parse(evt.data);
+                  const signedB64 = kq.FileData || kq.SignedData || kq.Data;
+                  if (kq.Status === 0 && signedB64) {
+                      btnExec.innerText = '⏳ Đang lưu & xóa bản cũ...';
+                      datTrangThaiKySo('⏳ Đang lưu tệp PDF đã ký lên Drive và xóa tệp cũ...');
+                      google.script.run
+                          .withSuccessHandler(saveRes => {
+                              if (saveRes && saveRes.tcon) {
+                                  hoanTatCapNhatGiaoDienSauKy(saveRes.updatedLinks, saveRes.tbao);
+                              } else {
+                                  btnExec.disabled = false;
+                                  btnExec.innerText = 'Thực hiện ký số';
+                                  datTrangThaiKySo('❌ ' + ((saveRes && saveRes.tbao) || 'Lỗi lưu tệp đã ký.'), true);
+                              }
+                          })
+                          .withFailureHandler(err => {
+                              btnExec.disabled = false;
+                              btnExec.innerText = 'Thực hiện ký số';
+                              datTrangThaiKySo('❌ Lỗi lưu tệp đã ký: ' + err.message, true);
+                          })
+                          .skt_hoan_tat_ky_so_vgca(oldUrl, signedB64, fileName, allLinks, maHoSo);
+                  } else {
+                      btnExec.disabled = false;
+                      btnExec.innerText = 'Thực hiện ký số';
+                      datTrangThaiKySo('❌ VGCA trả về lỗi hoặc đã hủy ký: ' + (kq.Message || 'Không rõ nguyên nhân.'), true);
+                  }
+              } catch (eParse) {
+                  btnExec.disabled = false;
+                  btnExec.innerText = 'Thực hiện ký số';
+                  datTrangThaiKySo('❌ Dữ liệu phản hồi từ VGCA không hợp lệ.', true);
+              }
+          };
+
+          ws.onerror = function() {
+              if (!daNhan) {
+                  btnExec.disabled = false;
+                  btnExec.innerText = 'Thực hiện ký số';
+                  datTrangThaiKySo('❌ Không kết nối được VGCA Sign Service trên máy tính (cổng 8987). Vui lòng mở/cài đặt phần mềm VGCA Sign Service của Ban Cơ yếu Chính phủ và cắm USB Token.', true);
+              }
+          };
+      } catch (eWs) {
+          btnExec.disabled = false;
+          btnExec.innerText = 'Thực hiện ký số';
+          datTrangThaiKySo('❌ Trình duyệt chặn kết nối cục bộ tới VGCA Sign Service: ' + eWs.message, true);
+      }
+  }
+  // --- KẾT THÚC KHỐI KÝ SỐ ---
 
   document.addEventListener('DOMContentLoaded', function() {
    
