@@ -1964,7 +1964,7 @@ function xulyxo() {
                           return;
                       }
                       btnExec.innerText = '🔐 Chờ ký USB Token...';
-                      goiPluginVGCACucBo(res.pdfBase64, res.fileName, oldUrl, allLinks, maHoSo, btnExec);
+                      goiPluginVGCACucBo(res.downloadUrl, res.uploadHandlerUrl, res.tempPdfId, res.fileName, oldUrl, allLinks, maHoSo, btnExec);
                   })
                   .withFailureHandler(err => {
                       daPhanHoiVgca = true;
@@ -2076,15 +2076,17 @@ function xulyxo() {
       }, 3000);
   }
 
-  function goiPluginVGCACucBo(pdfBase64, fileName, oldUrl, allLinks, maHoSo, btnExec) {
+  function goiPluginVGCACucBo(downloadUrl, uploadHandlerUrl, tempPdfId, fileName, oldUrl, allLinks, maHoSo, btnExec) {
       try {
           const ws = new WebSocket('wss://127.0.0.1:8987/SignApproved');
           let daNhan = false;
 
           ws.onopen = function() {
               const payload = JSON.stringify({
-                  FileName: fileName,
-                  FileData: pdfBase64
+                  FileUploadHandler: uploadHandlerUrl || "",
+                  SessionId: "",
+                  FileName: downloadUrl,
+                  MetaData: [{ Key: "MaHoSo", Value: maHoSo || "" }]
               });
               ws.send(payload);
           };
@@ -2094,8 +2096,10 @@ function xulyxo() {
               ws.close();
               try {
                   const kq = JSON.parse(evt.data);
-                  const signedB64 = kq.FileData || kq.SignedData || kq.Data;
-                  if (kq.Status === 0 && signedB64) {
+                  const signedB64 = kq.FileData || kq.SignedData || kq.Data || "";
+                  const signedUrl = kq.FileServer || "";
+
+                  if (kq.Status === 0 && (signedB64 || signedUrl)) {
                       btnExec.innerText = '⏳ Đang lưu & xóa bản cũ...';
                       datTrangThaiKySo('⏳ Đang lưu tệp PDF đã ký lên Drive và xóa tệp cũ...');
                       google.script.run
@@ -2113,11 +2117,21 @@ function xulyxo() {
                               btnExec.innerText = 'Thực hiện ký số';
                               datTrangThaiKySo('❌ Lỗi lưu tệp đã ký: ' + err.message, true);
                           })
-                          .skt_hoan_tat_ky_so_vgca(oldUrl, signedB64, fileName, allLinks, maHoSo);
+                          .skt_hoan_tat_ky_so_vgca(oldUrl, signedB64, fileName, allLinks, maHoSo, tempPdfId, signedUrl);
+                  } else if (kq.Status === 0) {
+                      // Trường hợp chưa cấu hình FileUploadHandler nên VGCA đã ký và lưu trên máy người dùng
+                      btnExec.disabled = false;
+                      btnExec.innerText = 'Thực hiện ký số';
+                      const box = document.getElementById('ky_so_status_box');
+                      box.style.display = 'block';
+                      box.style.background = '#fffbeb';
+                      box.style.borderColor = '#fcd34d';
+                      box.style.color = '#92400e';
+                      box.innerHTML = '✅ Đã ký xong trên phần mềm VGCA! Vì chưa cấu hình máy chủ Upload Handler, hãy chọn tệp PDF vừa ký từ máy tính để hệ thống tự động tải lên, thay thế và xóa tệp cũ:<br><input type="file" accept=".pdf" style="margin-top:8px;" onchange="taiLenTepVGCADaKyThuCong(this, \'' + encodeURIComponent(oldUrl) + '\', \'' + encodeURIComponent(fileName) + '\', \'' + encodeURIComponent(allLinks) + '\', \'' + encodeURIComponent(maHoSo) + '\', \'' + encodeURIComponent(tempPdfId || '') + '\')">';
                   } else {
                       btnExec.disabled = false;
                       btnExec.innerText = 'Thực hiện ký số';
-                      datTrangThaiKySo('❌ VGCA trả về lỗi hoặc đã hủy ký: ' + (kq.Message || 'Không rõ nguyên nhân.'), true);
+                      datTrangThaiKySo('❌ VGCA trả về lỗi hoặc đã hủy ký: ' + (kq.Message || 'Mã lỗi ' + kq.Status), true);
                   }
               } catch (eParse) {
                   btnExec.disabled = false;
@@ -2138,6 +2152,37 @@ function xulyxo() {
           btnExec.innerText = 'Thực hiện ký số';
           datTrangThaiKySo('❌ Trình duyệt chặn kết nối cục bộ tới VGCA Sign Service: ' + eWs.message, true);
       }
+  }
+
+  function taiLenTepVGCADaKyThuCong(inputEl, encOldUrl, encFileName, encAllLinks, encMaHoSo, encTempPdfId) {
+      if (!inputEl.files || !inputEl.files[0]) return;
+      const file = inputEl.files[0];
+      const reader = new FileReader();
+      datTrangThaiKySo('⏳ Đang tải bản PDF đã ký lên Drive và xóa tệp cũ...');
+      reader.onload = function(e) {
+          const b64 = String(e.target.result || '').split(',')[1] || '';
+          google.script.run
+              .withSuccessHandler(saveRes => {
+                  if (saveRes && saveRes.tcon) {
+                      hoanTatCapNhatGiaoDienSauKy(saveRes.updatedLinks, saveRes.tbao);
+                  } else {
+                      datTrangThaiKySo('❌ ' + ((saveRes && saveRes.tbao) || 'Lỗi lưu tệp đã ký.'), true);
+                  }
+              })
+              .withFailureHandler(err => {
+                  datTrangThaiKySo('❌ Lỗi lưu tệp đã ký: ' + err.message, true);
+              })
+              .skt_hoan_tat_ky_so_vgca(
+                  decodeURIComponent(encOldUrl),
+                  b64,
+                  decodeURIComponent(encFileName),
+                  decodeURIComponent(encAllLinks),
+                  decodeURIComponent(encMaHoSo),
+                  decodeURIComponent(encTempPdfId),
+                  ''
+              );
+      };
+      reader.readAsDataURL(file);
   }
   // --- KẾT THÚC KHỐI KÝ SỐ ---
 
