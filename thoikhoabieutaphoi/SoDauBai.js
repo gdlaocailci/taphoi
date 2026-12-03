@@ -28,6 +28,8 @@ let daTaiDuLieuSoDauBai = false;
 let dangTaiDuLieuSoDauBai = false;
 let duLieuTKBGopDaMap = [];
 let tuDienPPCTToanCuc = {}; 
+let tuDienDieuChinhPPCTToanCuc = {};
+window.tuDienDieuChinhPPCTToanCuc = tuDienDieuChinhPPCTToanCuc;
 let dinhMucKhungCT = {}; 
 let tuDienQuyenPhanCong = {};
 let coToanQuyenSDB = false;
@@ -1640,8 +1642,8 @@ function khoiTaoDuLieuSoDauBai(duLieuSever) {
         }
     }
 
-    // 4. XỬ LÝ PPCT (Nếu đã có sẵn trong tuDienPPCTToanCuc thì giữ nguyên, không xóa và không quét lại)
-    if (Object.keys(tuDienPPCTToanCuc).length === 0 && duLieuSever.PPCT && Array.isArray(duLieuSever.PPCT) && duLieuSever.PPCT.length > 0) {
+    // 4. XỬ LÝ PPCT (Lưu cả Tên bài cột D và Nội dung tích hợp/điều chỉnh cột E)
+    if ((Object.keys(tuDienPPCTToanCuc).length === 0 || Object.keys(tuDienDieuChinhPPCTToanCuc).length === 0) && duLieuSever.PPCT && Array.isArray(duLieuSever.PPCT) && duLieuSever.PPCT.length > 0) {
         let boNhoKhoi = ''; let boNhoMon = ''; 
         duLieuSever.PPCT.forEach(dong => {
             let khoiGoc = String(dong['A'] || '').trim();
@@ -1654,10 +1656,18 @@ function khoiTaoDuLieuSoDauBai(duLieuSever) {
             if (monGoc !== '') boNhoMon = monGoc; else monGoc = boNhoMon; 
             let monRutGon = monGoc.replace(/[0-9\(\)]/g, '').trim().replace(/\s+/g, ' ');
             let baiDay = dong['D'] || '';
+            let dieuChinh = String(dong['E'] || '').trim();
             
             tuDienPPCTToanCuc[`${khoi}_${monGoc}_${tietPPCT_Goc}`] = baiDay;
             if (!tuDienPPCTToanCuc[`${khoi}_${monRutGon}_${tietPPCT_Goc}`]) {
                 tuDienPPCTToanCuc[`${khoi}_${monRutGon}_${tietPPCT_Goc}`] = baiDay;
+            }
+
+            if (dieuChinh !== '') {
+                tuDienDieuChinhPPCTToanCuc[`${khoi}_${monGoc}_${tietPPCT_Goc}`] = dieuChinh;
+                if (!tuDienDieuChinhPPCTToanCuc[`${khoi}_${monRutGon}_${tietPPCT_Goc}`]) {
+                    tuDienDieuChinhPPCTToanCuc[`${khoi}_${monRutGon}_${tietPPCT_Goc}`] = dieuChinh;
+                }
             }
         });
     }
@@ -1819,6 +1829,21 @@ function timTenBaiChuanSDB(khoi, monHoc, tietPPCT) {
     return '';
 }
 window.timTenBaiChuanSDB = timTenBaiChuanSDB;
+
+function timDieuChinhChuanSDB(khoi, monHoc, tietPPCT) {
+    if (!monHoc || !tietPPCT || !tuDienDieuChinhPPCTToanCuc) return '';
+    let khoiStr = String(khoi || '').trim();
+    let monGoc = String(monHoc).trim().toLowerCase().replace(/\s+/g, ' ');
+    let monKhongSoCuoi = monGoc.replace(/\s*\d+$/, '').trim();
+    let monRutGon = monGoc.replace(/[0-9\(\)]/g, '').trim().replace(/\s+/g, ' ');
+    let tietStr = String(tietPPCT).trim();
+
+    return tuDienDieuChinhPPCTToanCuc[`${khoiStr}_${monGoc}_${tietStr}`]
+        || tuDienDieuChinhPPCTToanCuc[`${khoiStr}_${monRutGon}_${tietStr}`]
+        || tuDienDieuChinhPPCTToanCuc[`${khoiStr}_${monKhongSoCuoi}_${tietStr}`]
+        || '';
+}
+window.timDieuChinhChuanSDB = timDieuChinhChuanSDB;
 
 // [THUẬT TOÁN ĐỐI CHIẾU]: PHÁT HIỆN SỰ KHÁC NHAU GIỮA SỔ ĐẦU BÀI ĐÃ LƯU VÀ TKB
 // =========================================================================
