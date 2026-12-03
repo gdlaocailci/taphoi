@@ -2767,6 +2767,7 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         }
     }
 
+    if (!Array.isArray(nguonChuan)) nguonChuan = [];
     if (nguonChuan.length === 0 && typeof mapTkbToanTapToanCuc !== 'undefined' && mapTkbToanTapToanCuc) {
         nguonChuan = Object.values(mapTkbToanTapToanCuc);
     }
@@ -2905,9 +2906,10 @@ window.trichXuatTextGiaoAnChoAIGA = function(fileId) {
             return (bodyHtml.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
         }
         if (Array.isArray(window._duLieuDongPdfGA) && window._duLieuDongPdfGA.length > 0) {
-            return window._duLieuDongPdfGA.map(pg =>
-                `[Trang ${pg.pageNum}]\n` + pg.lines.map(ln => ln.raw).join('\n')
-            ).join('\n\n').trim();
+            return window._duLieuDongPdfGA
+                .filter(pg => pg && Array.isArray(pg.lines))
+                .map(pg => `[Trang ${pg.pageNum || ''}]\n` + pg.lines.map(ln => (ln && ln.raw) ? ln.raw : '').join('\n'))
+                .join('\n\n').trim();
         }
     }
     return '';
@@ -2937,13 +2939,16 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
         vungKQ.innerHTML = `<div class="p-2.5 bg-indigo-50 border border-indigo-200 rounded text-indigo-800 font-semibold">Đang lấy số tiết TKB, đối chiếu Sổ đầu bài &amp; PPCT...</div>`;
     }
 
+    let buocDangChay = 'Khởi tạo bảng chuẩn';
     try {
         let bangChuan = window.taoBangChuanDuyetGiaoAnGA(ga);
+        buocDangChay = 'Trích xuất nội dung giáo án';
         let noiDungGiaoAn = window.trichXuatTextGiaoAnChoAIGA(ga.fileId);
         if (noiDungGiaoAn) {
             bangChuan.mucLucTimThayTrongGiaoAn = window.trichXuatMucLucGiaoAnGA(noiDungGiaoAn);
         }
 
+        buocDangChay = 'Kết nối máy chủ AI';
         const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
             method: 'POST',
             body: JSON.stringify({
@@ -2957,15 +2962,17 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
 
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
+            buocDangChay = 'Hiển thị kết quả AI';
             window._cacheKetQuaAiDuyetGA[cacheKey] = kq.ketQua;
             window.hienThiKetQuaAiDuyetGA(kq.ketQua, bangChuan);
         } else {
             throw new Error((kq && kq.thongBao) ? kq.thongBao : 'AI không trả về kết quả hợp lệ.');
         }
     } catch (err) {
+        console.error('[AI Duyet GA Error at ' + buocDangChay + ']:', err);
         if (vungKQ) {
             vungKQ.classList.remove('hidden');
-            vungKQ.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-300 rounded text-rose-700 font-bold">⚠️ ${err.message}</div>`;
+            vungKQ.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-300 rounded text-rose-700 font-bold">⚠️ [${buocDangChay}] ${err && err.message ? err.message : err}</div>`;
         }
     } finally {
         if (btn) {
