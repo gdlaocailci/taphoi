@@ -1236,7 +1236,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
         <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; Đối sánh</span>
+                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; khớp chương trình</span>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh 3 tiêu chí mặc định)..."></textarea>
             <button type="button" id="btnChayAiDuyetGA" onclick="chayAiDuyetGiaoAnGA('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition flex items-center justify-center gap-1.5">
