@@ -212,6 +212,35 @@ window.layNamHocHienTaiGA = function() {
 };
 
 // 3. Trích xuất danh sách môn dạy theo phân công TKB của 1 giáo viên trong 1 tuần
+window.khopDinhDanhGvChinhXacGA = function(gvChuoi, maHoacTenMucTieu) {
+    const chuan = (s) => {
+        let str = String(s || '').trim();
+        if (!str) return '';
+        return (typeof window.chuanHoaDinhDanhGiaoVien === 'function')
+            ? window.chuanHoaDinhDanhGiaoVien(str).replace(/\s+/g, ' ')
+            : str.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+    };
+    let maNorm = chuan(maHoacTenMucTieu);
+    if (!maNorm || !gvChuoi) return false;
+
+    let tapMucTieu = new Set([maNorm]);
+    if (typeof window.layHoTenDayDuGiaoVienSDB === 'function') {
+        let tenDayDu = window.layHoTenDayDuGiaoVienSDB(maHoacTenMucTieu);
+        let tenNorm = chuan(tenDayDu);
+        if (tenNorm) tapMucTieu.add(tenNorm);
+    }
+
+    let tapGv = String(gvChuoi).split(/[,;&-]/).map(g => chuan(g)).filter(Boolean);
+    return tapGv.some(g => {
+        if (tapMucTieu.has(g)) return true;
+        if (typeof window.layHoTenDayDuGiaoVienSDB === 'function') {
+            let tenG = chuan(window.layHoTenDayDuGiaoVienSDB(g));
+            if (tenG && tapMucTieu.has(tenG)) return true;
+        }
+        return false;
+    });
+};
+
 window.layDanhSachMonPhanCongCuaGvTheoTuan = function(maGV, tuanSo) {
     let tTarget = parseInt(String(tuanSo || '').replace(/\D/g, ''), 10) || 0;
     let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maGV) : String(maGV || '').trim().toLowerCase();
@@ -252,7 +281,7 @@ window.layDanhSachMonPhanCongCuaGvTheoTuan = function(maGV, tuanSo) {
             if (!mon || mon === '--' || mon === '---' || !gvStr) return;
 
             let tapGv = gvStr.split(/[,;&-]/).map(g => (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(g) : g.trim().toLowerCase()).filter(Boolean);
-            let khop = tapGv.includes(maNorm) || tapGv.some(g => (maNorm.includes(g) || g.includes(maNorm)) && Math.min(g.length, maNorm.length) > 2);
+            let khop = window.khopDinhDanhGvChinhXacGA(gvStr, maGV);
             if (khop) {
                 if (!mapMonLop[mon]) mapMonLop[mon] = new Set();
                 if (lop) mapMonLop[mon].add(lop);
@@ -312,7 +341,7 @@ window.timGiaoAnTheoGvVaTuan = function(maGV, tuanSo) {
         if (tGa !== tTarget) return false;
         let gaMaNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(ga.maGV) : String(ga.maGV || '').trim().toLowerCase();
         let gaTenNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(ga.tenGV) : String(ga.tenGV || '').trim().toLowerCase();
-        return gaMaNorm === maNorm || (gaTenNorm !== '' && gaTenNorm === maNorm) || (gaMaNorm.length > 2 && maNorm.includes(gaMaNorm)) || (gaTenNorm.length > 2 && maNorm.includes(gaTenNorm));
+        return window.khopDinhDanhGvChinhXacGA(ga.maGV, maGV) || (gaTenNorm !== '' && window.khopDinhDanhGvChinhXacGA(ga.tenGV, maGV));
     }) || null;
 };
 
@@ -2716,7 +2745,7 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         if (!mon || mon === '--' || mon === '---' || !gvStr || !lop) return;
 
         let tapGv = gvStr.split(/[,;&-]/).map(g => (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(g) : g.trim().toLowerCase()).filter(Boolean);
-        let khop = tapGv.includes(maNorm) || tapGv.some(g => (maNorm.includes(g) || g.includes(maNorm)) && Math.min(g.length, maNorm.length) > 2);
+        let khop = window.khopDinhDanhGvChinhXacGA(gvStr, ga.maGV);
         if (!khop) return;
 
         let tlKey = d._timelineKey !== undefined ? d._timelineKey : (typeof window.tinhTimelineKeySDB === 'function' ? window.tinhTimelineKeySDB(d) : `${d['Thứ'] || d.thu}_${d['Buổi'] || d.buoi}_${d['Tiết'] || d.tiet}`);
