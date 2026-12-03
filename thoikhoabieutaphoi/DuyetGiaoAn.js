@@ -3104,14 +3104,30 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
 
     let sp = kq.danh_gia_su_pham || {};
     let spChiTietParts = [];
+    let dsLoiKienThuc = Array.isArray(sp.loi_kien_thuc) ? sp.loi_kien_thuc.filter(Boolean) : [];
+    if (sp.chinh_xac_kien_thuc || dsLoiKienThuc.length > 0) {
+        let htmlLoiKT = dsLoiKienThuc.length > 0
+            ? `<ul class="mt-1 list-disc pl-4 space-y-1 text-rose-800 font-semibold">${dsLoiKienThuc.map(lk => {
+                if (lk && typeof lk === 'object') {
+                    let vt = lk.vi_tri ? `<b>${lk.vi_tri}:</b> ` : '';
+                    let nd = lk.noi_dung || '';
+                    let tk = lk.tu_khoa_tim || '';
+                    let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${String(tk).replace(/'/g, "\\'").replace(/"/g, '&quot;')}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí sai kiến thức để kiểm chứng">📍 Tới vị trí</button>` : '';
+                    return `<li>${vt}${nd}${btn}</li>`;
+                }
+                return `<li>${lk}</li>`;
+            }).join('')}</ul>`
+            : '';
+        spChiTietParts.push(`<div><b>• Độ chính xác kiến thức (Phép tính, Đáp án, Kiến thức môn):</b> ${sp.chinh_xac_kien_thuc || ''}${htmlLoiKT}</div>`);
+    }
     let mucTieuTichHopTxt = khongCoTichHopTuan
         ? 'Trong tuần không có môn nào tích hợp.'
         : (sp.muc_tieu_va_tich_hop || '');
     if (mucTieuTichHopTxt) {
-        spChiTietParts.push(`<div><b>• Tích hợp (Mục tiêu ↔ Hoạt động):</b> ${mucTieuTichHopTxt}</div>`);
+        spChiTietParts.push(`<div><b>• Tích hợp (Chuẩn – Đủ – Đúng; Mục tiêu ↔ Hoạt động):</b> ${mucTieuTichHopTxt}</div>`);
     }
     if (sp.muc_tieu_va_hoat_dong) {
-        spChiTietParts.push(`<div><b>• Tổng thể tiết học (Góc nhìn GV Tiểu học):</b> ${sp.muc_tieu_va_hoat_dong}</div>`);
+        spChiTietParts.push(`<div><b>• Mục tiêu ↔ Hoạt động (Phù hợp – Rõ ràng – Đáp ứng mục tiêu):</b> ${sp.muc_tieu_va_hoat_dong}</div>`);
     }
     if (sp.doi_chieu_giao_an_mau) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
@@ -3196,6 +3212,7 @@ window.apDungKetQuaAiVaoGopYGA = function() {
             kq.du_tiet?.tom_tat,
             kq.ten_bai_ppct?.tom_tat,
             kq.noi_dung_tich_hop?.tom_tat,
+            kq.danh_gia_su_pham?.chinh_xac_kien_thuc,
             kq.danh_gia_su_pham?.muc_tieu_va_hoat_dong,
             kq.danh_gia_su_pham?.doi_chieu_giao_an_mau,
             chuoiLoiNho,
