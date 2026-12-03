@@ -3099,7 +3099,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
     if (Array.isArray(sp.diem_can_khac_phuc) && sp.diem_can_khac_phuc.filter(Boolean).length > 0) {
-        spChiTietParts.push(`<div><b>• Gợi ý điều chỉnh:</b><ul class="list-disc pl-4 mt-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => `<li>${d}</li>`).join('')}</ul></div>`);
+        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => `<li>${d}</li>`).join('')}</ul></div>`);
     }
     let htmlMuc4 = spChiTietParts.length > 0
         ? renderThe('4. Đánh giá sư phạm &amp; Mục tiêu – Hoạt động', sp.dat !== false, '', `<div class="mt-1 text-[11px] space-y-1.5 leading-relaxed">${spChiTietParts.join('')}</div>`)
