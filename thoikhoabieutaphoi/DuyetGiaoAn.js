@@ -310,6 +310,7 @@ window.layDanhSachMonPhanCongCuaGvTheoTuan = function(maGV, tuanSo) {
         });
         if (ga && ga.chiTietMon) {
             Object.keys(ga.chiTietMon).forEach(m => {
+                if (String(m).startsWith('_')) return;
                 if (m && m.trim()) mapMonLop[m.trim()] = new Set();
             });
         }
@@ -381,6 +382,7 @@ window.layChuoiMonCanSuaGA = function(ga, maGV, tuanSo) {
     });
     let ketQua = [];
     for (let mon in ga.chiTietMon) {
+        if (String(mon).startsWith('_')) continue;
         let ct = ga.chiTietMon[mon];
         if (ct && ct.trangThai === "CAN_SUA") {
             let key = String(mon).trim().toLowerCase().normalize("NFC");
@@ -1434,6 +1436,23 @@ window.luuPheDuyetGiaoAn = async function(giaoAnId) {
         }
     });
 
+    let gaHienTai = (window.duLieuGiaoAnToanCuc || []).find(g => g.id === giaoAnId);
+    let coCanSua = Object.values(chiTietMon).some(ct => ct && ct.trangThai === 'CAN_SUA');
+    if (coCanSua && gaHienTai) {
+        let neoLoi = null;
+        try {
+            let raw = localStorage.getItem('AI_DUYET_GA_ANCHORS_V1');
+            let map = raw ? JSON.parse(raw) : {};
+            let rec = map[window.taoKhoaLichSuLoiGA(gaHienTai)];
+            if (rec && Array.isArray(rec.dsLoi) && rec.dsLoi.length > 0) neoLoi = rec.dsLoi;
+        } catch (e) {}
+        if (!neoLoi && gaHienTai.chiTietMon && Array.isArray(gaHienTai.chiTietMon._neoLoiAI)) {
+            neoLoi = gaHienTai.chiTietMon._neoLoiAI;
+        }
+        if (neoLoi && neoLoi.length > 0) {
+            chiTietMon._neoLoiAI = neoLoi.slice(0, 12);
+        }
+    }
     let nhanXetChung = document.getElementById('txtNhanXetChungGA')?.value.trim() || '';
     let infoUser = window.layThongTinNguoiDangNhapGA();
     let btn = document.getElementById('btnLuuPheDuyetGA');
@@ -3542,11 +3561,15 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
     if (!vungKQ || (!vungKQ.classList.contains('hidden') && !vungKQ.querySelector('[data-theo-doi-loi-cu="1"]'))) return;
 
     let banGhi = null;
-    try {
-        let raw = localStorage.getItem('AI_DUYET_GA_ANCHORS_V1');
-        let map = raw ? JSON.parse(raw) : {};
-        banGhi = map[window.taoKhoaLichSuLoiGA(ga)] || null;
-    } catch (e) {}
+    if (ga.chiTietMon && Array.isArray(ga.chiTietMon._neoLoiAI) && ga.chiTietMon._neoLoiAI.length > 0) {
+        banGhi = { ngayLuu: ga.ngayDuyet || 'Từ phiếu duyệt', dsLoi: ga.chiTietMon._neoLoiAI };
+    } else {
+        try {
+            let raw = localStorage.getItem('AI_DUYET_GA_ANCHORS_V1');
+            let map = raw ? JSON.parse(raw) : {};
+            banGhi = map[window.taoKhoaLichSuLoiGA(ga)] || null;
+        } catch (e) {}
+    }
     if (!banGhi || !Array.isArray(banGhi.dsLoi) || banGhi.dsLoi.length === 0) return;
 
     let noiDungMoi = window.trichXuatTextGiaoAnChoAIGA(fileId);
