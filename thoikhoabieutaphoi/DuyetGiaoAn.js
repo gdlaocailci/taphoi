@@ -45,7 +45,7 @@ window.khoiTaoDOMDuyetGiaoAn = function() {
             <div id="khungDuyetGiaoAn" class="hidden p-3 md:p-4 w-full max-w-full min-w-0 h-full flex-col font-sans overflow-hidden">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3 flex-none">
                     <div>
-                        <h2 class="text-xl font-extrabold text-blue-900 uppercase">KIỂM TRA &amp; PHÊ DUYỆT GIÁO ÁN</h2>
+                        <h2 class="text-xl font-extrabold text-blue-900 uppercase">KIỂM TRA &amp; PHÊ DUYỆT GIÁO ÁN (BGH)</h2>
                         <p class="text-xs text-slate-500 font-semibold mt-0.5">Duyệt giáo án tập trung theo tuần và tích xác nhận chi tiết từng môn giảng dạy</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -418,7 +418,7 @@ window.taoHtmlNutGiaoAnChoO = function(tuanSo, monHoc, maGvTiet, coQuyenTai) {
     if (ga) {
         let infoMon = window.layTrangThaiMonTrongGiaoAn(ga, monHoc);
         let ui = window.layThongTinHienThiTrangThaiGA(infoMon.trangThai);
-        let tooltip = `${ga.tenFile} — ${ui.nhan}` + (infoMon.nhanXet ? `\nGóp ý: ${infoMon.nhanXet}` : '');
+        let tooltip = `${ga.tenFile} — ${ui.nhan}` + (infoMon.nhanXet ? `\nGóp ý BGH: ${infoMon.nhanXet}` : '');
         let gaIdSafe = String(ga.id || '').replace(/'/g, "\\'");
         let monSafe = String(monHoc || '').replace(/'/g, "\\'");
         return `<button type="button" onmouseenter="taiTruocNoiDungGiaoAnGA('${String(ga.fileId || '').replace(/'/g, "\\'")}')" onclick="event.stopPropagation(); moGiaoAnTuOSoDauBaiBtn(this, '${gaIdSafe}', '${monSafe}')" title="${tooltip.replace(/"/g, '&quot;')}" class="nut-giao-an-sdb hide-on-print mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-bold transition cursor-pointer ${ui.mauBadge} ${ui.nhapNhay ? 'animate-pulse' : ''}">
@@ -674,7 +674,7 @@ async function xuLyChonFileGiaoAn1Cham(event) {
     }
 }
 
-// 7. Mở Tab Duyệt Giáo Án
+// 7. Mở Tab Duyệt Giáo Án (BGH)
 window.moTabDuyetGiaoAn = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     if (typeof kichHoatTab === 'function') {
@@ -1222,7 +1222,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         <span class="font-bold text-xs text-slate-800">${item.mon} <span class="font-normal text-slate-500">(${item.lopList.join(', ')})</span></span>
                         <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ${uiM.mauBadge}">${uiM.nhan}</span>
                     </div>
-                    ${st.nhanXet ? `<div class="text-[11px] text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-200 whitespace-pre-wrap break-words"><b>Góp ý:</b> ${st.nhanXet}</div>` : ''}
+                    ${st.nhanXet ? `<div class="text-[11px] text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-200 whitespace-pre-wrap break-words"><b>Góp ý BGH:</b> ${st.nhanXet}</div>` : ''}
                 </div>`;
             }
         }).join('');
@@ -1237,7 +1237,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
         <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ Câu lệnh bổ sung</span>
+                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; Đối sánh</span>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
@@ -1256,10 +1256,10 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
 
     let htmlKhuVucDuyet = coQuyenDuyet ? `
         <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
-            <label class="block text-xs font-extrabold text-blue-900 uppercase">Nhận xét chung:</label>
+            <label class="block text-xs font-extrabold text-blue-900 uppercase">Nhận xét chung của BGH:</label>
             <textarea id="txtNhanXetChungGA" rows="2" class="w-full p-2 text-xs border border-slate-300 rounded outline-none focus:border-blue-500 resize-y" placeholder="Nhập nhận xét tổng quát (nếu có)...">${ga.nhanXetChung || ''}</textarea>
             <button type="button" id="btnLuuPheDuyetGA" onclick="luuPheDuyetGiaoAn('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Lưu Phê Duyệt</button>
-        </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800"><b>Nhận xét chung:</b><br>${ga.nhanXetChung}</div>` : '');
+        </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800"><b>Nhận xét chung của BGH:</b><br>${ga.nhanXetChung}</div>` : '');
 
     let dangCanSua = (ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA');
     let coTheSuaOnline = /\.(docx?|xlsx?|pptx?)$/i.test(String(ga.tenFile || '').trim());
@@ -1872,6 +1872,7 @@ window.taiVaHienThiNoiDungBaiHocGA = async function(fileId, thongTinBai) {
         } else {
             window.dinhViVaCuonDenBaiGA(monTxt, baiTxt, tietTxt);
         }
+        if (typeof window.hienThiTheoDoiLoiCuTheoFileGA === 'function') window.hienThiTheoDoiLoiCuTheoFileGA(fileId);
         return;
     }
 
@@ -1924,6 +1925,9 @@ window.taiVaHienThiNoiDungBaiHocGA = async function(fileId, thongTinBai) {
         noiDungWrap.setAttribute('data-loaded-file', fileId);
         noiDungWrap.setAttribute('data-loai', 'pdf');
         await window.hienThiVaDinhViPdfGA(noiDungWrap, data.base64, monTxt, baiTxt, tietTxt);
+    }
+    if (typeof window.hienThiTheoDoiLoiCuTheoFileGA === 'function') {
+        window.hienThiTheoDoiLoiCuTheoFileGA(fileId);
     }
 };
 
@@ -2678,7 +2682,7 @@ window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
                 <div class="font-extrabold text-sm text-amber-900">✏️ Giáo án Tuần ${tuanHT} cần sửa</div>
                 <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="text-amber-600 hover:text-amber-900 text-lg font-bold leading-none cursor-pointer" title="Ẩn nhắc nhở">&times;</button>
             </div>
-            <p class="text-xs text-slate-700 mt-1 leading-relaxed">Yêu cầu chỉnh sửa${monCanSua ? `: <b>${monCanSua}</b>` : '.'}</p>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">BGH yêu cầu chỉnh sửa${monCanSua ? `: <b>${monCanSua}</b>` : '.'}</p>
             <div class="mt-2.5 flex justify-end gap-2">
                 <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-amber-100 rounded cursor-pointer">Để sau</button>
                 <button type="button" onclick="moModalXemGiaoAnSDB('${gaIdSafe}', '', false)" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold rounded shadow cursor-pointer">Xem &amp; Sửa ngay</button>
@@ -3148,7 +3152,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
     let txtGoc = btn ? btn.innerHTML : '✨ AI duyệt giáo án';
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang kiểm tra...</span>`;
+        btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang đối sánh...</span>`;
     }
     if (vungKQ) {
         vungKQ.classList.remove('hidden');
@@ -3181,6 +3185,9 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
             buocDangChay = 'Hiển thị kết quả AI';
             let ketQuaDaLoc = window.hauKiemKetQuaAiGA(kq.ketQua, noiDungGiaoAn);
+            if (typeof window.luuNeoLichSuLoiGA === 'function') {
+                window.luuNeoLichSuLoiGA(ga, ketQuaDaLoc, noiDungGiaoAn);
+            }
             window.luuCacheAiDuyetLocalGA(cacheKey, ketQuaDaLoc);
             window.hienThiKetQuaAiDuyetGA(ketQuaDaLoc, bangChuan);
         } else {
@@ -3325,7 +3332,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         htmlLoiNho +
         htmlYeuCauKhac +
         `<div class="flex gap-1.5">
-            <button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa vào nhận xét chung</button>
+            <button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa vào phiếu duyệt BGH</button>
             <button type="button" onclick="if(window._giaoAnDangDuyetIdGA) chayAiDuyetGiaoAnGA(window._giaoAnDangDuyetIdGA, true)" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded shadow cursor-pointer transition" title="Chạy phân tích lại từ đầu (bỏ qua kết quả đã lưu)">↻ Chạy lại</button>
         </div>` +
         (kq._thoiGianMs ? `<div class="mt-1 text-[10px] text-slate-500 text-right">Tôi đã nghĩ ${(kq._thoiGianMs / 1000).toFixed(1)} giây</div>` : '');
@@ -3381,6 +3388,200 @@ window.apDungKetQuaAiVaoGopYGA = function() {
         nxChung.value = cacMuc.join(' | ');
     }
 };
+// =========================================================================
+// THUẬT TOÁN NEO NGỮ CẢNH ĐA LỚP + TRIGRAM FUZZY MATCHING (THEO DÕI SỬA LỖI)
+// =========================================================================
+window.taoKhoaLichSuLoiGA = function(ga) {
+    if (!ga) return '';
+    let dinhDanh = String(ga.maGv || ga.tenGv || ga.id || '').trim().toLowerCase().normalize('NFC');
+    return `${dinhDanh}__Tuan${String(ga.tuan || '')}`;
+};
+
+window.tinhDoTuongDongTrigramGA = function(a, b) {
+    const chuan = s => String(s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+    let sa = chuan(a), sb = chuan(b);
+    if (!sa || !sb) return 0;
+    if (sa === sb) return 1;
+    if (sa.length < 3 || sb.length < 3) return sa.includes(sb) || sb.includes(sa) ? 0.8 : 0;
+    const layGram = s => {
+        let g = new Set();
+        for (let i = 0; i <= s.length - 3; i++) g.add(s.slice(i, i + 3));
+        return g;
+    };
+    let ga = layGram(sa), gb = layGram(sb);
+    let giao = 0;
+    ga.forEach(x => { if (gb.has(x)) giao++; });
+    return (2 * giao) / (ga.size + gb.size);
+};
+
+window.taoNeoViTriChoLoiGA = function(item, noiDungGiaoAn) {
+    let tk = String((item && item.tu_khoa_tim) || '').trim();
+    let nd = String((item && item.noi_dung) || '').trim();
+    let viTri = String((item && item.vi_tri) || '').trim();
+    let lines = String(noiDungGiaoAn || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    let idxTim = -1;
+    let tkNorm = tk.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+    if (tkNorm) {
+        idxTim = lines.findIndex(ln => ln.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').includes(tkNorm));
+    }
+    if (idxTim === -1 && tkNorm) {
+        let best = 0;
+        lines.forEach((ln, idx) => {
+            let sc = window.tinhDoTuongDongTrigramGA(ln, tk);
+            if (sc > best && sc >= 0.45) { best = sc; idxTim = idx; }
+        });
+    }
+
+    let tieuDeTiet = '';
+    if (idxTim !== -1) {
+        for (let k = idxTim; k >= 0; k--) {
+            if (/^(?:tiết|bài)\s*\d+/i.test(lines[k])) { tieuDeTiet = lines[k].slice(0, 120); break; }
+        }
+    }
+    let nguCanhTruoc = idxTim > 0 ? lines.slice(Math.max(0, idxTim - 2), idxTim).join(' ').slice(-90) : '';
+    let nguCanhSau = idxTim !== -1 && idxTim < lines.length - 1 ? lines.slice(idxTim + 1, Math.min(lines.length, idxTim + 3)).join(' ').slice(0, 90) : '';
+
+    return {
+        vi_tri: viTri,
+        noi_dung: nd,
+        tu_khoa_tim: tk,
+        tieu_de_tiet: tieuDeTiet,
+        ngu_canh_truoc: nguCanhTruoc,
+        ngu_canh_sau: nguCanhSau
+    };
+};
+
+window.timViTriNeoThongMinhGA = function(noiDungMoi, anchor) {
+    if (!noiDungMoi || !anchor) return { trangThai: 'khong_tim_thay', tuKhoaNhay: '' };
+    let lines = String(noiDungMoi).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    let tk = String(anchor.tu_khoa_tim || '').trim();
+    let tkNorm = tk.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+    if (tkNorm) {
+        let idxExact = lines.findIndex(ln => ln.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').includes(tkNorm));
+        if (idxExact !== -1) {
+            return { trangThai: 'chua_sua', tuKhoaNhay: tk, doanHienTai: lines[idxExact] };
+        }
+    }
+
+    let startIdx = 0, endIdx = lines.length;
+    if (anchor.tieu_de_tiet) {
+        let bestH = 0, idxH = -1;
+        lines.forEach((ln, idx) => {
+            if (/^(?:tiết|bài)\s*\d+/i.test(ln)) {
+                let sc = window.tinhDoTuongDongTrigramGA(ln, anchor.tieu_de_tiet);
+                if (sc > bestH && sc >= 0.45) { bestH = sc; idxH = idx; }
+            }
+        });
+        if (idxH !== -1) {
+            startIdx = idxH;
+            for (let k = idxH + 1; k < lines.length; k++) {
+                if (/^tiết\s*\d+/i.test(lines[k]) && k - idxH > 3) { endIdx = k; break; }
+            }
+        }
+    }
+
+    let bestScore = 0, bestIdx = -1;
+    for (let i = startIdx; i < endIdx; i++) {
+        let prevTxt = lines.slice(Math.max(0, i - 2), i).join(' ');
+        let nextTxt = lines.slice(i + 1, Math.min(lines.length, i + 3)).join(' ');
+        let scTruoc = anchor.ngu_canh_truoc ? window.tinhDoTuongDongTrigramGA(prevTxt, anchor.ngu_canh_truoc) : 0;
+        let scSau = anchor.ngu_canh_sau ? window.tinhDoTuongDongTrigramGA(nextTxt, anchor.ngu_canh_sau) : 0;
+        let tong = (anchor.ngu_canh_truoc && anchor.ngu_canh_sau) ? (scTruoc + scSau) / 2 : Math.max(scTruoc, scSau);
+        if (tong > bestScore) { bestScore = tong; bestIdx = i; }
+    }
+
+    if (bestIdx !== -1 && bestScore >= 0.32) {
+        let dongMoi = lines[bestIdx];
+        let tuKhoaNhay = dongMoi.split(/\s+/).slice(0, 7).join(' ');
+        return { trangThai: 'da_thay_doi', tuKhoaNhay: tuKhoaNhay, doanHienTai: dongMoi, doTinCay: Math.round(bestScore * 100) };
+    }
+
+    if (startIdx > 0 && lines[startIdx]) {
+        return { trangThai: 've_tiet_hoc', tuKhoaNhay: lines[startIdx].split(/\s+/).slice(0, 6).join(' '), doanHienTai: lines[startIdx] };
+    }
+    return { trangThai: 'khong_tim_thay', tuKhoaNhay: tk };
+};
+
+window.luuNeoLichSuLoiGA = function(ga, kq, noiDungGiaoAn) {
+    if (!ga || !kq || !noiDungGiaoAn) return;
+    let dsKT = Array.isArray(kq.danh_gia_su_pham?.loi_kien_thuc) ? kq.danh_gia_su_pham.loi_kien_thuc : [];
+    let dsNho = Array.isArray(kq.loi_nho_nhac_nho) ? kq.loi_nho_nhac_nho : [];
+    let tatCa = []
+        .concat(dsKT.map(x => ({ ...((typeof x === 'object') ? x : { noi_dung: String(x) }), loai: 'kien_thuc' })))
+        .concat(dsNho.map(x => ({ ...((typeof x === 'object') ? x : { noi_dung: String(x) }), loai: 'loi_nho' })));
+    let dsNeo = tatCa.map(item => ({
+        ...window.taoNeoViTriChoLoiGA(item, noiDungGiaoAn),
+        loai: item.loai
+    }));
+
+    try {
+        let key = window.taoKhoaLichSuLoiGA(ga);
+        let raw = localStorage.getItem('AI_DUYET_GA_ANCHORS_V1');
+        let map = raw ? JSON.parse(raw) : {};
+        if (dsNeo.length === 0) {
+            delete map[key];
+        } else {
+            map[key] = {
+                ngayLuu: new Date().toLocaleString('vi-VN'),
+                fileId: ga.fileId || '',
+                dsLoi: dsNeo
+            };
+        }
+        let keys = Object.keys(map);
+        if (keys.length > 40) delete map[keys[0]];
+        localStorage.setItem('AI_DUYET_GA_ANCHORS_V1', JSON.stringify(map));
+    } catch (e) {}
+};
+
+window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
+    let ga = (window.duLieuGiaoAnToanCuc || []).find(x => x.fileId === fileId);
+    if (!ga) return;
+    let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
+    if (!vungKQ || (!vungKQ.classList.contains('hidden') && !vungKQ.querySelector('[data-theo-doi-loi-cu="1"]'))) return;
+
+    let banGhi = null;
+    try {
+        let raw = localStorage.getItem('AI_DUYET_GA_ANCHORS_V1');
+        let map = raw ? JSON.parse(raw) : {};
+        banGhi = map[window.taoKhoaLichSuLoiGA(ga)] || null;
+    } catch (e) {}
+    if (!banGhi || !Array.isArray(banGhi.dsLoi) || banGhi.dsLoi.length === 0) return;
+
+    let noiDungMoi = window.trichXuatTextGiaoAnChoAIGA(fileId);
+    if (!noiDungMoi) return;
+
+    let htmlItems = banGhi.dsLoi.map(anchor => {
+        let kqTim = window.timViTriNeoThongMinhGA(noiDungMoi, anchor);
+        let badge = kqTim.trangThai === 'chua_sua'
+            ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">⚠️ Chưa sửa (còn nguyên chữ cũ)</span>`
+            : (kqTim.trangThai === 'da_thay_doi'
+                ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">✅ Đã thay đổi tại vị trí này</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">🔎 Nhảy tới tiết liên quan</span>`);
+        let tkNhay = String(kqTim.tuKhoaNhay || anchor.tu_khoa_tim || '').replace(/'/g, "\\'");
+        let doanMoiHtml = (kqTim.trangThai === 'da_thay_doi' && kqTim.doanHienTai)
+            ? `<div class="mt-0.5 text-[10px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5"><b>Hiện tại:</b> ${kqTim.doanHienTai}</div>`
+            : '';
+        return `<li class="p-1.5 rounded bg-white border border-amber-200">
+            <div class="flex items-center justify-between gap-1 flex-wrap">
+                <span class="font-bold text-[11px] text-slate-800">${anchor.vi_tri || 'Vị trí lỗi trước'}</span>
+                ${badge}
+            </div>
+            <div class="mt-0.5 text-[11px] text-slate-700">${anchor.noi_dung}</div>
+            ${doanMoiHtml}
+            ${tkNhay ? `<button type="button" onclick="nhayToiViTriAiChiRaGA('${tkNhay}')" class="mt-1 px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded font-bold text-[10px] cursor-pointer">📍 Tới vị trí kiểm tra</button>` : ''}
+        </li>`;
+    }).join('');
+
+    vungKQ.classList.remove('hidden');
+    vungKQ.innerHTML = `
+        <div data-theo-doi-loi-cu="1" class="p-2.5 rounded border bg-amber-50 border-amber-300 text-amber-950 space-y-1.5">
+            <div class="font-extrabold text-xs">📌 Đối soát ${banGhi.dsLoi.length} lỗi từ lần duyệt trước (${banGhi.ngayLuu || ''})</div>
+            <ul class="space-y-1.5">${htmlItems}</ul>
+        </div>`;
+};
+
 window.nhayToiViTriAiChiRaGA = async function(tuKhoa) {
     if (!tuKhoa) return;
     if (_trangThaiTimKiemGA && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
