@@ -3141,7 +3141,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false) {
                 yeuCauThem: yeuCauThem,
                 tepGiaoAnMau: window._tepGiaoAnMauAIGA || null
             })
-        }, 1, 60000);
+        }, 1, 150000);
 
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
