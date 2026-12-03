@@ -1182,6 +1182,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let maUserNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(infoUser.maGV) : infoUser.maGV.toLowerCase();
     let maGaNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(ga.maGV) : String(ga.maGV || '').toLowerCase();
     let laNguoiTai = !!(maUserNorm && maGaNorm && maUserNorm === maGaNorm);
+    window._giaoAnDangMoIdGA = giaoAnId;
     _dangMoModalCheDoDuyet = (choPhepDuyet === true);
     let coQuyenDuyet = _dangMoModalCheDoDuyet && window.coQuyenDuyetGiaoAn();
 
@@ -1369,6 +1370,9 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         fileId: ga.fileId || ''
     };
     window.chuyenCheDoXemGiaoAnGA(_trangThaiTimKiemGA.cheDoHienTai);
+    if (typeof window.hienThiTheoDoiLoiCuTheoFileGA === 'function') {
+        window.hienThiTheoDoiLoiCuTheoFileGA(ga.fileId || '');
+    }
 
     // Kích hoạt kéo di chuyển Modal bằng thanh tiêu đề
     const boxGA = document.getElementById('khungNoiDungModalGA');
@@ -3541,10 +3545,28 @@ window._neoLoiVuaTaoTheoIdGA = window._neoLoiVuaTaoTheoIdGA || {};
 window.luuNeoLichSuLoiGA = function(ga, kq, noiDungGiaoAn) {
     if (!ga || !kq || !noiDungGiaoAn) return;
     let dsKT = Array.isArray(kq.danh_gia_su_pham?.loi_kien_thuc) ? kq.danh_gia_su_pham.loi_kien_thuc : [];
-    let dsNho = Array.isArray(kq.loi_nho_nhac_nho) ? kq.loi_nho_nhac_nho : [];
+    let dsNho = []
+        .concat(Array.isArray(kq.danh_gia_su_pham?.loi_nho_nhac_nho) ? kq.danh_gia_su_pham.loi_nho_nhac_nho : [])
+        .concat(Array.isArray(kq.loi_nho_nhac_nho) ? kq.loi_nho_nhac_nho : []);
+    let dsLechBai = (kq.ten_bai_ppct && !kq.ten_bai_ppct.dat && Array.isArray(kq.ten_bai_ppct.danh_sach_lech))
+        ? kq.ten_bai_ppct.danh_sach_lech.filter(Boolean).map(x => ({
+            vi_tri: `${x.mon || ''} (Tiết ${x.tiet_ppct || ''})`,
+            noi_dung: `Tên bài lệch PPCT: Chuẩn "${x.ten_bai_ppct || ''}" ≠ GA "${x.ten_bai_giao_an || ''}"`,
+            tu_khoa_tim: x.ten_bai_giao_an || x.ten_bai_ppct || ''
+        }))
+        : [];
+    let dsLoiTH = (kq.noi_dung_tich_hop && !kq.noi_dung_tich_hop.dat && Array.isArray(kq.noi_dung_tich_hop.chi_tiet))
+        ? kq.noi_dung_tich_hop.chi_tiet.filter(x => x && !x.dat).map(x => ({
+            vi_tri: `${x.mon || ''} (Tiết ${x.tiet_ppct || ''})`,
+            noi_dung: `Chưa đạt tích hợp PPCT: "${x.yeu_cau_ppct || ''}"`,
+            tu_khoa_tim: x.mon || ''
+        }))
+        : [];
     let tatCa = []
         .concat(dsKT.map(x => ({ ...((typeof x === 'object') ? x : { noi_dung: String(x) }), loai: 'kien_thuc' })))
-        .concat(dsNho.map(x => ({ ...((typeof x === 'object') ? x : { noi_dung: String(x) }), loai: 'loi_nho' })));
+        .concat(dsNho.map(x => ({ ...((typeof x === 'object') ? x : { noi_dung: String(x) }), loai: 'loi_nho' })))
+        .concat(dsLechBai.map(x => ({ ...x, loai: 'lech_bai' })))
+        .concat(dsLoiTH.map(x => ({ ...x, loai: 'tich_hop' })));
     let dsNeo = tatCa.map(item => ({
         ...window.taoNeoViTriChoLoiGA(item, noiDungGiaoAn),
         loai: item.loai
@@ -3571,7 +3593,8 @@ window.luuNeoLichSuLoiGA = function(ga, kq, noiDungGiaoAn) {
 };
 
 window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
-    let ga = (window.duLieuGiaoAnToanCuc || []).find(x => x.fileId === fileId);
+    let ga = (window._giaoAnDangMoIdGA && (window.duLieuGiaoAnToanCuc || []).find(x => x.id === window._giaoAnDangMoIdGA))
+        || (window.duLieuGiaoAnToanCuc || []).find(x => x.fileId === fileId);
     if (!ga) return;
     let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
     if (!vungKQ || (!vungKQ.classList.contains('hidden') && !vungKQ.querySelector('[data-theo-doi-loi-cu="1"]'))) return;
@@ -3588,16 +3611,17 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
     }
     if (!banGhi || !Array.isArray(banGhi.dsLoi) || banGhi.dsLoi.length === 0) return;
 
-    let noiDungMoi = window.trichXuatTextGiaoAnChoAIGA(fileId);
-    if (!noiDungMoi) return;
+    let noiDungMoi = window.trichXuatTextGiaoAnChoAIGA(fileId || ga.fileId);
 
     let htmlItems = banGhi.dsLoi.map(anchor => {
-        let kqTim = window.timViTriNeoThongMinhGA(noiDungMoi, anchor);
+        let kqTim = noiDungMoi ? window.timViTriNeoThongMinhGA(noiDungMoi, anchor) : { trangThai: 'cho_tai', tuKhoaNhay: anchor.tu_khoa_tim || '' };
         let badge = kqTim.trangThai === 'chua_sua'
             ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">⚠️ Chưa sửa (còn nguyên chữ cũ)</span>`
             : (kqTim.trangThai === 'da_thay_doi'
                 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">✅ Đã thay đổi tại vị trí này</span>`
-                : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">🔎 Nhảy tới tiết liên quan</span>`);
+                : (kqTim.trangThai === 'cho_tai'
+                    ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">📄 Bấm để mở &amp; kiểm tra vị trí</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">🔎 Nhảy tới tiết liên quan</span>`));
         let tkNhay = String(kqTim.tuKhoaNhay || anchor.tu_khoa_tim || '').replace(/'/g, "\\'");
         let doanMoiHtml = (kqTim.trangThai === 'da_thay_doi' && kqTim.doanHienTai)
             ? `<div class="mt-0.5 text-[10px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5"><b>Hiện tại:</b> ${kqTim.doanHienTai}</div>`
