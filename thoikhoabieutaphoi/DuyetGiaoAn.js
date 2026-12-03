@@ -2705,50 +2705,85 @@ if (document.readyState === 'loading') {
 window._cacheKetQuaAiDuyetGA = window._cacheKetQuaAiDuyetGA || {};
 
 window.taoBangChuanDuyetGiaoAnGA = function(ga) {
-    let tuanSo = parseInt(String(ga.tuan || '').replace(/\D/g, ''), 10) || 0;
-    let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function')
-        ? window.chuanHoaDinhDanhGiaoVien(ga.maGV)
-        : String(ga.maGV || '').trim().toLowerCase();
+    let tuanGa = parseInt(String(ga.tuan || '').replace(/\D/g, ''), 10) || 0;
+    let tuanHT = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TUAN_HIEN_TAI)
+        ? (parseInt(String(thongSoHocVu.TUAN_HIEN_TAI).replace(/\D/g, ''), 10) || 0)
+        : 0;
+    let tuanUI = (typeof tuanDangXem !== 'undefined' && tuanDangXem)
+        ? (parseInt(String(tuanDangXem).replace(/\D/g, ''), 10) || 0)
+        : 0;
+    let tuanSo = tuanGa || tuanUI || tuanHT;
 
-    // 1. NGUỒN GỐC SỐ TIẾT PHÂN CÔNG: Lấy thuần túy từ Thời khóa biểu (TKB)
-    let nguonTkb = [];
-    if (typeof mapTkbToanTapToanCuc !== 'undefined' && mapTkbToanTapToanCuc && Object.keys(mapTkbToanTapToanCuc).length > 0) {
-        nguonTkb = nguonTkb.concat(Object.values(mapTkbToanTapToanCuc));
-    } else if (typeof window.mapTkbToanTap !== 'undefined' && window.mapTkbToanTap && Object.keys(window.mapTkbToanTap).length > 0) {
-        nguonTkb = nguonTkb.concat(Object.values(window.mapTkbToanTap));
-    }
+    const tinhKeyThoiGian = (thuVal, buoiVal, tietVal) => {
+        let obj = { 'Thứ': thuVal || '', 'Buổi': buoiVal || '', 'Tiết': tietVal || '' };
+        if (typeof window.tinhTimelineKeySDB === 'function') {
+            return window.tinhTimelineKeySDB(obj);
+        }
+        return `${thuVal}_${buoiVal}_${tietVal}`;
+    };
 
-    // Bổ sung từ TKB đang mở trên lưới / cache đa tuần nếu tuần này chưa có trong mapTkbToanTap
-    if (typeof duLieuTkbHienTai !== 'undefined' && Array.isArray(duLieuTkbHienTai)) {
-        nguonTkb = nguonTkb.concat(duLieuTkbHienTai);
-    }
-    if (typeof thongSoHocVu !== 'undefined' && Array.isArray(thongSoHocVu.TKB_TUAN)) {
-        nguonTkb = nguonTkb.concat(thongSoHocVu.TKB_TUAN);
-    }
-    if (typeof window.boNhoTkbTheoTuan === 'object' && window.boNhoTkbTheoTuan) {
-        Object.values(window.boNhoTkbTheoTuan).forEach(arr => {
-            if (Array.isArray(arr)) nguonTkb = nguonTkb.concat(arr);
+    // 1. NGUỒN GỐC SỐ TIẾT PHÂN CÔNG: Chọn DUY NHẤT 1 nguồn Thời khóa biểu chuẩn xác nhất cho tuần đang xét (không trộn lẫn nguồn cũ/mới)
+    let nguonChuan = [];
+    let oMonTrenUI = (tuanUI === tuanSo) ? document.querySelectorAll('#vungHienThiDuLieu input[id^="mon_"]') : [];
+
+    if (oMonTrenUI && oMonTrenUI.length > 0) {
+        // Ưu tiên 1: Đọc trực tiếp từ lưới UI Thời khóa biểu đang hiển thị đúng tuần đó
+        let setLopUI = new Set();
+        oMonTrenUI.forEach(oMon => {
+            let parts = oMon.id.split('_');
+            if (parts.length < 5) return;
+            let thu = parts[1], buoi = parts[2], tiet = parts[3], lop = parts.slice(4).join('_');
+            setLopUI.add(lop.toUpperCase());
+            let oGv = document.getElementById(`gv_${thu}_${buoi}_${tiet}_${lop}`);
+            let mon = String(oMon.value || '').trim();
+            let gv = oGv ? String(oGv.value || '').trim() : '';
+            if (mon && mon !== '--' && mon !== '---' && gv && gv !== '--' && gv !== '---') {
+                nguonChuan.push({ 'Tuần': tuanSo, 'Mã Lớp': lop, 'Môn Học': mon, 'Mã GV': gv, 'Thứ': thu, 'Buổi': buoi, 'Tiết': tiet });
+            }
         });
+        // Bổ sung các lớp bị ẩn trên UI do phân quyền (nếu có) từ duLieuTkbHienTai của đúng tuần đó
+        if (typeof duLieuTkbHienTai !== 'undefined' && Array.isArray(duLieuTkbHienTai)) {
+            duLieuTkbHienTai.forEach(d => {
+                if (!d) return;
+                let lop = String(d.maLop || d['Mã Lớp'] || '').trim().toUpperCase();
+                if (lop && !setLopUI.has(lop)) nguonChuan.push(d);
+            });
+        }
+    } else if (tuanHT > 0 && tuanSo === tuanHT && typeof thongSoHocVu !== 'undefined' && Array.isArray(thongSoHocVu.TKB_TUAN) && thongSoHocVu.TKB_TUAN.length > 0) {
+        // Ưu tiên 2: Dữ liệu TKB_HIEN_TAI mới nhất từ cấu hình máy chủ cho tuần hiện tại
+        nguonChuan = thongSoHocVu.TKB_TUAN;
+    } else if (typeof window.sangLocTkbTuanDaCo === 'function') {
+        // Ưu tiên 3: Nguồn tuần quá khứ (DATA_TKB) hoặc tuần hiện tại đã lưu trong cache chuẩn
+        let loaiNguon = (tuanHT > 0 && tuanSo < tuanHT) ? 'DATA_TKB' : 'TKB_HIEN_TAI';
+        let kqSan = window.sangLocTkbTuanDaCo(tuanSo, loaiNguon);
+        if (kqSan && Array.isArray(kqSan.ds) && kqSan.ds.length > 0) {
+            nguonChuan = kqSan.ds;
+        }
+    }
+
+    if (nguonChuan.length === 0 && typeof mapTkbToanTapToanCuc !== 'undefined' && mapTkbToanTapToanCuc) {
+        nguonChuan = Object.values(mapTkbToanTapToanCuc);
     }
 
     let dsTietTkbGv = [];
     let tapSlot = new Set();
 
-    nguonTkb.forEach(d => {
+    nguonChuan.forEach(d => {
         if (!d) return;
-        let t = d._tuanSo !== undefined ? d._tuanSo : (parseInt(String(d['Tuần'] || d.tuan || '').replace(/\D/g, ''), 10) || 0);
+        let t = d._tuanSo !== undefined ? d._tuanSo : (parseInt(String(d['Tuần'] || d.tuan || tuanSo).replace(/\D/g, ''), 10) || 0);
         if (t !== tuanSo) return;
 
         let mon = String(d['Môn Học'] || d.monHoc || d.mon || '').trim();
         let lop = String(d['Mã Lớp'] || d.maLop || '').trim().toUpperCase();
         let gvStr = String(d['Mã GV'] || d.maGv || '').trim();
-        if (!mon || mon === '--' || mon === '---' || !gvStr || !lop) return;
+        if (!mon || mon === '--' || mon === '---' || !gvStr || gvStr === '--' || gvStr === '---' || !lop) return;
 
-        let tapGv = gvStr.split(/[,;&-]/).map(g => (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(g) : g.trim().toLowerCase()).filter(Boolean);
-        let khop = window.khopDinhDanhGvChinhXacGA(gvStr, ga.maGV);
-        if (!khop) return;
+        if (!window.khopDinhDanhGvChinhXacGA(gvStr, ga.maGV)) return;
 
-        let tlKey = d._timelineKey !== undefined ? d._timelineKey : (typeof window.tinhTimelineKeySDB === 'function' ? window.tinhTimelineKeySDB(d) : `${d['Thứ'] || d.thu}_${d['Buổi'] || d.buoi}_${d['Tiết'] || d.tiet}`);
+        let thuVal = d['Thứ'] || d.thu || '';
+        let buoiVal = d['Buổi'] || d.buoi || '';
+        let tietVal = d['Tiết'] || d.tiet || '';
+        let tlKey = tinhKeyThoiGian(thuVal, buoiVal, tietVal);
         let khoaSlot = `${lop}_${tlKey}`;
         if (tapSlot.has(khoaSlot)) return;
         tapSlot.add(khoaSlot);
@@ -2756,9 +2791,9 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         dsTietTkbGv.push({
             lop: lop,
             mon: mon,
-            thu: d['Thứ'] || d.thu || '',
-            buoi: d['Buổi'] || d.buoi || '',
-            tiet: d['Tiết'] || d.tiet || '',
+            thu: thuVal,
+            buoi: buoiVal,
+            tiet: tietVal,
             tlKey: tlKey
         });
     });
@@ -2882,7 +2917,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
     let btn = document.getElementById('btnChayAiDuyetGA');
 
     if (window._cacheKetQuaAiDuyetGA[cacheKey]) {
-        window.hienThiKetQuaAiDuyetGA(window._cacheKetQuaAiDuyetGA[cacheKey]);
+        window.hienThiKetQuaAiDuyetGA(window._cacheKetQuaAiDuyetGA[cacheKey], window.taoBangChuanDuyetGiaoAnGA(ga));
         return;
     }
 
@@ -2917,7 +2952,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
             window._cacheKetQuaAiDuyetGA[cacheKey] = kq.ketQua;
-            window.hienThiKetQuaAiDuyetGA(kq.ketQua);
+            window.hienThiKetQuaAiDuyetGA(kq.ketQua, bangChuan);
         } else {
             throw new Error((kq && kq.thongBao) ? kq.thongBao : 'AI không trả về kết quả hợp lệ.');
         }
@@ -2934,7 +2969,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
     }
 };
 
-window.hienThiKetQuaAiDuyetGA = function(kq) {
+window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
     if (!vungKQ || !kq) return;
     window._ketQuaAiHienTaiGA = kq;
@@ -2970,7 +3005,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq) {
 
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML =
-        renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${dt.tong_phan_cong ?? '?'})`, !!dt.dat, dt.tom_tat, dtChiTiet) +
+        renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : (dt.tong_phan_cong ?? '?')})`, !!dt.dat, dt.tom_tat, dtChiTiet) +
         renderThe('2. Tên bài theo SĐB / PPCT', !!tb.dat, tb.tom_tat, tbChiTiet) +
         renderThe('3. Nội dung tích hợp', !!th.dat, th.tom_tat, thChiTiet) +
         htmlYeuCauKhac +
