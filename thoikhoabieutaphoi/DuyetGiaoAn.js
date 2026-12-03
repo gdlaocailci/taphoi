@@ -45,7 +45,7 @@ window.khoiTaoDOMDuyetGiaoAn = function() {
             <div id="khungDuyetGiaoAn" class="hidden p-3 md:p-4 w-full max-w-full min-w-0 h-full flex-col font-sans overflow-hidden">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3 flex-none">
                     <div>
-                        <h2 class="text-xl font-extrabold text-blue-900 uppercase">KIỂM TRA &amp; PHÊ DUYỆT GIÁO ÁN (BGH)</h2>
+                        <h2 class="text-xl font-extrabold text-blue-900 uppercase">KIỂM TRA &amp; PHÊ DUYỆT GIÁO ÁN</h2>
                         <p class="text-xs text-slate-500 font-semibold mt-0.5">Duyệt giáo án tập trung theo tuần và tích xác nhận chi tiết từng môn giảng dạy</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -420,7 +420,7 @@ window.taoHtmlNutGiaoAnChoO = function(tuanSo, monHoc, maGvTiet, coQuyenTai) {
     if (ga) {
         let infoMon = window.layTrangThaiMonTrongGiaoAn(ga, monHoc);
         let ui = window.layThongTinHienThiTrangThaiGA(infoMon.trangThai);
-        let tooltip = `${ga.tenFile} — ${ui.nhan}` + (infoMon.nhanXet ? `\nGóp ý BGH: ${infoMon.nhanXet}` : '');
+        let tooltip = `${ga.tenFile} — ${ui.nhan}` + (infoMon.nhanXet ? `\nGóp ý: ${infoMon.nhanXet}` : '');
         let gaIdSafe = String(ga.id || '').replace(/'/g, "\\'");
         let monSafe = String(monHoc || '').replace(/'/g, "\\'");
         return `<button type="button" onmouseenter="taiTruocNoiDungGiaoAnGA('${String(ga.fileId || '').replace(/'/g, "\\'")}')" onclick="event.stopPropagation(); moGiaoAnTuOSoDauBaiBtn(this, '${gaIdSafe}', '${monSafe}')" title="${tooltip.replace(/"/g, '&quot;')}" class="nut-giao-an-sdb hide-on-print mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-bold transition cursor-pointer ${ui.mauBadge} ${ui.nhapNhay ? 'animate-pulse' : ''}">
@@ -676,7 +676,7 @@ async function xuLyChonFileGiaoAn1Cham(event) {
     }
 }
 
-// 7. Mở Tab Duyệt Giáo Án (BGH)
+// 7. Mở Tab Duyệt Giáo Án
 window.moTabDuyetGiaoAn = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     if (typeof kichHoatTab === 'function') {
@@ -1201,22 +1201,22 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
             let monAttr = item.mon.replace(/"/g, '&quot;');
 
             if (coQuyenDuyet) {
-                return `<div class="p-2.5 rounded-lg border ${isFocus ? 'border-blue-500 bg-blue-50/50' : 'border-slate-200 bg-white'} space-y-1.5" data-ga-mon-row="${monAttr}">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-extrabold text-xs text-slate-900">${item.mon} <span class="font-normal text-slate-500">(${item.lopList.join(', ')})</span></span>
+                return `<div class="p-1.5 rounded border ${isFocus ? 'border-blue-500 bg-blue-50/50' : 'border-slate-200 bg-white'} space-y-1" data-ga-mon-row="${monAttr}">
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="font-extrabold text-[11px] leading-tight text-slate-900">${item.mon} <span class="font-normal text-slate-500">(${item.lopList.join(', ')})</span></span>
                     </div>
-                    <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
-                        <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 cursor-pointer">
+                    <div class="flex flex-wrap gap-1 text-[10.5px] font-bold">
+                        <label class="inline-flex items-center gap-1 px-1.5 py-0 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 cursor-pointer">
                             <input type="radio" name="ttMonGA_${idx}" value="DA_DUYET" ${st.trangThai === 'DA_DUYET' ? 'checked' : ''} class="accent-emerald-600"> Đã duyệt
                         </label>
-                        <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer">
+                        <label class="inline-flex items-center gap-1 px-1.5 py-0 rounded border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer">
                             <input type="radio" name="ttMonGA_${idx}" value="CHO_DUYET" ${(st.trangThai === 'CHO_DUYET' || st.trangThai === 'DA_SUA') ? 'checked' : ''} class="accent-amber-600"> Chưa duyệt
                         </label>
-                        <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-300 bg-rose-50 text-rose-800 cursor-pointer">
+                        <label class="inline-flex items-center gap-1 px-1.5 py-0 rounded border border-rose-300 bg-rose-50 text-rose-800 cursor-pointer">
                             <input type="radio" name="ttMonGA_${idx}" value="CAN_SUA" ${st.trangThai === 'CAN_SUA' ? 'checked' : ''} class="accent-rose-600"> Cần sửa
                         </label>
                     </div>
-                    <textarea rows="1" class="inp-nx-mon-ga w-full px-2 py-1.5 text-xs border border-slate-300 rounded outline-none focus:border-blue-500 resize-none overflow-hidden leading-relaxed break-words" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" placeholder="Góp ý riêng cho môn ${item.mon} (nếu cần)...">${String(st.nhanXet || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
+                    <textarea rows="1" class="inp-nx-mon-ga w-full px-1.5 py-1 text-[11px] border border-slate-300 rounded outline-none focus:border-blue-500 resize-none overflow-hidden leading-snug break-words" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" placeholder="Góp ý riêng cho môn ${item.mon} (nếu cần)...">${String(st.nhanXet || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
                 </div>`;
             } else {
                 return `<div class="p-2 rounded border ${isFocus ? 'border-blue-500 bg-blue-50/60' : 'border-slate-200 bg-white'} flex flex-col gap-1">
@@ -1224,20 +1224,20 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         <span class="font-bold text-xs text-slate-800">${item.mon} <span class="font-normal text-slate-500">(${item.lopList.join(', ')})</span></span>
                         <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ${uiM.mauBadge}">${uiM.nhan}</span>
                     </div>
-                    ${st.nhanXet ? `<div class="text-[11px] text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-200 whitespace-pre-wrap break-words"><b>Góp ý BGH:</b> ${st.nhanXet}</div>` : ''}
+                    ${st.nhanXet ? `<div class="text-[11px] text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-200 whitespace-pre-wrap break-words"><b>Góp ý:</b> ${st.nhanXet}</div>` : ''}
                 </div>`;
             }
         }).join('');
     }
 
     let htmlNutNhanhBGH = coQuyenDuyet && dsMon.length > 0 ? `
-        <div class="flex gap-2 mb-2">
+        <div class="flex gap-1.5 mb-1">
             <button type="button" onclick="chonNhanhTrangThaiTatCaMonGA('DA_DUYET')" class="flex-1 py-1 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded cursor-pointer">✓ Tích duyệt tất cả</button>
             <button type="button" onclick="chonNhanhTrangThaiTatCaMonGA('CHO_DUYET')" class="flex-1 py-1 px-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold rounded cursor-pointer">○ Chưa duyệt hết</button>
         </div>` : '';
 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
-        <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
+        <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; Đối sánh</span>
             </div>
@@ -1257,11 +1257,11 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         </div>` : '';
 
     let htmlKhuVucDuyet = coQuyenDuyet ? `
-        <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
-            <label class="block text-xs font-extrabold text-blue-900 uppercase">Nhận xét chung của BGH:</label>
+        <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
+            <label class="block text-xs font-extrabold text-blue-900 uppercase">Nhận xét chung:</label>
             <textarea id="txtNhanXetChungGA" rows="2" class="w-full p-2 text-xs border border-slate-300 rounded outline-none focus:border-blue-500 resize-y" placeholder="Nhập nhận xét tổng quát (nếu có)...">${ga.nhanXetChung || ''}</textarea>
             <button type="button" id="btnLuuPheDuyetGA" onclick="luuPheDuyetGiaoAn('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Lưu Phê Duyệt</button>
-        </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800"><b>Nhận xét chung của BGH:</b><br>${ga.nhanXetChung}</div>` : '');
+        </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800"><b>Nhận xét chung:</b><br>${ga.nhanXetChung}</div>` : '');
 
     let dangCanSua = (ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA');
     let coTheSuaOnline = /\.(docx?|xlsx?|pptx?)$/i.test(String(ga.tenFile || '').trim());
@@ -1332,17 +1332,17 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         </div>
                     </div>
                 </div>
-                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 lg:flex-none h-full overflow-y-auto p-3.5 bg-slate-50 flex flex-col justify-between">
+                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 lg:flex-none h-full overflow-y-auto p-2 bg-slate-50 flex flex-col justify-between">
                     <div>
-                        <div class="bg-white p-2.5 rounded-lg border border-slate-200 text-xs space-y-1 mb-3">
+                        <div class="bg-white p-1.5 rounded border border-slate-200 text-[11px] space-y-0.5 mb-1.5">
                             <div><span class="font-bold text-slate-600">Giáo viên:</span> <span class="font-extrabold text-blue-900">${ga.tenGV || ga.maGV}</span></div>
                             <div><span class="font-bold text-slate-600">Tuần học:</span> <span class="font-bold">Tuần ${ga.tuan}</span></div>
                             <div><span class="font-bold text-slate-600">Cập nhật:</span> <span>${window.dinhDangThoiGianGA(ga.ngaySua || ga.ngayTai || '')}</span></div>
                             ${ga.nguoiDuyet ? `<div><span class="font-bold text-slate-600">Người duyệt:</span> <span>${ga.nguoiDuyet} (${window.dinhDangThoiGianGA(ga.ngayDuyet || '')})</span></div>` : ''}
                         </div>
-                        <div class="text-xs font-extrabold text-slate-800 uppercase mb-2">Danh sách môn theo phân công:</div>
+                        <div class="text-xs font-extrabold text-slate-800 uppercase mb-1">Danh sách môn theo phân công:</div>
                         ${htmlNutNhanhBGH}
-                        <div class="space-y-2">${htmlDanhSachMon}</div>
+                        <div class="space-y-1">${htmlDanhSachMon}</div>
                         ${htmlKhungAiDuyet}
                         ${htmlKhuVucDuyet}
                     </div>
@@ -2701,7 +2701,7 @@ window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
                 <div class="font-extrabold text-sm text-amber-900">✏️ Giáo án Tuần ${tuanHT} cần sửa</div>
                 <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="text-amber-600 hover:text-amber-900 text-lg font-bold leading-none cursor-pointer" title="Ẩn nhắc nhở">&times;</button>
             </div>
-            <p class="text-xs text-slate-700 mt-1 leading-relaxed">BGH yêu cầu chỉnh sửa${monCanSua ? `: <b>${monCanSua}</b>` : '.'}</p>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">Yêu cầu chỉnh sửa${monCanSua ? `: <b>${monCanSua}</b>` : '.'}</p>
             <div class="mt-2.5 flex justify-end gap-2">
                 <button type="button" onclick="dongCanhBaoGiaoAnCaNhanGA(${tuanHT}, '${maSafe}')" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-amber-100 rounded cursor-pointer">Để sau</button>
                 <button type="button" onclick="moModalXemGiaoAnSDB('${gaIdSafe}', '', false)" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold rounded shadow cursor-pointer">Xem &amp; Sửa ngay</button>
@@ -3351,7 +3351,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         htmlLoiNho +
         htmlYeuCauKhac +
         `<div class="flex gap-1.5">
-            <button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa vào phiếu duyệt BGH</button>
+            <button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa vào nhận xét chung</button>
             <button type="button" onclick="if(window._giaoAnDangDuyetIdGA) chayAiDuyetGiaoAnGA(window._giaoAnDangDuyetIdGA, true)" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded shadow cursor-pointer transition" title="Chạy phân tích lại từ đầu (bỏ qua kết quả đã lưu)">↻ Chạy lại</button>
         </div>` +
         (kq._thoiGianMs ? `<div class="mt-1 text-[10px] text-slate-500 text-right">Tôi đã nghĩ ${(kq._thoiGianMs / 1000).toFixed(1)} giây</div>` : '');
