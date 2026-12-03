@@ -3117,7 +3117,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
     if (Array.isArray(sp.diem_can_khac_phuc) && sp.diem_can_khac_phuc.filter(Boolean).length > 0) {
-        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => `<li>${d}</li>`).join('')}</ul></div>`);
+        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => `<li>${(d && typeof d === 'object') ? (d.noi_dung || d.mo_ta || d.vi_tri || JSON.stringify(d)) : d}</li>`).join('')}</ul></div>`);
     }
     let dsLoiNho = Array.isArray(sp.loi_nho_nhac_nho) ? sp.loi_nho_nhac_nho.filter(Boolean) : [];
     if (Array.isArray(kq.loi_nho_nhac_nho)) {
