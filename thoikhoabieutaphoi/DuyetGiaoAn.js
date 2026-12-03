@@ -3171,7 +3171,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
     let txtGoc = btn ? btn.innerHTML : '✨ AI duyệt giáo án';
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang đối sánh...</span>`;
+        btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang kiểm tra...</span>`;
     }
     if (vungKQ) {
         vungKQ.classList.remove('hidden');
