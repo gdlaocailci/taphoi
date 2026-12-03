@@ -3118,16 +3118,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         dsLoiNho = dsLoiNho.concat(kq.loi_nho_nhac_nho.filter(Boolean));
     }
     let htmlLoiNho = dsLoiNho.length > 0
-        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ (không bắt buộc sửa, rút kinh nghiệm lần sau):</div><ul class="mt-1 list-disc pl-4 text-[11px] space-y-1">${dsLoiNho.map(x => {
-            if (x && typeof x === 'object') {
-                let viTri = x.vi_tri ? `<b>${x.vi_tri}:</b> ` : '';
-                let nd = x.noi_dung || '';
-                let tk = x.tu_khoa_tim || '';
-                let btnTim = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${String(tk).replace(/'/g, "\\'").replace(/"/g, '&quot;')}')" class="ml-1 px-1.5 py-0.5 bg-amber-200 hover:bg-amber-300 text-amber-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
-                return `<li>${viTri}${nd}${btnTim}</li>`;
-            }
-            return `<li>${x}</li>`;
-        }).join('')}</ul></div>`
+        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ (không bắt buộc sửa, rút kinh nghiệm lần sau):</div><ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsLoiNho.map(x => `<li>${x}</li>`).join('')}</ul></div>`
         : '';
 
     let htmlMuc4 = spChiTietParts.length > 0
@@ -3183,9 +3174,7 @@ window.apDungKetQuaAiVaoGopYGA = function() {
             .concat(Array.isArray(kq.danh_gia_su_pham?.loi_nho_nhac_nho) ? kq.danh_gia_su_pham.loi_nho_nhac_nho : [])
             .concat(Array.isArray(kq.loi_nho_nhac_nho) ? kq.loi_nho_nhac_nho : [])
             .filter(Boolean);
-        let chuoiLoiNho = dsLoiNhoApply.length > 0
-            ? `Lưu ý rút kinh nghiệm: ${dsLoiNhoApply.map(x => (x && typeof x === 'object') ? `${x.vi_tri ? x.vi_tri + ': ' : ''}${x.noi_dung || ''}` : String(x)).join('; ')}`
-            : '';
+        let chuoiLoiNho = dsLoiNhoApply.length > 0 ? `Lưu ý rút kinh nghiệm: ${dsLoiNhoApply.join('; ')}` : '';
         let cacMuc = [
             kq.du_tiet?.tom_tat,
             kq.ten_bai_ppct?.tom_tat,
@@ -3196,17 +3185,5 @@ window.apDungKetQuaAiVaoGopYGA = function() {
             kq.yeu_cau_khac
         ].filter(Boolean);
         nxChung.value = cacMuc.join(' | ');
-    }
-};
-window.nhayToiViTriAiChiRaGA = async function(tuKhoa) {
-    if (!tuKhoa) return;
-    if (_trangThaiTimKiemGA && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
-        window.chuyenCheDoXemGiaoAnGA('bai_hoc');
-        await new Promise(r => setTimeout(r, 400));
-    }
-    let inp = document.getElementById('inpTimTrongGiaoAnGA');
-    if (inp) inp.value = tuKhoa;
-    if (typeof window.timKiemThuCongTrongGiaoAnGA === 'function') {
-        window.timKiemThuCongTrongGiaoAnGA(false);
     }
 };
