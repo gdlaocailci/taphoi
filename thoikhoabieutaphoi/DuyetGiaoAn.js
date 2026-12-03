@@ -2995,9 +2995,23 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         : '';
 
     let th = kq.noi_dung_tich_hop || {};
-    let thChiTiet = Array.isArray(th.chi_tiet) && th.chi_tiet.some(x => !x.dat)
-        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${th.chi_tiet.filter(x => !x.dat).map(x => `<li><b>${x.mon} (T${x.tiet_ppct})</b>: Yêu cầu "<i>${x.yeu_cau_ppct}</i>" — Thực tế: ${x.thuc_te_giao_an}</li>`).join('')}</ul>`
-        : '';
+    let dsTichHopChuan = (bangChuan && Array.isArray(bangChuan.danhSachTietChuan))
+        ? bangChuan.danhSachTietChuan.filter(t => String(t.tichHopPPCT || '').trim() !== '')
+        : [];
+    let khongCoTichHopTuan = !!(bangChuan && Array.isArray(bangChuan.danhSachTietChuan) && bangChuan.danhSachTietChuan.length > 0 && dsTichHopChuan.length === 0);
+
+    let thDat = khongCoTichHopTuan ? true : !!th.dat;
+    let thTomTat = khongCoTichHopTuan
+        ? 'Trong tuần không có môn nào tích hợp'
+        : (th.tom_tat || (dsTichHopChuan.length > 0 ? `Có tích hợp ở môn: ${Array.from(new Set(dsTichHopChuan.map(x => x.mon))).join(', ')}` : ''));
+    let thChiTiet = '';
+    if (!khongCoTichHopTuan) {
+        if (Array.isArray(th.chi_tiet) && th.chi_t.length > 0) {
+            thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${th.chi_t.map(x => `<li><b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${x.thuc_te_giao_an ? ` (${x.thuc_te_giao_an})` : ''}</li>`).join('')}</ul>`;
+        } else if (dsTichHopChuan.length > 0) {
+            thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsTichHopChuan.map(x => `<li><b>${x.mon} (T${x.tietPPCT})</b>: <i>${x.tichHopPPCT}</i></li>`).join('')}</ul>`;
+        }
+    }
 
     let htmlYeuCauKhac = kq.yeu_cau_khac
         ? `<div class="p-2 rounded border bg-blue-50 border-blue-200 text-blue-950"><div class="font-extrabold">🔎 Yêu cầu khác:</div><div class="mt-0.5 text-[11px] whitespace-pre-wrap">${kq.yeu_cau_khac}</div></div>`
@@ -3007,7 +3021,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     vungKQ.innerHTML =
         renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : (dt.tong_phan_cong ?? '?')})`, !!dt.dat, dt.tom_tat, dtChiTiet) +
         renderThe('2. Tên bài theo SĐB / PPCT', !!tb.dat, tb.tom_tat, tbChiTiet) +
-        renderThe('3. Nội dung tích hợp', !!th.dat, th.tom_tat, thChiTiet) +
+        renderThe('3. Nội dung tích hợp', thDat, thTomTat, thChiTiet) +
         htmlYeuCauKhac +
         `<button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa kết quả vào phiếu duyệt BGH</button>`;
 };
