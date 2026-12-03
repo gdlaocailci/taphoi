@@ -174,11 +174,23 @@ function saoChepDanhSachTkb(dsNguon, xoaTietPpc = false) {
     }));
 }
 
+function chuanHoaTenLopPPCT(giaTriLop) {
+    let raw = String(giaTriLop || '').trim();
+    if (!raw) return '';
+    let upper = raw.toUpperCase();
+    if (typeof thongSoHocVu !== 'undefined' && Array.isArray(thongSoHocVu.DANH_SACH_LOP)) {
+        let timThay = thongSoHocVu.DANH_SACH_LOP.find(l => String(l || '').trim().toUpperCase() === upper);
+        if (timThay) return String(timThay).trim();
+    }
+    return upper;
+}
+
 // Sàng lọc TKB của (Tuần, Lớp) từ RAM hoặc kế thừa trực tiếp từ bộ nhớ đa tuần của app.js / SoDauBai.js
 window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
     let tuanSo = parseInt(String(tuanMucTieu || '').replace(/\D/g, ''), 10) || 1;
-    let lopStr = String(lopMucTieu || '').trim();
+    let lopStr = chuanHoaTenLopPPCT(lopMucTieu);
     if (!lopStr) return null;
+    let lopUpper = lopStr.toUpperCase();
 
     let khoaTkbLop = `${tuanSo}_${lopStr}`;
     if (window.khoTkbTuanLopPPCT[khoaTkbLop] && Array.isArray(window.khoTkbTuanLopPPCT[khoaTkbLop]) && window.khoTkbTuanLopPPCT[khoaTkbLop].length > 0) {
@@ -209,7 +221,7 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
             let dsLop = [];
             for (let i = 0; i < kqTuan.ds.length; i++) {
                 let t = kqTuan.ds[i];
-                if (String(t.maLop || '').trim() === lopStr && String(t.monHoc || '').trim() !== '') {
+                if (String(t.maLop || '').trim().toUpperCase() === lopUpper && String(t.monHoc || '').trim() !== '') {
                     dsLop.push({
                         thu: String(t.thu || '').trim(),
                         buoi: String(t.buoi || '').trim(),
@@ -244,7 +256,7 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
             let dsLop = [];
             for (let i = 0; i < duLieuTkbHienTai.length; i++) {
                 let t = duLieuTkbHienTai[i];
-                if (String(t.maLop || '').trim() === lopStr && String(t.monHoc || '').trim() !== '') {
+                if (String(t.maLop || '').trim().toUpperCase() === lopUpper && String(t.monHoc || '').trim() !== '') {
                     dsLop.push({
                         thu: String(t.thu || '').trim(),
                         buoi: String(t.buoi || '').trim(),
@@ -281,7 +293,7 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
             let dsTam = [];
             for (let i = 0; i < duLieuTkbHienTai.length; i++) {
                 let t = duLieuTkbHienTai[i];
-                if (String(t.maLop || '').trim() === lopStr && String(t.monHoc || '').trim() !== '') {
+                if (String(t.maLop || '').trim().toUpperCase() === lopUpper && String(t.monHoc || '').trim() !== '') {
                     dsTam.push({
                         thu: String(t.thu || '').trim(),
                         buoi: String(t.buoi || '').trim(),
@@ -1412,7 +1424,7 @@ function xuLyThayDoiBoLocPPCT(loaiThayDoi) {
         return;
     }
 
-    const lop = document.getElementById('locLopPPCT') ? document.getElementById('locLopPPCT').value.trim() : '';
+    const lop = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT') ? document.getElementById('locLopPPCT').value : '');
     const khoi = document.getElementById('locKhoiPPCT') ? document.getElementById('locKhoiPPCT').getAttribute('data-khoi-so') : '';
 
     if (!tuan || !lop || !khoi || khoi === 'KX') {
@@ -1649,8 +1661,9 @@ window.layBoDemTichLuyChuanSoDauBai = function(lopMucTieu, tuanMucTieu, dsTkbTua
         let demMacDinhTuan = demSoTietTheoMonTrongTuanPPCT(dsTkbMacDinh);
 
         let khungChuongTrinhLop = {};
-        if (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.KHUNG_CHUONG_TRINH && thongSoHocVu.KHUNG_CHUONG_TRINH[lopMucTieu]) {
-            let dmKhoi = thongSoHocVu.KHUNG_CHUONG_TRINH[lopMucTieu];
+        let lopChuan = chuanHoaTenLopPPCT(lopMucTieu);
+        if (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.KHUNG_CHUONG_TRINH && (thongSoHocVu.KHUNG_CHUONG_TRINH[lopMucTieu] || thongSoHocVu.KHUNG_CHUONG_TRINH[lopChuan] || thongSoHocVu.KHUNG_CHUONG_TRINH[lopUpper])) {
+            let dmKhoi = thongSoHocVu.KHUNG_CHUONG_TRINH[lopMucTieu] || thongSoHocVu.KHUNG_CHUONG_TRINH[lopChuan] || thongSoHocVu.KHUNG_CHUONG_TRINH[lopUpper];
             Object.keys(dmKhoi).forEach(m => {
                 let bName = chuanHoaTenMonGocPPCT(m);
                 if (bName) {
@@ -1723,7 +1736,7 @@ async function taiDuLieuTkbVaPpct(epDongBo = false) {
     }
 
     const tuan = document.getElementById('locTuanUI').value.trim();
-    const lop = document.getElementById('locLopPPCT').value.trim();
+    const lop = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT').value);
     const khoi = document.getElementById('locKhoiPPCT').getAttribute('data-khoi-so');
     const mon = document.getElementById('locMonPPCT').value.trim();
     const tbody = document.getElementById('vungDuLieuLichPPCT');
@@ -1892,7 +1905,7 @@ async function taiDuLieuTkbVaPpct(epDongBo = false) {
 
         // Chỉ vẽ lại nếu người dùng vẫn đang chọn đúng Tuần và Lớp đó
         const tuanHienTaiUI = document.getElementById('locTuanUI').value.trim();
-        const lopHienTaiUI = document.getElementById('locLopPPCT').value.trim();
+        const lopHienTaiUI = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT').value);
         const monHienTaiUI = document.getElementById('locMonPPCT').value.trim();
         if (cheDoXemPPCT === 'lop' && tuanHienTaiUI === tuan && lopHienTaiUI === lop && canVeLai) {
             _capTuanLopDangHienThiPPCT = `${tuan}_${lop}`;
@@ -1912,7 +1925,7 @@ async function taiDuLieuTkbVaPpct(epDongBo = false) {
             nutXacNhan.disabled = false;
         }
         const tuanCuoiUI = document.getElementById('locTuanUI') ? document.getElementById('locTuanUI').value.trim() : '';
-        const lopCuoiUI = document.getElementById('locLopPPCT') ? document.getElementById('locLopPPCT').value.trim() : '';
+        const lopCuoiUI = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT') ? document.getElementById('locLopPPCT').value : '');
         if (cheDoXemPPCT === 'lop' && (_yeuCauTaiLaiPPCT || (tuanCuoiUI && lopCuoiUI && `${tuanCuoiUI}_${lopCuoiUI}` !== `${tuan}_${lop}`))) {
             const ep = _yeuCauTaiLaiPPCT ? _yeuCauTaiLaiPPCT.epDongBo : false;
             _yeuCauTaiLaiPPCT = null;
@@ -2499,7 +2512,7 @@ function veBangKhungLichPPCT(monDangChon) {
     });
 
     const tuan = parseInt(document.getElementById('locTuanUI').value.trim()) || 1;
-    const lop = document.getElementById('locLopPPCT').value.trim();
+    const lop = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT').value);
     const isXemTatCa = (monChonChuan === 'tất cả' || monChonChuan === '');
     
     let ngayGocThu2 = null;
@@ -2532,7 +2545,7 @@ function veBangKhungLichPPCT(monDangChon) {
     let soTietTrenLuoiTuan = demSoTietTheoMonTrongTuanPPCT(duLieuTkbTuan);
 
     if (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.KHUNG_CHUONG_TRINH) {
-        let dmKhoi = thongSoHocVu.KHUNG_CHUONG_TRINH[lop] || {};
+        let dmKhoi = thongSoHocVu.KHUNG_CHUONG_TRINH[lop] || thongSoHocVu.KHUNG_CHUONG_TRINH[lop.toUpperCase()] || {};
         Object.keys(dmKhoi).forEach(m => {
             let baseName = chuanHoaTenMonGocPPCT(m);
             if (baseName) {
@@ -2970,7 +2983,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
             return;
         }
 
-        const lopMacDinh = document.getElementById('locLopPPCT') ? document.getElementById('locLopPPCT').value.trim() : '';
+        const lopMacDinh = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT') ? document.getElementById('locLopPPCT').value : '');
         const khoiMacDinh = document.getElementById('locKhoiPPCT') ? document.getElementById('locKhoiPPCT').getAttribute('data-khoi-so') : '';
         if (cheDoXemPPCT !== 'gvbm' && (!khoiMacDinh || khoiMacDinh === 'KX' || !lopMacDinh)) {
             alert("Lỗi: Phải xác định rõ Tuần, Lớp trên bộ lọc trước khi Lưu.");
@@ -3130,7 +3143,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
     // TRƯỜNG HỢP 2: CẬP NHẬT MỚI TỪ FILE EXCEL -> GIỮ NGUYÊN NHƯ TỆP GỐC
     // =====================================================================
     const khoi = document.getElementById('locKhoiPPCT').getAttribute('data-khoi-so');
-    const lop = document.getElementById('locLopPPCT').value.trim();
+    const lop = chuanHoaTenLopPPCT(document.getElementById('locLopPPCT').value);
     
     if (mon === 'Tất cả' || mon === '') {
         let phanHoiXacNhan = confirm("Hệ thống sẽ đồng bộ hóa cấu trúc báo giảng cho Toàn bộ môn học đang hiển thị trên lưới. Đồng ý tiếp tục?");
