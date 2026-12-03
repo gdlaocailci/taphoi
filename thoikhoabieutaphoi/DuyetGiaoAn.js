@@ -2975,7 +2975,91 @@ window.trichXuatTextGiaoAnChoAIGA = function(fileId) {
     return '';
 };
 
-window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
+window.docCacheAiDuyetLocalGA = function(cacheKey) {
+    if (window._cacheKetQuaAiDuyetGA && window._cacheKetQuaAiDuyetGA[cacheKey]) {
+        return window._cacheKetQuaAiDuyetGA[cacheKey];
+    }
+    try {
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V2');
+        if (!raw) return null;
+        let map = JSON.parse(raw);
+        if (map && map[cacheKey]) {
+            window._cacheKetQuaAiDuyetGA[cacheKey] = map[cacheKey];
+            return map[cacheKey];
+        }
+    } catch (e) {}
+    return null;
+};
+
+window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
+    window._cacheKetQuaAiDuyetGA[cacheKey] = data;
+    try {
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V2');
+        let map = raw ? JSON.parse(raw) : {};
+        if (!map || typeof map !== 'object') map = {};
+        map[cacheKey] = data;
+        let keys = Object.keys(map);
+        if (keys.length > 25) {
+            keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
+        }
+        localStorage.setItem('AI_DUYET_GA_CACHE_V2', JSON.stringify(map));
+    } catch (e) {}
+};
+
+// Hậu kiểm bằng thuật toán JS: loại bỏ lỗi AI bịa ("thiếu chữ X" khi X đã có sẵn trong văn bản)
+// và tự động chuyển lỗi sai số liệu/đáp số từ mục Lỗi nhỏ lên Lỗi kiến thức
+window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
+    if (!kq || typeof kq !== 'object') return kq;
+    let textChuan = String(noiDungGiaoAn || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+    let sp = kq.danh_gia_su_pham || {};
+    let dsLoiKT = Array.isArray(sp.loi_kien_thuc) ? sp.loi_kien_thuc.filter(Boolean) : [];
+    let dsLoiNho = Array.isArray(kq.loi_nho_nhac_nho) ? kq.loi_nho_nhac_nho.filter(Boolean) : [];
+
+    const laAoGiacThieuChu = (item) => {
+        if (!textChuan || !item || typeof item !== 'object') return false;
+        let nd = String(item.noi_dung || '').normalize('NFC').toLowerCase();
+        let tk = String(item.tu_khoa_tim || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+        let mThieu = nd.match(/thiếu\s+(?:chữ|từ|đơn vị)\s+['"“]([^'"”]+)['"”]/i);
+        if (mThieu && tk) {
+            let chuBaoThieu = mThieu[1].trim().toLowerCase();
+            let pos = textChuan.indexOf(tk);
+            if (pos !== -1) {
+                let doanQuanh = textChuan.slice(Math.max(0, pos - 120), Math.min(textChuan.length, pos + tk.length + 120));
+                if (doanQuanh.includes(chuBaoThieu)) {
+                    return true; // Chữ này thực tế ĐÃ CÓ ngay tại đoạn đó -> AI ảo giác -> loại bỏ
+                }
+            }
+        }
+        return false;
+    };
+
+    const laLoiSoLieuToanHoc = (item) => {
+        let nd = (item && typeof item === 'object') ? String(item.noi_dung || '') : String(item || '');
+        let low = nd.normalize('NFC').toLowerCase();
+        return /(đáp số|phép tính|kết quả|sai số|chữ số 0|tính sai)/.test(low) && /\d[\d\s.,]*\d/.test(low);
+    };
+
+    let dsLoiNhoSach = [];
+    dsLoiNho.forEach(item => {
+        if (laAoGiacThieuChu(item)) return;
+        if (laLoiSoLieuToanHoc(item)) {
+            dsLoiKT.push(item);
+            sp.dat = false;
+            return;
+        }
+        dsLoiNhoSach.push(item);
+    });
+
+    dsLoiKT = dsLoiKT.filter(item => !laAoGiacThieuChu(item));
+    if (dsLoiKT.length > 0) sp.dat = false;
+
+    sp.loi_kien_thuc = dsLoiKT;
+    kq.danh_gia_su_pham = sp;
+    kq.loi_nho_nhac_nho = dsLoiNhoSach;
+    return kq;
+};
+
+window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false) {
     let ga = (window.duLieuGiaoAnToanCuc || []).find(x => x.id === giaoAnId);
     if (!ga) return;
 
@@ -2985,8 +3069,10 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
     let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
     let btn = document.getElementById('btnChayAiDuyetGA');
 
-    if (window._cacheKetQuaAiDuyetGA[cacheKey]) {
-        window.hienThiKetQuaAiDuyetGA(window._cacheKetQuaAiDuyetGA[cacheKey], window.taoBangChuanDuyetGiaoAnGA(ga));
+    window._giaoAnDangDuyetIdGA = giaoAnId;
+    let cachedKq = !epChayLai ? window.docCacheAiDuyetLocalGA(cacheKey) : null;
+    if (cachedKq) {
+        window.hienThiKetQuaAiDuyetGA(cachedKq, window.taoBangChuanDuyetGiaoAnGA(ga));
         return;
     }
 
@@ -3025,8 +3111,9 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
             buocDangChay = 'Hiển thị kết quả AI';
-            window._cacheKetQuaAiDuyetGA[cacheKey] = kq.ketQua;
-            window.hienThiKetQuaAiDuyetGA(kq.ketQua, bangChuan);
+            let ketQuaDaLoc = window.hauKiemKetQuaAiGA(kq.ketQua, noiDungGiaoAn);
+            window.luuCacheAiDuyetLocalGA(cacheKey, ketQuaDaLoc);
+            window.hienThiKetQuaAiDuyetGA(ketQuaDaLoc, bangChuan);
         } else {
             throw new Error((kq && kq.thongBao) ? kq.thongBao : 'AI không trả về kết quả hợp lệ.');
         }
@@ -3168,7 +3255,10 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         htmlMuc4 +
         htmlLoiNho +
         htmlYeuCauKhac +
-        `<button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa kết quả vào phiếu duyệt BGH</button>`;
+        `<div class="flex gap-1.5">
+            <button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa vào phiếu duyệt BGH</button>
+            <button type="button" onclick="if(window._giaoAnDangDuyetIdGA) chayAiDuyetGiaoAnGA(window._giaoAnDangDuyetIdGA, true)" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded shadow cursor-pointer transition" title="Chạy phân tích lại từ đầu (bỏ qua kết quả đã lưu)">↻ Chạy lại</button>
+        </div>`;
 };
 
 window.apDungKetQuaAiVaoGopYGA = function() {
