@@ -478,7 +478,7 @@ window.tinhPhanCongTuTkbDaCoSDB = function(maDinhDanh) {
         let mon = String(dong['Môn Học'] || '').trim().toLowerCase().replace(/\s+/g, ' ');
         if (maLop && mon !== '' && gv !== '') {
             let tapHopGv = gv.split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
-            if (tapHopGv.includes(maDinhDanhLC) || tapHopGv.some(g => maDinhDanhLC.includes(g) && g.length > 2) || gv.indexOf(maDinhDanhLC) !== -1) {
+            if (tapHopGv.includes(maDinhDanhLC)) {
                 if (!ketQuaPhanCong[maLop]) ketQuaPhanCong[maLop] = [];
                 if (ketQuaPhanCong[maLop].indexOf(mon) === -1) {
                     ketQuaPhanCong[maLop].push(mon);
@@ -1994,7 +1994,7 @@ function kiemTraKhacBietTkbVaSoDauBai(tuanChon, lopChon) {
 
             // Kiểm tra: (1) Khác Mã GV trong bộ nhớ, HOẶC (2) Tiết đó đã có người cũ ký tên nhưng tên người ký không khớp với GV mới trên TKB
             let khacMaGv = (gvSDB !== '' && chuanHoaGv(gvSDB) !== chuanHoaGv(gvTKB));
-            let daKyBoiNguoiCu = (chuKyNorm !== '' && !tapHopTenVaMaGvMoi.some(g => g === chuKyNorm || (g.length > 2 && chuKyNorm.includes(g))));
+            let daKyBoiNguoiCu = (chuKyNorm !== '' && !tapHopTenVaMaGvMoi.some(g => g === chuKyNorm));
 
             if (khacMaGv || daKyBoiNguoiCu) {
                 let tenGvCuHienThi = chuKySDB || window.layHoTenDayDuGiaoVienSDB(gvSDB) || gvSDB;
@@ -2558,7 +2558,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         let monHoc = String(dong['Môn Học']).trim();
         if (monHoc !== '') {
             let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-            if (quyenQuanTri || tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+            if (quyenQuanTri || tapHopGvTkb.includes(maGvDangNhapLC)) {
                 tapHopMonDay.add(monHoc);
             }
         }
@@ -2706,7 +2706,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                     quyenNhapThuCong = true;
                 } else if (monHoc !== '' && maGvDangNhapLC !== '') {
                     let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-                    if (tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+                    if (tapHopGvTkb.includes(maGvDangNhapLC)) {
                         quyenNhapThuCong = true;
                     }
                 }
@@ -2860,7 +2860,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         if (hoTenGvcnNorm) tapHopGvcn.push(hoTenGvcnNorm);
         isGVCN = tapHopGvcn.includes(maGvDangNhapLC_Ky) ||
                  tapHopGvcn.includes(tenGvDangNhapLC_Ky) ||
-                 tapHopGvcn.some(g => (maGvDangNhapLC_Ky.includes(g) || tenGvDangNhapLC_Ky.includes(g)) && g.length > 2);
+                 false;
     }
 
     // Tên đầy đủ để gán khi ấn icon bút ở cột GVCN: ưu tiên Họ tên đầy đủ của GVCN lớp đó từ cột B DM_GIAOVIEN
@@ -3072,7 +3072,7 @@ async function luuSoDauBaiSangMayChu() {
                 let dsGvTkbSplit = gvTkb.split(/[,;&-]/).map(g => window.chuanHoaDinhDanhGiaoVien(g)).filter(Boolean);
                 
                 let tapHopGv = [gvTkbNorm, tenDayDuTkbNorm, ...dsGvTkbSplit].filter(Boolean);
-                return tapHopGv.some(g => tapNguoiDung.includes(g) || tapNguoiDung.some(u => (u.includes(g) || g.includes(u)) && g.length > 2));
+                return tapHopGv.some(g => tapNguoiDung.includes(g));
             });
         }
 
@@ -3174,7 +3174,7 @@ async function luuSoDauBaiSangMayChu() {
                     if (!quyenQuanTri && indexTrongRam !== -1) {
                         let gvTkb = window.chuanHoaDinhDanhGiaoVien(duLieuTKBGopDaMap[indexTrongRam]['Mã GV']);
                         let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-                        let coQuyen = tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2);
+                        let coQuyen = tapHopGvTkb.includes(maGvDangNhapLC);
                         if (!coQuyen) {
                             loiPhanQuyen = true;
                             dong.classList.add('bg-red-100'); 
@@ -3688,7 +3688,7 @@ function xuatWordSoDauBai() {
             if (monHoc === '') return false;
             let gvTkb = String(dong['Mã GV']).trim().toLowerCase().normalize('NFC');
             let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-            return tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2);
+            return tapHopGvTkb.includes(maGvDangNhapLC);
         });
     }
 
@@ -3839,7 +3839,7 @@ async function xuatExcelSoDauBai() {
             if (monHoc === '') return false;
             let gvTkb = String(dong['Mã GV']).trim().toLowerCase().normalize('NFC');
             let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-            return tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2);
+            return tapHopGvTkb.includes(maGvDangNhapLC);
         });
     }
 
@@ -4244,7 +4244,7 @@ window.layDanhSachLopDuocDayTheoTuanSDB = function(tuanChon) {
         if (!lop || !mon || mon === '--' || mon === '---' || !gv) return;
 
         let tapHopGvTkb = gv.split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
-        if (tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+        if (tapHopGvTkb.includes(maGvDangNhapLC)) {
             tapHopLopDuocDay.add(lop);
         }
     });
@@ -4839,7 +4839,7 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
                         quyenNhapThuCong = true;
                     } else if (monHocMoi !== '' && maGvDangNhapLC !== '') {
                         let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-                        if (tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+                        if (tapHopGvTkb.includes(maGvDangNhapLC)) {
                             quyenNhapThuCong = true;
                         }
                     }
