@@ -674,7 +674,7 @@ async function xuLyChonFileGiaoAn1Cham(event) {
     }
 }
 
-// 7. Mở Tab Duyệt Giáo Án (BGH)
+// 7. Mở Tab Duyệt Giáo Án
 window.moTabDuyetGiaoAn = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     if (typeof kichHoatTab === 'function') {
@@ -1237,7 +1237,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
         <div class="mt-3 pt-3 border-t border-slate-200 space-y-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI duyệt (Hãy chuyển sang chế độ "Xem đúng bài" khung trên</span>
+                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra</span>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
@@ -3094,7 +3094,25 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
     return kq;
 };
 
-window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false) {
+window.chuyenVaChayAiDuyetGA = async function(giaoAnId, epChayLai = false) {
+    let ga = (window.duLieuGiaoAnToanCuc || []).find(x => x.id === giaoAnId);
+    if (!ga) return;
+    let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
+    if (vungKQ) {
+        vungKQ.classList.remove('hidden');
+        vungKQ.innerHTML = `<div class="p-2.5 bg-indigo-50 border border-indigo-200 rounded text-indigo-800 font-semibold text-xs">Đang chuyển sang chế độ Xem đúng bài để trích xuất nội dung...</div>`;
+    }
+    if (typeof window.chuyenCheDoXemGiaoAnGA === 'function') {
+        window.chuyenCheDoXemGiaoAnGA('bai_hoc');
+    }
+    for (let t = 0; t < 40; t++) {
+        await new Promise(r => setTimeout(r, 300));
+        if (window.trichXuatTextGiaoAnChoAIGA(ga.fileId)) break;
+    }
+    window.chayAiDuyetGiaoAnGA(giaoAnId, epChayLai, true);
+};
+
+window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCanhBao = false) {
     let ga = (window.duLieuGiaoAnToanCuc || []).find(x => x.id === giaoAnId);
     if (!ga) return;
 
@@ -3105,6 +3123,22 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false) {
     let btn = document.getElementById('btnChayAiDuyetGA');
 
     window._giaoAnDangDuyetIdGA = giaoAnId;
+
+    if (!boQuaCanhBao && typeof _trangThaiTimKiemGA === 'object' && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
+        if (vungKQ) {
+            vungKQ.classList.remove('hidden');
+            vungKQ.innerHTML = `
+                <div class="p-2.5 rounded border bg-amber-50 border-amber-300 text-amber-950 space-y-2">
+                    <div class="font-extrabold text-xs">⚠️ Bạn chưa chuyển sang chế độ "Xem đúng bài"</div>
+                    <div class="text-[11px] leading-relaxed">Hiện đang ở chế độ <b>Xem trên Drive</b>. Để AI đọc nhanh, xác định đúng số trang và nhảy thẳng tới vị trí lỗi, bạn nên chuyển sang <b>Xem đúng bài</b>.</div>
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                        <button type="button" onclick="chuyenVaChayAiDuyetGA('${giaoAnId}', ${!!epChayLai})" class="flex-1 px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold rounded shadow cursor-pointer transition">🔄 Chuyển sang Xem đúng bài &amp; Duyệt</button>
+                        <button type="button" onclick="chayAiDuyetGiaoAnGA('${giaoAnId}', ${!!epChayLai}, true)" class="px-2.5 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded cursor-pointer transition">Vẫn duyệt từ Drive</button>
+                    </div>
+                </div>`;
+        }
+        return;
+    }
     let cachedKq = !epChayLai ? window.docCacheAiDuyetLocalGA(cacheKey) : null;
     if (cachedKq) {
         window.hienThiKetQuaAiDuyetGA(cachedKq, window.taoBangChuanDuyetGiaoAnGA(ga));
