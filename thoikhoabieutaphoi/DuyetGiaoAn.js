@@ -3293,7 +3293,8 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         `<div class="flex gap-1.5">
             <button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa vào phiếu duyệt BGH</button>
             <button type="button" onclick="if(window._giaoAnDangDuyetIdGA) chayAiDuyetGiaoAnGA(window._giaoAnDangDuyetIdGA, true)" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded shadow cursor-pointer transition" title="Chạy phân tích lại từ đầu (bỏ qua kết quả đã lưu)">↻ Chạy lại</button>
-        </div>`;
+        </div>` +
+        (kq._moHinh ? `<div class="mt-1 text-[10px] text-slate-500 text-right">⚡ ${kq._moHinh}${kq._thoiGianMs ? ` · ${(kq._thoiGianMs / 1000).toFixed(1)}s` : ''}</div>` : '');
 };
 
 window.apDungKetQuaAiVaoGopYGA = function() {
