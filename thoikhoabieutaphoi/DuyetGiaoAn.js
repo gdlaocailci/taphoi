@@ -2671,7 +2671,7 @@ if (document.readyState === 'loading') {
 
 
 // =========================================================================
-// 11. TÍNH NĂNG AI DUYỆT GIÁO ÁN (THUẬT TOÁN BẢNG CHUẨN + GEMINI JSON)
+// 11. TÍNH NĂNG AI DUYỆT GIÁO ÁN (CHUẨN HÓA TKB -> SĐB/PPCT, KHÔNG ĐỂ OAN GV)
 // =========================================================================
 window._cacheKetQuaAiDuyetGA = window._cacheKetQuaAiDuyetGA || {};
 
@@ -2681,19 +2681,36 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         ? window.chuanHoaDinhDanhGiaoVien(ga.maGV)
         : String(ga.maGV || '').trim().toLowerCase();
 
-    let nguon = (typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap) && duLieuTKBGopDaMap.length > 0)
-        ? duLieuTKBGopDaMap
-        : (typeof mapTkbToanTapToanCuc !== 'undefined' ? Object.values(mapTkbToanTapToanCuc || {}) : []);
+    // 1. NGUỒN GỐC SỐ TIẾT PHÂN CÔNG: Lấy thuần túy từ Thời khóa biểu (TKB)
+    let nguonTkb = [];
+    if (typeof mapTkbToanTapToanCuc !== 'undefined' && mapTkbToanTapToanCuc && Object.keys(mapTkbToanTapToanCuc).length > 0) {
+        nguonTkb = nguonTkb.concat(Object.values(mapTkbToanTapToanCuc));
+    } else if (typeof window.mapTkbToanTap !== 'undefined' && window.mapTkbToanTap && Object.keys(window.mapTkbToanTap).length > 0) {
+        nguonTkb = nguonTkb.concat(Object.values(window.mapTkbToanTap));
+    }
 
-    let dsTietGvTuan = [];
+    // Bổ sung từ TKB đang mở trên lưới / cache đa tuần nếu tuần này chưa có trong mapTkbToanTap
+    if (typeof duLieuTkbHienTai !== 'undefined' && Array.isArray(duLieuTkbHienTai)) {
+        nguonTkb = nguonTkb.concat(duLieuTkbHienTai);
+    }
+    if (typeof thongSoHocVu !== 'undefined' && Array.isArray(thongSoHocVu.TKB_TUAN)) {
+        nguonTkb = nguonTkb.concat(thongSoHocVu.TKB_TUAN);
+    }
+    if (typeof window.boNhoTkbTheoTuan === 'object' && window.boNhoTkbTheoTuan) {
+        Object.values(window.boNhoTkbTheoTuan).forEach(arr => {
+            if (Array.isArray(arr)) nguonTkb = nguonTkb.concat(arr);
+        });
+    }
+
+    let dsTietTkbGv = [];
     let tapSlot = new Set();
 
-    nguon.forEach(d => {
+    nguonTkb.forEach(d => {
         if (!d) return;
         let t = d._tuanSo !== undefined ? d._tuanSo : (parseInt(String(d['Tuần'] || d.tuan || '').replace(/\D/g, ''), 10) || 0);
         if (t !== tuanSo) return;
 
-        let mon = String(d['Môn Học'] || d.monHoc || '').trim();
+        let mon = String(d['Môn Học'] || d.monHoc || d.mon || '').trim();
         let lop = String(d['Mã Lớp'] || d.maLop || '').trim().toUpperCase();
         let gvStr = String(d['Mã GV'] || d.maGv || '').trim();
         if (!mon || mon === '--' || mon === '---' || !gvStr || !lop) return;
@@ -2702,31 +2719,44 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         let khop = tapGv.includes(maNorm) || tapGv.some(g => (maNorm.includes(g) || g.includes(maNorm)) && Math.min(g.length, maNorm.length) > 2);
         if (!khop) return;
 
-        let tlKey = d._timelineKey !== undefined ? d._timelineKey : (typeof window.tinhTimelineKeySDB === 'function' ? window.tinhTimelineKeySDB(d) : `${d['Thứ']}_${d['Buổi']}_${d['Tiết']}`);
+        let tlKey = d._timelineKey !== undefined ? d._timelineKey : (typeof window.tinhTimelineKeySDB === 'function' ? window.tinhTimelineKeySDB(d) : `${d['Thứ'] || d.thu}_${d['Buổi'] || d.buoi}_${d['Tiết'] || d.tiet}`);
         let khoaSlot = `${lop}_${tlKey}`;
         if (tapSlot.has(khoaSlot)) return;
         tapSlot.add(khoaSlot);
 
-        dsTietGvTuan.push({
+        dsTietTkbGv.push({
             lop: lop,
             mon: mon,
             thu: d['Thứ'] || d.thu || '',
             buoi: d['Buổi'] || d.buoi || '',
             tiet: d['Tiết'] || d.tiet || '',
-            tlKey: tlKey,
-            tietPPCT: d['TietPPCT_Thuc'] || '',
-            tenBai: d['TenBai_Thuc'] || ''
+            tlKey: tlKey
         });
     });
 
-    dsTietGvTuan.sort((a, b) => a.lop.localeCompare(b.lop, 'vi') || (Number(a.tlKey) - Number(b.tlKey)));
+    dsTietTkbGv.sort((a, b) => a.lop.localeCompare(b.lop, 'vi') || (Number(a.tlKey) - Number(b.tlKey)));
+
+    // 2. Lập bản đồ Sổ đầu bài (SĐB) của tuần này để tra Tiết PPCT / Tên bài thực tế nếu đã ghi
+    let mapSdbTheoSlot = {};
+    if (typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap)) {
+        duLieuTKBGopDaMap.forEach(s => {
+            if (!s) return;
+            let tS = s._tuanSo !== undefined ? s._tuanSo : (parseInt(String(s['Tuần'] || '').replace(/\D/g, ''), 10) || 0);
+            if (tS !== tuanSo) return;
+            let lopS = String(s['Mã Lớp'] || '').trim().toUpperCase();
+            let tlS = s._timelineKey !== undefined ? s._timelineKey : (typeof window.tinhTimelineKeySDB === 'function' ? window.tinhTimelineKeySDB(s) : '');
+            if (lopS && tlS !== '') {
+                mapSdbTheoSlot[`${lopS}_${tlS}`] = s;
+            }
+        });
+    }
 
     let boDemTheoLop = {};
     let demTrongTuan = {};
     let tongHopMon = {};
     let danhSachTietChuan = [];
 
-    dsTietGvTuan.forEach(item => {
+    dsTietTkbGv.forEach(item => {
         let lop = item.lop;
         let khoiMatch = lop.match(/\d+/);
         let khoi = khoiMatch ? khoiMatch[0] : '';
@@ -2740,23 +2770,36 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         }
         demTrongTuan[lop][monPPCT] = (demTrongTuan[lop][monPPCT] || 0) + 1;
 
-        let tietPpctChuan = item.tietPPCT
-            ? String(item.tietPPCT).replace(/\D/g, '')
-            : String((boDemTheoLop[lop][monPPCT] || 0) + demTrongTuan[lop][monPPCT]);
+        // Ưu tiên đối chiếu SĐB (cùng slot & cùng môn) -> nếu chưa có mới tính tự động từ PPCT
+        let sdbItem = mapSdbTheoSlot[`${lop}_${item.tlKey}`];
+        let monSdbNorm = sdbItem ? String(sdbItem['Môn Học'] || '').replace(/[0-9\(\)]/g, '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' ') : '';
+        let khopMonSdb = sdbItem && (monSdbNorm === monPPCT);
 
-        let tenBaiChuan = item.tenBai || (typeof window.timTenBaiChuanSDB === 'function' ? window.timTenBaiChuanSDB(khoi, item.mon, tietPpctChuan) : '');
-        let tichHopChuan = (typeof window.timDieuChinhChuanSDB === 'function') ? window.timDieuChinhChuanSDB(khoi, item.mon, tietPpctChuan) : '';
+        let tietSdb = (khopMonSdb && sdbItem['TietPPCT_Thuc']) ? String(sdbItem['TietPPCT_Thuc']).replace(/\D/g, '') : '';
+        let tietTuDongPpct = String((boDemTheoLop[lop][monPPCT] || 0) + demTrongTuan[lop][monPPCT]);
+        let tietPpctChuan = tietSdb || tietTuDongPpct;
+
+        let tenBaiSdb = (khopMonSdb && sdbItem['TenBai_Thuc']) ? String(sdbItem['TenBai_Thuc']).trim() : '';
+        let tenBaiPpct = (typeof window.timTenBaiChuanSDB === 'function') ? window.timTenBaiChuanSDB(khoi, item.mon, tietPpctChuan) : '';
+        let tichHopPpct = (typeof window.timDieuChinhChuanSDB === 'function') ? window.timDieuChinhChuanSDB(khoi, item.mon, tietPpctChuan) : '';
 
         let keyMonLop = `${item.mon}__${lop}`;
-        if (!tongHopMon[keyMonLop]) tongHopMon[keyMonLop] = { mon: item.mon, lop: lop, soTiet: 0 };
+        if (!tongHopMon[keyMonLop]) tongHopMon[keyMonLop] = { mon: item.mon, lop: lop, khoi: khoi, soTiet: 0 };
         tongHopMon[keyMonLop].soTiet += 1;
 
         danhSachTietChuan.push({
             mon: item.mon,
             lop: lop,
+            khoi: khoi,
+            thu: item.thu,
+            buoi: item.buoi,
+            tietTkb: item.tiet,
             tietPPCT: tietPpctChuan,
-            tenBaiPPCT: tenBaiChuan,
-            tichHopPPCT: tichHopChuan
+            tenBaiChuan: tenBaiSdb || tenBaiPpct,
+            tenBaiPPCT: tenBaiPpct,
+            tenBaiSDB: tenBaiSdb,
+            nguonBai: tenBaiSdb ? 'Sổ đầu bài' : 'PPCT',
+            tichHopPPCT: tichHopPpct
         });
     });
 
@@ -2767,6 +2810,21 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         phanCongTheoMon: Object.values(tongHopMon),
         danhSachTietChuan: danhSachTietChuan
     };
+};
+
+window.trichXuatMucLucGiaoAnGA = function(textGiaoAn) {
+    if (!textGiaoAn) return [];
+    let lines = String(textGiaoAn).split(/\r?\n/);
+    let mucLuc = [];
+    for (let i = 0; i < lines.length; i++) {
+        let s = lines[i].trim();
+        if (s.length < 3 || s.length > 160) continue;
+        if (/^(tiết|bài|chủ\s*đề|môn|tuần|lớp)\b/i.test(s) || /\(\s*\d+\s*tiết\s*\)/i.test(s)) {
+            mucLuc.push(s);
+            if (mucLuc.length >= 120) break;
+        }
+    }
+    return mucLuc;
 };
 
 window.trichXuatTextGiaoAnChoAIGA = function(fileId) {
@@ -2806,12 +2864,15 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
     }
     if (vungKQ) {
         vungKQ.classList.remove('hidden');
-        vungKQ.innerHTML = `<div class="p-2.5 bg-indigo-50 border border-indigo-200 rounded text-indigo-800 font-semibold">Đang tổng hợp TKB/PPCT và đối chiếu giáo án...</div>`;
+        vungKQ.innerHTML = `<div class="p-2.5 bg-indigo-50 border border-indigo-200 rounded text-indigo-800 font-semibold">Đang lấy số tiết TKB, đối chiếu Sổ đầu bài &amp; PPCT...</div>`;
     }
 
     try {
         let bangChuan = window.taoBangChuanDuyetGiaoAnGA(ga);
         let noiDungGiaoAn = window.trichXuatTextGiaoAnChoAIGA(ga.fileId);
+        if (noiDungGiaoAn) {
+            bangChuan.mucLucTimThayTrongGiaoAn = window.trichXuatMucLucGiaoAnGA(noiDungGiaoAn);
+        }
 
         const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
             method: 'POST',
@@ -2866,7 +2927,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq) {
 
     let tb = kq.ten_bai_ppct || {};
     let tbChiTiet = Array.isArray(tb.danh_sach_lech) && tb.danh_sach_lech.length > 0
-        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${tb.danh_sach_lech.map(x => `<li><b>${x.mon} (T${x.tiet_ppct})</b>: PPCT "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"</li>`).join('')}</ul>`
+        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${tb.danh_sach_lech.map(x => `<li><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"</li>`).join('')}</ul>`
         : '';
 
     let th = kq.noi_dung_tich_hop || {};
@@ -2881,7 +2942,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq) {
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML =
         renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${dt.tong_phan_cong ?? '?'})`, !!dt.dat, dt.tom_tat, dtChiTiet) +
-        renderThe('2. Tên bài theo PPCT', !!tb.dat, tb.tom_tat, tbChiTiet) +
+        renderThe('2. Tên bài theo SĐB / PPCT', !!tb.dat, tb.tom_tat, tbChiTiet) +
         renderThe('3. Nội dung tích hợp', !!th.dat, th.tom_tat, thChiTiet) +
         htmlYeuCauKhac +
         `<button type="button" onclick="apDungKetQuaAiVaoGopYGA()" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">📋 Đưa kết quả vào phiếu duyệt BGH</button>`;
