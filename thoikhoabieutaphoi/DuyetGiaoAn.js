@@ -2971,8 +2971,9 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId) {
     } catch (err) {
         console.error('[AI Duyet GA Error at ' + buocDangChay + ']:', err);
         if (vungKQ) {
+            let chiTietStack = (err && err.stack) ? String(err.stack).split('\n').slice(0, 3).join(' | ') : '';
             vungKQ.classList.remove('hidden');
-            vungKQ.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-300 rounded text-rose-700 font-bold">⚠️ [${buocDangChay}] ${err && err.message ? err.message : err}</div>`;
+            vungKQ.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-300 rounded text-rose-700 font-bold">⚠️ [${buocDangChay}] ${err && err.message ? err.message : err}${chiTietStack ? `<div class="mt-1 text-[10px] font-normal text-rose-600 break-all">${chiTietStack}</div>` : ''}</div>`;
         }
     } finally {
         if (btn) {
