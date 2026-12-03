@@ -2980,7 +2980,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V2');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V3');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -2994,7 +2994,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V2');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V3');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3002,7 +3002,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V2', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V3', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3050,7 +3050,42 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
         dsLoiNhoSach.push(item);
     });
 
-    dsLoiKT = dsLoiKT.filter(item => !laAoGiacThieuChu(item));
+    const chuanHoaSoVN = (n) => Number(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const suaSuyDienNguocToanHoc = (item) => {
+        if (!item || typeof item !== 'object') return item;
+        let nd = String(item.noi_dung || '');
+        let nguon = (String(item.trich_nguyen_van || '') + ' ' + nd).replace(/[.,](?=\d{3}\b)/g, '');
+        let mEq = nguon.match(/(\d[\d\s]*(?:\s*\+\s*\d[\d\s]*)+)\s*=\s*(\d[\d\s]*)/);
+        if (!mEq) return item;
+
+        let soHang = mEq[1].split('+').map(s => parseInt(s.replace(/\s+/g, ''), 10)).filter(n => !isNaN(n));
+        let kqPhepTinh = parseInt(mEq[2].replace(/\s+/g, ''), 10);
+        if (soHang.length < 2 || isNaN(kqPhepTinh)) return item;
+
+        let tongThucTe = soHang.reduce((a, b) => a + b, 0);
+        if (tongThucTe === kqPhepTinh && /(ghi thừa|thừa\s*\d+\s*chữ số 0|kết quả đúng phải là|đồng quỹ lớp)/i.test(nd)) {
+            let tk = String(item.tu_khoa_tim || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+            let dapSoGoc = '';
+            if (textChuan && tk) {
+                let pos = textChuan.indexOf(tk);
+                if (pos !== -1) {
+                    let doanQuanh = textChuan.slice(Math.max(0, pos - 200), Math.min(textChuan.length, pos + tk.length + 200));
+                    let mDs = doanQuanh.match(/đáp số\s*:\s*([\d\s.,]+(?:đồng)?)/i);
+                    if (mDs) dapSoGoc = mDs[1].trim();
+                }
+            }
+            let kqChuanStr = chuanHoaSoVN(tongThucTe);
+            item.noi_dung = `Phép tính ${mEq[1].trim()} = ${kqChuanStr} là ĐÚNG. Tuy nhiên dòng Đáp số trong giáo án` +
+                (dapSoGoc ? ` ("${dapSoGoc}")` : '') +
+                ` không khớp với kết quả phép tính (cần sửa Đáp số thành ${kqChuanStr}).`;
+            if (sp.chinh_xac_kien_thuc && /(ghi nhầm thừa|thừa\s*\d+\s*chữ số 0)/i.test(sp.chinh_xac_kien_thuc)) {
+                sp.chinh_xac_kien_thuc = `Phát hiện lỗi sai đáp số trong bài Toán: Phép tính cho kết quả ${kqChuanStr}, nhưng dòng Đáp số ghi thiếu/lệch giá trị so với kết quả phép tính.`;
+            }
+        }
+        return item;
+    };
+
+    dsLoiKT = dsLoiKT.filter(item => !laAoGiacThieuChu(item)).map(suaSuyDienNguocToanHoc);
     if (dsLoiKT.length > 0) sp.dat = false;
 
     sp.loi_kien_thuc = dsLoiKT;
