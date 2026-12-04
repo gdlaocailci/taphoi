@@ -3243,7 +3243,30 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
     }
 };
 
+window.timTuKhoaThucTeChoMucGA = function(mon, tietPpct, tuKhoaAi, moTaThem, bangChuan) {
+    let tk = String(tuKhoaAi || '').trim();
+    if (tk && tk.length >= 6 && !/^(hđtn|ls&đl|tnxh|gdtc|mĩ thuật|âm nhạc|tin học|tiếng anh|đạo đức|toán|tiếng việt)\d*$/i.test(tk)) {
+        return tk;
+    }
+    let norm = s => String(s || '').trim().toLowerCase().normalize('NFC');
+    let tietNum = String(tietPpct || '').replace(/\D/g, '');
+    if (bangChuan && Array.isArray(bangChuan.danhSachTietChuan)) {
+        let match = bangChuan.danhSachTietChuan.find(t =>
+            t && (norm(t.mon) === norm(mon) || norm(t.mon).includes(norm(mon))) &&
+            (!tietNum || String(t.tietPPCT || '').replace(/\D/g, '') === tietNum)
+        ) || bangChuan.danhSachTietChuan.find(t => t && norm(t.mon) === norm(mon));
+        if (match && match.tenBaiChuan) {
+            return window.tachTenBaiCotLoiGA ? (window.tachTenBaiCotLoiGA(match.tenBaiChuan) || match.tenBaiChuan) : match.tenBaiChuan;
+        }
+    }
+    let mQuote = String(moTaThem || '').match(/["“']([^"”']{6,80})["”']/);
+    if (mQuote && mQuote[1]) return mQuote[1].trim();
+    if (tietNum) return `Tiết ${tietNum}`;
+    return String(mon || '').replace(/\d+$/, '').trim();
+};
+
 window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
+    window._bangChuanAiHienTaiGA = bangChuan || null;
     let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
     if (!vungKQ || !kq) return;
     if (Array.isArray(kq) && kq.length > 0) kq = kq[0];
@@ -3299,8 +3322,11 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     if (!khongCoTichHopTuan) {
         if (Array.isArray(th.chi_tiet) && th.chi_tiet.length > 0) {
             thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${th.chi_tiet.filter(Boolean).map(x => {
-                let tk = String(x.tu_khoa_tim || x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                let btn = (!x.dat && tk) ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center">📍 Tới vị trí</button>` : '';
+                let tkRaw = window.timTuKhoaThucTeChoMucGA(x.mon, x.tiet_ppct, x.tu_khoa_tim, (x.yeu_cau_ppct || '') + ' ' + (x.thuc_te_giao_an || ''), bangChuan);
+                let tk = String(tkRaw || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                let monArg = String(x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                let tietArg = String(x.tiet_ppct || '').replace(/\D/g, '');
+                let btn = (!x.dat && tk) ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center">📍 Tới vị trí</button>` : '';
                 return `<li><b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${x.thuc_te_giao_an ? ` (${x.thuc_te_giao_an})` : ''}${btn}</li>`;
             }).join('')}</ul>`;
         } else if (dsTichHopChuan.length > 0) {
@@ -3617,7 +3643,7 @@ window.luuNeoLichSuLoiGA = function(ga, kq, noiDungGiaoAn) {
         ? kq.noi_dung_tich_hop.chi_tiet.filter(x => x && !x.dat).map(x => ({
             vi_tri: `${x.mon || ''} (Tiết ${x.tiet_ppct || ''})`,
             noi_dung: `Chưa đạt tích hợp PPCT: "${x.yeu_cau_ppct || ''}"`,
-            tu_khoa_tim: x.mon || ''
+            tu_khoa_tim: window.timTuKhoaThucTeChoMucGA(x.mon, x.tiet_ppct, x.tu_khoa_tim, (x.yeu_cau_ppct || '') + ' ' + (x.thuc_te_giao_an || ''), window._bangChuanAiHienTaiGA)
         }))
         : [];
     let tatCa = []
@@ -3730,15 +3756,27 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
         </div>`;
 };
 
-window.nhayToiViTriAiChiRaGA = async function(tuKhoa) {
-    if (!tuKhoa) return;
+window.nhayToiViTriAiChiRaGA = async function(tuKhoa, monOpt = '', tietOpt = '') {
+    if (!tuKhoa && !monOpt && !tietOpt) return;
     if (_trangThaiTimKiemGA && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
         window.chuyenCheDoXemGiaoAnGA('bai_hoc');
         await new Promise(r => setTimeout(r, 400));
     }
     let inp = document.getElementById('inpTimTrongGiaoAnGA');
-    if (inp) inp.value = tuKhoa;
-    if (typeof window.timKiemThuCongTrongGiaoAnGA === 'function') {
+    if (inp && tuKhoa) inp.value = tuKhoa;
+    if (typeof window.timKiemThuCongTrongGiaoAnGA === 'function' && tuKhoa) {
         window.timKiemThuCongTrongGiaoAnGA(false);
+    }
+    if ((!_trangThaiTimKiemGA || !_trangThaiTimKiemGA.ketQua || _trangThaiTimKiemGA.ketQua.length === 0) && (monOpt || tietOpt || tuKhoa)) {
+        let monChuan = String(monOpt || '').replace(/\d+$/, '').trim();
+        if (/^hđtn$/i.test(monChuan)) monChuan = 'Hoạt động trải nghiệm';
+        else if (/^ls&đl$/i.test(monChuan)) monChuan = 'Lịch sử và Địa lí';
+        else if (/^tnxh$/i.test(monChuan)) monChuan = 'Tự nhiên và Xã hội';
+        let wrap = document.getElementById('noiDungBaiHocZoomGA');
+        if (wrap && wrap.getAttribute('data-loai') === 'pdf' && typeof window.dinhViTrangPdfDaTaiGA === 'function') {
+            window.dinhViTrangPdfDaTaiGA(monChuan, tuKhoa || '', tietOpt || '', true);
+        } else if (typeof window.dinhViVaCuonDenBaiGA === 'function') {
+            window.dinhViVaCuonDenBaiGA(monChuan, tuKhoa || '', tietOpt || '', true);
+        }
     }
 };
