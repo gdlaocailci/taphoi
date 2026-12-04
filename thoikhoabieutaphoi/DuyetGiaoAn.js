@@ -1070,12 +1070,12 @@ window.chuyenDoiToanManHinhModalGA = function() {
     if (dangFull) {
         box.setAttribute('data-fullscreen', 'false');
         modal.className = 'fixed inset-0 z-[10020] bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-2 md:p-3 font-sans';
-        box.className = 'bg-white w-full max-w-[96vw] h-[94vh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden';
+        box.className = 'bg-white w-full max-w-[96vw] h-[94dvh] max-h-[94dvh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden';
         if (btn) btn.innerHTML = '⛶ Toàn màn hình';
     } else {
         box.setAttribute('data-fullscreen', 'true');
         modal.className = 'fixed inset-0 z-[10020] bg-black/80 flex items-center justify-center p-0 font-sans';
-        box.className = 'bg-white w-screen max-w-none h-screen rounded-none shadow-2xl border-0 flex flex-col overflow-hidden';
+        box.className = 'bg-white w-screen max-w-none h-[100dvh] rounded-none shadow-2xl border-0 flex flex-col overflow-hidden';
         if (btn) btn.innerHTML = '🗗 Thu gọn';
     }
 };
@@ -1284,7 +1284,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     modal.onclick = () => window.dongModalXemGiaoAnSDB();
 
     modal.innerHTML = `
-        <div id="khungNoiDungModalGA" data-fullscreen="false" class="bg-white w-full max-w-[96vw] h-[94vh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+        <div id="khungNoiDungModalGA" data-fullscreen="false" class="bg-white w-full max-w-[96vw] h-[94dvh] max-h-[94dvh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden" onclick="event.stopPropagation()">
             <div id="tieuDeKeoModalGA" title="Giữ chuột trái để kéo di chuyển cửa sổ" class="bg-blue-900 text-white px-4 py-2.5 flex items-center justify-between flex-none cursor-move select-none">
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="font-extrabold text-sm truncate">${ga.tenFile}</span>
@@ -1309,7 +1309,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                 </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-                <div class="flex-1 min-w-0 h-[48vh] lg:h-full bg-slate-100 border-b lg:border-b-0 lg:border-r border-slate-300 relative overflow-hidden">
+                <div class="flex-none h-[36dvh] lg:flex-1 lg:h-full min-w-0 bg-slate-100 border-b lg:border-b-0 lg:border-r border-slate-300 relative overflow-hidden">
                     <div id="vungXemDriveGA" class="w-full h-full relative">
                         ${(!laNguoiTai && !coQuyenDuyet) ? `<div class="absolute top-2.5 right-4 w-11 h-11 z-20 rounded-md select-none cursor-not-allowed" style="background-color: transparent;" title="Đã khóa mở cửa sổ ngoài ở chế độ chỉ xem"></div>` : ''}
                         <iframe id="iframeXemGiaoAnGA" src="${urlPreview}" class="w-full h-full border-0" allow="autoplay"></iframe>
@@ -1334,7 +1334,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         </div>
                     </div>
                 </div>
-                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 lg:flex-none h-full overflow-y-auto p-2 bg-slate-50 flex flex-col justify-between">
+                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 min-h-0 lg:flex-none lg:h-full overflow-y-auto p-2 pb-12 lg:pb-2 bg-slate-50 flex flex-col justify-between">
                     <div>
                         <div class="bg-white p-1.5 rounded border border-slate-200 text-[11px] space-y-0.5 mb-1.5">
                             <div><span class="font-bold text-slate-600">Giáo viên:</span> <span class="font-extrabold text-blue-900">${ga.tenGV || ga.maGV}</span></div>
