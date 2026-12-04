@@ -1240,7 +1240,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ Câu lệnh bổ sung</span>
+                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; Đối sánh</span>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
@@ -1328,6 +1328,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                                 <button type="button" id="btnTimTiepGA" onclick="timTiepTrongGiaoAnGA()" class="hidden px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded cursor-pointer shadow-xs" title="Chuyển tới vị trí phù hợp tiếp theo">Tìm tiếp ↓</button>
                             </div>
                         </div>
+                        <div id="canhBaoSuaLoiPdfAoGA" class="hidden bg-amber-50 border-b border-amber-300 px-3 py-1.5 text-[11px] text-amber-950 flex items-center justify-between gap-2 flex-wrap flex-none"></div>
                         <div id="khungCuonNoiDungGA" class="flex-1 overflow-y-auto p-3 md:p-5 scroll-smooth">
                             <div id="noiDungBaiHocZoomGA" class="mx-auto max-w-[850px]"></div>
                         </div>
@@ -3275,7 +3276,11 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `Chưa có phân công môn/bài trên TKB Tuần ${bangChuan.tuan || '?'} để đối chiếu SĐB / PPCT.`
         : (tb.tom_tat || '');
     let tbChiTiet = (!chuaCoPhanCongTKB && Array.isArray(tb.danh_sach_lech) && tb.danh_sach_lech.length > 0)
-        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${tb.danh_sach_lech.filter(Boolean).map(x => `<li><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"</li>`).join('')}</ul>`
+        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${tb.danh_sach_lech.filter(Boolean).map(x => {
+            let tk = String(x.ten_bai_giao_an || x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center">📍 Tới vị trí</button>` : '';
+            return `<li><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"${btn}</li>`;
+        }).join('')}</ul>`
         : '';
 
     let th = kq.noi_dung_tich_hop || {};
@@ -3293,7 +3298,11 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     let thChiTiet = '';
     if (!khongCoTichHopTuan) {
         if (Array.isArray(th.chi_tiet) && th.chi_tiet.length > 0) {
-            thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${th.chi_tiet.filter(Boolean).map(x => `<li><b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${x.thuc_te_giao_an ? ` (${x.thuc_te_giao_an})` : ''}</li>`).join('')}</ul>`;
+            thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${th.chi_tiet.filter(Boolean).map(x => {
+                let tk = String(x.tu_khoa_tim || x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                let btn = (!x.dat && tk) ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center">📍 Tới vị trí</button>` : '';
+                return `<li><b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${x.thuc_te_giao_an ? ` (${x.thuc_te_giao_an})` : ''}${btn}</li>`;
+            }).join('')}</ul>`;
         } else if (dsTichHopChuan.length > 0) {
             thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsTichHopChuan.map(x => `<li><b>${x.mon} (T${x.tietPPCT})</b>: <i>${x.tichHopPPCT}</i></li>`).join('')}</ul>`;
         }
@@ -3337,7 +3346,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         dsLoiNho = dsLoiNho.concat(kq.loi_nho_nhac_nho.filter(Boolean));
     }
     let htmlLoiNho = dsLoiNho.length > 0
-        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi:</div><ul class="mt-1 list-disc pl-4 text-[11px] space-y-1">${dsLoiNho.map(x => {
+        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ (không bắt buộc sửa, rút kinh nghiệm lần sau):</div><ul class="mt-1 list-disc pl-4 text-[11px] space-y-1">${dsLoiNho.map(x => {
             if (x && typeof x === 'object') {
                 let viTri = x.vi_tri ? `<b>${x.vi_tri}:</b> ` : '';
                 let nd = x.noi_dung || '';
@@ -3387,6 +3396,22 @@ window.apDungKetQuaAiVaoGopYGA = function() {
             mapGopY[vt] = nd;
         }
     });
+    if (kq.ten_bai_ppct && !kq.ten_bai_ppct.dat && Array.isArray(kq.ten_bai_ppct.danh_sach_lech)) {
+        kq.ten_bai_ppct.danh_sach_lech.filter(Boolean).forEach(x => {
+            let vt = String(x.mon || '').trim();
+            if (vt && !Object.keys(mapGopY).some(k => norm(k) === norm(vt) || norm(vt).includes(norm(k)))) {
+                mapGopY[vt] = `Lệch tên bài (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`;
+            }
+        });
+    }
+    if (kq.noi_dung_tich_hop && !kq.noi_dung_tich_hop.dat && Array.isArray(kq.noi_dung_tich_hop.chi_tiet)) {
+        kq.noi_dung_tich_hop.chi_tiet.filter(x => x && !x.dat).forEach(x => {
+            let vt = String(x.mon || '').trim();
+            if (vt && !Object.keys(mapGopY).some(k => norm(k) === norm(vt) || norm(vt).includes(norm(k)))) {
+                mapGopY[vt] = `Chưa đạt tích hợp (T${x.tiet_ppct || ''}): ${x.yeu_cau_ppct || ''}`;
+            }
+        });
+    }
 
     document.querySelectorAll('#modalXemDuyetGiaoAn [data-ga-mon-row]').forEach(row => {
         let monRow = row.getAttribute('data-ga-mon-row');
@@ -3669,6 +3694,33 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
             ${tkNhay ? `<button type="button" onclick="nhayToiViTriAiChiRaGA('${tkNhay}')" class="mt-1 px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded font-bold text-[10px] cursor-pointer">📍 Tới vị trí kiểm tra</button>` : ''}
         </li>`;
     }).join('');
+
+    let soChuaSua = 0, soDaSua = 0;
+    let chipsPdf = [];
+    banGhi.dsLoi.forEach((anchor, i) => {
+        let kqTim = noiDungMoi ? window.timViTriNeoThongMinhGA(noiDungMoi, anchor) : { trangThai: 'cho_tai', tuKhoaNhay: anchor.tu_khoa_tim || '' };
+        if (kqTim.trangThai === 'chua_sua') soChuaSua++;
+        else if (kqTim.trangThai === 'da_thay_doi') soDaSua++;
+        let tk = String(kqTim.tuKhoaNhay || anchor.tu_khoa_tim || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        let icon = kqTim.trangThai === 'chua_sua' ? '⚠️' : (kqTim.trangThai === 'da_thay_doi' ? '✅' : '📍');
+        let clsChip = kqTim.trangThai === 'chua_sua'
+            ? 'bg-rose-100 hover:bg-rose-200 text-rose-900 border-rose-300'
+            : (kqTim.trangThai === 'da_thay_doi'
+                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
+                : 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300');
+        if (tk) {
+            chipsPdf.push(`<button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}')" class="px-2 py-0.5 rounded border font-bold text-[10.5px] cursor-pointer ${clsChip}">${icon} ${anchor.vi_tri || ('Lỗi ' + (i + 1))}</button>`);
+        }
+    });
+
+    let bannerPdf = document.getElementById('canhBaoSuaLoiPdfAoGA');
+    if (bannerPdf) {
+        let tomTatPdf = noiDungMoi
+            ? `<span class="font-extrabold">${soChuaSua > 0 ? `⚠️ Còn ${soChuaSua} lỗi chưa sửa` : '✅ Không còn chữ lỗi cũ'}${soDaSua > 0 ? ` · ${soDaSua} vị trí đã thay đổi` : ''}</span>`
+            : `<span class="font-extrabold">📌 Có ${banGhi.dsLoi.length} lỗi đã ghim từ lần duyệt trước</span>`;
+        bannerPdf.className = `bg-amber-50 border-b ${soChuaSua > 0 ? 'border-rose-300 bg-rose-50 text-rose-950' : 'border-amber-300 text-amber-950'} px-3 py-1.5 text-[11px] flex items-center justify-between gap-2 flex-wrap flex-none`;
+        bannerPdf.innerHTML = `<div class="flex items-center gap-1.5 flex-wrap">${tomTatPdf}<div class="flex items-center gap-1 flex-wrap">${chipsPdf.join('')}</div></div>`;
+    }
 
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML = `
