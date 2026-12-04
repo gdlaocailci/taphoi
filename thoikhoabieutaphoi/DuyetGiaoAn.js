@@ -2270,8 +2270,11 @@ window.trichXuatDongVanBanPdfGA = function(textContent, pageViewport) {
 
     let lines = [];
     let curLine = null;
+    let nguongTachCot = Math.max(20, pageViewport.width * 0.042);
     for (let it of mapped) {
-        if (!curLine || Math.abs(it.yBase - curLine.yBase) > Math.max(5, curLine.h * 0.45)) {
+        let gapNgang = curLine ? (it.x - curLine.xMax) : 0;
+        let quaCotMoi = curLine && gapNgang > Math.max(nguongTachCot, curLine.h * 2.2);
+        if (!curLine || Math.abs(it.yBase - curLine.yBase) > Math.max(5, curLine.h * 0.45) || quaCotMoi) {
             curLine = { yBase: it.yBase, yTop: it.yTop, h: it.h, xMin: it.x, xMax: it.x + it.w, text: it.str, items: [it] };
             lines.push(curLine);
         } else {
@@ -2996,9 +2999,37 @@ window.trichXuatTextGiaoAnChoAIGA = function(fileId) {
             return (bodyHtml.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
         }
         if (Array.isArray(window._duLieuDongPdfGA) && window._duLieuDongPdfGA.length > 0) {
+            const ghepDongTheoCotTrangGA = (pgLines) => {
+                let out = [];
+                let cotTrai = [];
+                let cotPhai = [];
+                const xaBang = () => {
+                    if (cotTrai.length > 0 || cotPhai.length > 0) {
+                        if (cotTrai.length > 0) { out.push('[Cột trái]'); out.push(...cotTrai); }
+                        if (cotPhai.length > 0) { out.push('[Cột phải]'); out.push(...cotPhai); }
+                        cotTrai = [];
+                        cotPhai = [];
+                    }
+                };
+                pgLines.forEach(ln => {
+                    if (!ln || !ln.raw) return;
+                    let left = Number(ln.leftPct || 0);
+                    let right = left + Number(ln.widthPct || 0);
+                    if (left < 42 && right <= 56) {
+                        cotTrai.push(ln.raw);
+                    } else if (left >= 42) {
+                        cotPhai.push(ln.raw);
+                    } else {
+                        xaBang();
+                        out.push(ln.raw);
+                    }
+                });
+                xaBang();
+                return out.join('\n');
+            };
             return window._duLieuDongPdfGA
                 .filter(pg => pg && Array.isArray(pg.lines))
-                .map(pg => `[Trang ${pg.pageNum || ''}]\n` + pg.lines.map(ln => (ln && ln.raw) ? ln.raw : '').join('\n'))
+                .map(pg => `[Trang ${pg.pageNum || ''}]\n` + ghepDongTheoCotTrangGA(pg.lines))
                 .join('\n\n').trim();
         }
     }
@@ -3016,7 +3047,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V3');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V4');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3030,7 +3061,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V3');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V4');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3038,7 +3069,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V3', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V4', JSON.stringify(map));
     } catch (e) {}
 };
 
