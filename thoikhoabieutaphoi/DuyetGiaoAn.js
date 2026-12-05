@@ -3175,7 +3175,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V6');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V8');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3189,7 +3189,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V6');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V8');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3197,7 +3197,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V6', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V8', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3222,6 +3222,16 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
                 let doanQuanh = textChuan.slice(Math.max(0, pos - 120), Math.min(textChuan.length, pos + tk.length + 120));
                 if (doanQuanh.includes(chuBaoThieu)) {
                     return true; // Chữ này thực tế ĐÃ CÓ ngay tại đoạn đó -> AI ảo giác -> loại bỏ
+                }
+            }
+        }
+        if (/thiếu\s+dấu\s+chấm/i.test(nd) && tk) {
+            let tkClean = tk.replace(/[.!?]+$/, '').trim();
+            let pos = textChuan.indexOf(tkClean);
+            if (pos !== -1) {
+                let doanSau = textChuan.slice(pos, Math.min(textChuan.length, pos + tkClean.length + 80));
+                if (/\.(?:\s|$)/.test(doanSau.slice(0, tkClean.length + 25))) {
+                    return true; // Thực tế cuối câu/dòng tại tu_khoa_tim ĐÃ CÓ dấu chấm -> AI ảo giác -> loại bỏ
                 }
             }
         }
@@ -3309,6 +3319,52 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
         }
         return false;
     };
+
+    // [HẬU KIỂM CỨNG MỤC TIÊU & ĐỒ DÙNG]: Tự động phát hiện lỗi copy-paste vần/âm từ bài khác (VD: Bài ach, êch, ich nhưng Yêu cầu cần đạt / Đồ dùng ghi anh, ênh, inh)
+    try {
+        let vanBanGoc = String(noiDungGiaoAn || '').normalize('NFC');
+        let dsDoanTiet = vanBanGoc.split(/(?=TIẾT\s+\d+\s*[-–:]\s*BÀI\s+\d+)/i);
+        dsDoanTiet.forEach(doan => {
+            let mTieuDe = doan.match(/^(TIẾT\s+(\d+)\s*[-–:]\s*BÀI\s+\d+\s*:\s*([^\n\r(]+))/i);
+            if (!mTieuDe) return;
+            let soTiet = mTieuDe[2];
+            let phanVanRaw = mTieuDe[3].trim().toLowerCase();
+            if (!phanVanRaw.includes(',')) return;
+            let dsVanTieuDe = phanVanRaw.split(',').map(s => s.trim()).filter(s => s.length >= 1 && s.length <= 6 && !/\s/.test(s));
+            if (dsVanTieuDe.length < 2) return;
+
+            let doanDau = doan.slice(0, 1800);
+            let dsCumVanTim = doanDau.match(/(?:vần|âm|chữ mẫu)\s+([a-zàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]+(?:\s*,\s*[a-zàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]+)+)/gi) || [];
+            let daBaoVan = new Set();
+            dsCumVanTim.forEach(cum => {
+                let cumLower = cum.toLowerCase();
+                let dsVanTrongCum = cumLower.replace(/^(?:vần|âm|chữ mẫu)\s+/i, '').split(',').map(s => s.trim()).filter(s => s.length >= 1 && s.length <= 6 && !/\s/.test(s));
+                if (dsVanTrongCum.length < 2) return;
+                let coKhopTieuDe = dsVanTrongCum.some(v => dsVanTieuDe.includes(v));
+                if (!coKhopTieuDe) {
+                    let keyBao = `${soTiet}_${dsVanTrongCum.join(',')}`;
+                    if (daBaoVan.has(keyBao)) return;
+                    daBaoVan.add(keyBao);
+                    let dongChua = doanDau.split(/\r?\n/).find(l => l.toLowerCase().includes(cumLower)) || cum;
+                    let tuKhoa = dongChua.replace(/^[-+*•\s]+/, '').trim().split(/\s+/).slice(0, 7).join(' ');
+                    let daCoTrongAi = dsLoiKT.some(it => String(it.noi_dung || '').toLowerCase().includes(dsVanTrongCum[0]));
+                    if (!daCoTrongAi) {
+                        dsLoiKT.push({
+                            vi_tri: `Tiếng Việt - Tiết ${soTiet}`,
+                            noi_dung: `Lỗi copy-paste nhầm mục tiêu/đồ dùng từ bài khác: Tiêu đề bài dạy "${dsVanTieuDe.join(', ')}" nhưng nội dung bên dưới lại ghi "${cum.trim()}".`,
+                            tu_khoa_tim: tuKhoa
+                        });
+                        sp.dat = false;
+                        sp.chinh_xac_kien_thuc = `Phát hiện lỗi sai nội dung mục tiêu/đồ dùng ở Tiếng Việt (Tiết ${soTiet}): ghi nhầm "${dsVanTrongCum.join(', ')}" thay vì "${dsVanTieuDe.join(', ')}".`;
+                        kq.goi_y_nhan_xet_theo_mon = kq.goi_y_nhan_xet_theo_mon || {};
+                        if (!kq.goi_y_nhan_xet_theo_mon['Tiếng Việt']) {
+                            kq.goi_y_nhan_xet_theo_mon['Tiếng Việt'] = `Rà soát lại Tiết ${soTiet}: sửa mục tiêu và đồ dùng từ "${dsVanTrongCum.join(', ')}" thành "${dsVanTieuDe.join(', ')}" cho khớp với tên bài.`;
+                        }
+                    }
+                }
+            });
+        });
+    } catch (eCheckVan) {}
 
     dsLoiKT = dsLoiKT
         .filter(item => !laAoGiacThieuChu(item))
