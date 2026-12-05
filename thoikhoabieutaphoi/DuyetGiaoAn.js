@@ -223,7 +223,7 @@ window.khopDinhDanhGvChinhXacGA = function(gvChuoi, maHoacTenMucTieu) {
     let maNorm = chuan(maHoacTenMucTieu);
     if (!maNorm || !gvChuoi) return false;
 
-    let tapGv = String(gvChuoi).split(/[,;&-]/).map(g => chuan(g)).filter(Boolean);
+    let tapGv = String(gvChuoi).split(/[,;&]/).map(g => chuan(g)).filter(Boolean);
     if (tapGv.includes(maNorm)) return true;
 
     // Chỉ đối chiếu sang Họ tên đầy đủ khi chuỗi đầu vào là họ tên (không phải mã ID khác)
@@ -426,7 +426,7 @@ window.taoHtmlNutGiaoAnChoO = function(tuanSo, monHoc, maGvTiet, coQuyenTai) {
     if (!monHoc || String(monHoc).trim() === '') return '';
     let gvStr = String(maGvTiet || '').trim();
     if (!gvStr) return '';
-    let gvDau = gvStr.split(/[,;&-]/)[0].trim();
+    let gvDau = gvStr.split(/[,;&]/)[0].trim();
     let ga = window.timGiaoAnTheoGvVaTuan(gvDau, tuanSo);
 
     if (ga) {
@@ -902,7 +902,7 @@ window.layDanhSachGvPhanCongTheoTuanGA = function(tuanSo) {
         let gvStr = String(d['Mã GV'] || d.maGv || '').trim();
         if (!mon || mon === '--' || mon === '---' || !gvStr) return;
 
-        let tapGv = gvStr.split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
+        let tapGv = gvStr.split(/[,;&]/).map(g => g.trim()).filter(Boolean);
         tapGv.forEach(maGoc => {
             let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maGoc) : maGoc.toLowerCase();
             if (!maNorm || maNorm === '--' || maNorm === '---') return;
@@ -1217,7 +1217,7 @@ window.moGiaoAnTuOSoDauBaiBtn = function(btnEl, giaoAnId, monHoc) {
 window.moGiaoAnTuOMonHocSDB = function(tdEl, tuanSo, monHoc, maGvTiet, lopChon) {
     if (!monHoc || String(monHoc).trim() === '') return;
     let gvStr = String(maGvTiet || '').trim();
-    let gvDau = gvStr ? gvStr.split(/[,;&-]/)[0].trim() : '';
+    let gvDau = gvStr ? gvStr.split(/[,;&]/)[0].trim() : '';
     let ga = (gvDau && typeof window.timGiaoAnTheoGvVaTuan === 'function')
         ? window.timGiaoAnTheoGvVaTuan(gvDau, tuanSo)
         : null;
