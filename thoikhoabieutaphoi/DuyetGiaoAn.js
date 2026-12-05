@@ -3175,7 +3175,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V5');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V6');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3189,7 +3189,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V5');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V6');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3197,7 +3197,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V5', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V6', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3280,8 +3280,46 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
         return item;
     };
 
-    dsLoiKT = dsLoiKT.filter(item => !laAoGiacThieuChu(item)).map(suaSuyDienNguocToanHoc);
-    if (dsLoiKT.length > 0) sp.dat = false;
+    const laAoGiacDapSoDaDung = (item) => {
+        if (!textChuan || !item || typeof item !== 'object') return false;
+        let nd = String(item.noi_dung || '');
+        let nguon = nd.replace(/[.,](?=\d{3}\b)/g, '');
+        let mEq = nguon.match(/(\d[\d\s]*(?:\s*\+\s*\d[\d\s]*)+)\s*=\s*(\d[\d\s]*)/);
+        if (!mEq) return false;
+        let soHang = mEq[1].split('+').map(s => parseInt(s.replace(/\s+/g, ''), 10)).filter(n => !isNaN(n));
+        let kqPhepTinh = parseInt(mEq[2].replace(/\s+/g, ''), 10);
+        if (soHang.length < 2 || isNaN(kqPhepTinh)) return false;
+        let tongThucTe = soHang.reduce((a, b) => a + b, 0);
+        if (tongThucTe !== kqPhepTinh) return false;
+
+        let tk = String(item.tu_khoa_tim || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+        let pos = tk ? textChuan.indexOf(tk) : -1;
+        if (pos === -1) {
+            let soDau = String(soHang[0]);
+            pos = textChuan.replace(/\s+/g, '').indexOf(soDau);
+            if (pos === -1) return false;
+        }
+        let doanQuanh = textChuan.slice(Math.max(0, pos - 250), Math.min(textChuan.length, pos + 350));
+        let mDs = doanQuanh.match(/đáp\s*số\s*:?\s*([\d\s.,]+)/i);
+        if (mDs) {
+            let soDapSoThucTe = parseInt(mDs[1].replace(/[^\d]/g, ''), 10);
+            if (!isNaN(soDapSoThucTe) && soDapSoThucTe === tongThucTe) {
+                return true; // Đáp số trong giáo án thực tế ĐÃ ĐÚNG bằng tổng -> AI báo nhầm -> loại bỏ
+            }
+        }
+        return false;
+    };
+
+    dsLoiKT = dsLoiKT
+        .filter(item => !laAoGiacThieuChu(item))
+        .map(suaSuyDienNguocToanHoc)
+        .filter(item => !laAoGiacDapSoDaDung(item));
+    if (dsLoiKT.length > 0) {
+        sp.dat = false;
+    } else if (sp.dat === false && /(đáp số|phép tính|thiếu.*chữ số 0)/i.test(String(sp.chinh_xac_kien_thuc || ''))) {
+        sp.dat = true;
+        sp.chinh_xac_kien_thuc = 'Các phép tính, đáp số và nội dung kiến thức trong giáo án chuẩn xác.';
+    }
 
     sp.loi_kien_thuc = dsLoiKT;
     kq.danh_gia_su_pham = sp;
