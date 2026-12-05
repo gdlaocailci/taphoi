@@ -1058,19 +1058,8 @@ async function khoiTaoGiaoDien() {
 }
 
 window.kichHoatTaiNgamCacPhanHeKhac = function() {
-    // Phân bổ tải ngầm lệch pha (Staggered Loading) để không nghẽn máy chủ GAS và không đơ UI
-    setTimeout(() => {
-        if (typeof taiDuLieuSoDauBaiTuMayChu === 'function') taiDuLieuSoDauBaiTuMayChu();
-    }, 2000);
-    setTimeout(() => {
-        if (typeof taiCayDanhMucThongKe === 'function' && (!window.cayDanhMucThongKe || Object.keys(window.cayDanhMucThongKe).length === 0)) taiCayDanhMucThongKe();
-    }, 4500);
-    setTimeout(() => {
-        if (typeof taiDuLieuPhanCongTuMayChu === 'function' && (!window.danhSachGV || window.danhSachGV.length === 0)) taiDuLieuPhanCongTuMayChu();
-    }, 7000);
-    setTimeout(() => {
-        if (typeof taiDuLieuKhungChuongTrinhTuMayChu === 'function' && (!window.duLieuBangKCT || window.duLieuBangKCT.length === 0)) taiDuLieuKhungChuongTrinhTuMayChu();
-    }, 9500);
+    // [TỐI ƯU KHỞI ĐỘNG]: Không tải ngầm Sổ đầu bài, Thống kê, Phân công, Khung chương trình lúc mới mở trang.
+    // Các phân hệ này sẽ được kích hoạt tải theo nhu cầu (Lazy Load) khi người dùng bấm mở tab tương ứng trong kichHoatTab().
 };
 
 let khoaTaiTKB = false;
