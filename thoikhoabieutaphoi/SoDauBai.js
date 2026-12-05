@@ -185,6 +185,7 @@ window.xayDungChiMucNhanhSDB = function() {
     chiMucTuanLopSDB = {};
     chiMucLopSDB = {};
     tapTuanChuaLuuTheoLopSDB = {};
+    window._mapKhoaTkbGopSDB = new Map();
     let thongKeLuuTuanLop = {};
 
     for (let i = 0; i < duLieuTKBGopDaMap.length; i++) {
@@ -197,6 +198,10 @@ window.xayDungChiMucNhanhSDB = function() {
         window.tinhTimelineKeySDB(d);
 
         if (!t || !l) continue;
+        let thuMap = String(d['Thứ'] || '').trim().toLowerCase();
+        let buoiMap = String(d['Buổi'] || '').trim().toLowerCase() === 'sáng' ? 'sáng' : 'chiều';
+        let tietMap = String(d['Tiết'] || '').trim();
+        window._mapKhoaTkbGopSDB.set(`${t}_${l}_${thuMap}_${buoiMap}_${tietMap}`, i);
         let kTL = `${t}_${l}`;
         if (!chiMucTuanLopSDB[kTL]) chiMucTuanLopSDB[kTL] = [];
         chiMucTuanLopSDB[kTL].push(d);
@@ -496,8 +501,8 @@ window.tinhPhanCongTuTkbDaCoSDB = function(maDinhDanh) {
         let gv = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV'] || '');
         let mon = String(dong['Môn Học'] || '').trim().toLowerCase().replace(/\s+/g, ' ');
         if (maLop && mon !== '' && gv !== '') {
-            let tapHopGv = gv.split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
-            if (tapHopGv.includes(maDinhDanhLC) || tapHopGv.some(g => maDinhDanhLC.includes(g) && g.length > 2) || gv.indexOf(maDinhDanhLC) !== -1) {
+            let tapHopGv = gv.split(/[,;&]/).map(g => g.trim()).filter(Boolean);
+            if (tapHopGv.includes(maDinhDanhLC)) {
                 if (!ketQuaPhanCong[maLop]) ketQuaPhanCong[maLop] = [];
                 if (ketQuaPhanCong[maLop].indexOf(mon) === -1) {
                     ketQuaPhanCong[maLop].push(mon);
@@ -1654,6 +1659,7 @@ function khoiTaoDuLieuSoDauBai(duLieuSever) {
 
     tkbGop.sort((a, b) => {
         if (a._tuanSo !== b._tuanSo) return a._tuanSo - b._tuanSo;
+        if (a._lopUpper !== b._lopUpper) return a._lopUpper.localeCompare(b._lopUpper);
         if (a._thuOrder !== b._thuOrder) return a._thuOrder - b._thuOrder;
         if (a._buoiOrder !== b._buoiOrder) return a._buoiOrder - b._buoiOrder;
         return a._tietSo - b._tietSo;
@@ -2027,7 +2033,7 @@ function kiemTraKhacBietTkbVaSoDauBai(tuanChon, lopChon) {
             let chuKyNorm = window.chuanHoaDinhDanhGiaoVien(chuKySDB);
 
             // Tách danh sách GV phân công trên TKB mới (hỗ trợ cả Mã GV và Họ tên đầy đủ từ DM_GIAOVIEN)
-            let dsGvTkbRaw = gvTKB.split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
+            let dsGvTkbRaw = gvTKB.split(/[,;&]/).map(g => g.trim()).filter(Boolean);
             let tapHopTenVaMaGvMoi = [];
             dsGvTkbRaw.forEach(ma => {
                 let maNorm = window.chuanHoaDinhDanhGiaoVien(ma);
@@ -2124,13 +2130,16 @@ function thucThiDongBoTkbVaoSoDauBai() {
 
     // 3. Cập nhật môn và GV từ TKB vào duLieuTKBGopDaMap
     dsKhacBiet.forEach(k => {
-        let index = duLieuTKBGopDaMap.findIndex(d => 
-            parseInt(String(d['Tuần']).replace(/\D/g, ''), 10) === maxTuanChon &&
-            String(d['Mã Lớp']).trim().toUpperCase() === lopChon.toUpperCase() &&
-            chuanHoaThu(d['Thứ']) === k.thu &&
-            (String(d['Buổi']).trim().toLowerCase() === 'sáng' ? 'sáng' : 'chiều') === k.dataBuoi &&
-            String(d['Tiết']).trim() === String(k.tiet)
-        );
+        let khoaTra1 = `${maxTuanChon}_${lopChon.toUpperCase()}_${String(k.thu || '').trim().toLowerCase()}_${k.dataBuoi}_${String(k.tiet).trim()}`;
+        let index = (window._mapKhoaTkbGopSDB && window._mapKhoaTkbGopSDB.has(khoaTra1))
+            ? window._mapKhoaTkbGopSDB.get(khoaTra1)
+            : duLieuTKBGopDaMap.findIndex(d => 
+                parseInt(String(d['Tuần']).replace(/\D/g, ''), 10) === maxTuanChon &&
+                String(d['Mã Lớp']).trim().toUpperCase() === lopChon.toUpperCase() &&
+                chuanHoaThu(d['Thứ']) === k.thu &&
+                (String(d['Buổi']).trim().toLowerCase() === 'sáng' ? 'sáng' : 'chiều') === k.dataBuoi &&
+                String(d['Tiết']).trim() === String(k.tiet)
+            );
 /*
        if (index !== -1) {
             duLieuTKBGopDaMap[index]['Môn Học'] = k.monMoi;
@@ -2612,8 +2621,8 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         let gvTkb = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV']);
         let monHoc = String(dong['Môn Học']).trim();
         if (monHoc !== '') {
-            let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-            if (quyenQuanTri || tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+            let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
+            if (quyenQuanTri || tapHopGvTkb.includes(maGvDangNhapLC)) {
                 tapHopMonDay.add(monHoc);
             }
         }
@@ -2651,7 +2660,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             if (!String(d['Môn Học'] || '').trim()) return;
             let gvNguon = String(d['Mã GV'] || d['ChuKy_Thuc'] || '').trim();
             if (!gvNguon) return;
-            gvNguon.split(/[,;&-]/).map(g => g.trim()).filter(Boolean).forEach(gvItem => {
+            gvNguon.split(/[,;&]/).map(g => g.trim()).filter(Boolean).forEach(gvItem => {
                 let gaItem = window.timGiaoAnTheoGvVaTuan(gvItem, maxTuanChon);
                 if (gaItem && !tapGaCuaLop.has(gaItem.id)) {
                     tapGaCuaLop.set(gaItem.id, gaItem);
@@ -2760,8 +2769,8 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                 if (quyenQuanTri) {
                     quyenNhapThuCong = true;
                 } else if (monHoc !== '' && maGvDangNhapLC !== '') {
-                    let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-                    if (tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+                    let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
+                    if (tapHopGvTkb.includes(maGvDangNhapLC)) {
                         quyenNhapThuCong = true;
                     }
                 }
@@ -2845,7 +2854,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                 let monSafeAttr = String(monHoc || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 let gvSafeAttr = String(maGvCuaTiet || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 let lopSafeAttr = String(lopChon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                let coGaTuanNay = !!(monHoc && typeof window.timGiaoAnTheoGvVaTuan === 'function' && maGvCuaTiet && window.timGiaoAnTheoGvVaTuan(String(maGvCuaTiet).split(/[,;&-]/)[0].trim(), maxTuanChon));
+                let coGaTuanNay = !!(monHoc && typeof window.timGiaoAnTheoGvVaTuan === 'function' && maGvCuaTiet && window.timGiaoAnTheoGvVaTuan(String(maGvCuaTiet).split(/[,;&]/)[0].trim(), maxTuanChon));
                 let attrClickMon = monHoc ? `onclick="if(typeof window.moGiaoAnTuOMonHocSDB==='function') window.moGiaoAnTuOMonHocSDB(this, ${maxTuanChon}, '${monSafeAttr}', '${gvSafeAttr}', '${lopSafeAttr}')"` : '';
                 let cssClickMon = coGaTuanNay ? 'cursor-pointer hover:bg-blue-50/70 transition-colors' : '';
                 let titleClickMon = coGaTuanNay ? `title="Bấm vào ô môn học để mở giáo án và tự động cuộn tới bài dạy"` : '';
@@ -2910,7 +2919,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
     let tenGvDangNhapLC_Ky = window.chuanHoaDinhDanhGiaoVien(tenDayDuNguoiDangNhap);
     let isGVCN = quyenQuanTri;
     if (!isGVCN && maGvcnCuaLop !== '' && (maGvDangNhapLC_Ky !== '' || tenGvDangNhapLC_Ky !== '')) {
-        let tapHopGvcn = window.chuanHoaDinhDanhGiaoVien(maGvcnCuaLop).split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
+        let tapHopGvcn = window.chuanHoaDinhDanhGiaoVien(maGvcnCuaLop).split(/[,;&]/).map(g => g.trim()).filter(Boolean);
         let hoTenGvcnNorm = window.chuanHoaDinhDanhGiaoVien(tenDayDuGvcnCuaLop);
         if (hoTenGvcnNorm) tapHopGvcn.push(hoTenGvcnNorm);
         isGVCN = tapHopGvcn.includes(maGvDangNhapLC_Ky) ||
@@ -3124,7 +3133,7 @@ async function luuSoDauBaiSangMayChu() {
                 let gvTkbNorm = window.chuanHoaDinhDanhGiaoVien(gvTkb);
                 let tenDayDuTkb = window.layHoTenDayDuGiaoVienSDB(gvTkb);
                 let tenDayDuTkbNorm = window.chuanHoaDinhDanhGiaoVien(tenDayDuTkb);
-                let dsGvTkbSplit = gvTkb.split(/[,;&-]/).map(g => window.chuanHoaDinhDanhGiaoVien(g)).filter(Boolean);
+                let dsGvTkbSplit = gvTkb.split(/[,;&]/).map(g => window.chuanHoaDinhDanhGiaoVien(g)).filter(Boolean);
                 
                 let tapHopGv = [gvTkbNorm, tenDayDuTkbNorm, ...dsGvTkbSplit].filter(Boolean);
                 return tapHopGv.some(g => tapNguoiDung.includes(g) || tapNguoiDung.some(u => (u.includes(g) || g.includes(u)) && g.length > 2));
@@ -3215,21 +3224,24 @@ async function luuSoDauBaiSangMayChu() {
                 let chuanHoaBuoi = String(buoi).trim().toLowerCase();
                 let chuanHoaLop = String(lopChon).trim().toUpperCase();
 
-                let indexTrongRam = duLieuTKBGopDaMap.findIndex(d => 
-                    parseInt(String(d['Tuần']).replace(/\D/g, '')) === tuanSo && 
-                    String(d['Mã Lớp']).trim().toUpperCase() === chuanHoaLop && 
-                    String(d['Thứ']).trim().toLowerCase() === chuanHoaThu && 
-                    String(d['Buổi']).trim().toLowerCase() === chuanHoaBuoi && 
-                    String(d['Tiết']).trim() === String(tiet).trim()
-                );
+                let khoaTra2 = `${tuanSo}_${chuanHoaLop}_${chuanHoaThu}_${chuanHoaBuoi}_${String(tiet).trim()}`;
+                let indexTrongRam = (window._mapKhoaTkbGopSDB && window._mapKhoaTkbGopSDB.has(khoaTra2))
+                    ? window._mapKhoaTkbGopSDB.get(khoaTra2)
+                    : duLieuTKBGopDaMap.findIndex(d => 
+                        parseInt(String(d['Tuần']).replace(/\D/g, '')) === tuanSo && 
+                        String(d['Mã Lớp']).trim().toUpperCase() === chuanHoaLop && 
+                        String(d['Thứ']).trim().toLowerCase() === chuanHoaThu && 
+                        String(d['Buổi']).trim().toLowerCase() === chuanHoaBuoi && 
+                        String(d['Tiết']).trim() === String(tiet).trim()
+                    );
 
                 // Kiểm tra quyền chữ ký (đồng bộ chuẩn hóa dấu tiếng Việt)
     /*    Vô hiệu hoá đoạn mã này      
                 if (chuKyGV !== '' && (isThayDoi || !isDaLuu)) {
                     if (!quyenQuanTri && indexTrongRam !== -1) {
                         let gvTkb = window.chuanHoaDinhDanhGiaoVien(duLieuTKBGopDaMap[indexTrongRam]['Mã GV']);
-                        let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-                        let coQuyen = tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2);
+                        let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
+                        let coQuyen = tapHopGvTkb.includes(maGvDangNhapLC);
                         if (!coQuyen) {
                             loiPhanQuyen = true;
                             dong.classList.add('bg-red-100'); 
@@ -3742,8 +3754,8 @@ function xuatWordSoDauBai() {
             let monHoc = String(dong['Môn Học']).trim();
             if (monHoc === '') return false;
             let gvTkb = String(dong['Mã GV']).trim().toLowerCase().normalize('NFC');
-            let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-            return tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2);
+            let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
+            return tapHopGvTkb.includes(maGvDangNhapLC);
         });
     }
 
@@ -3893,8 +3905,8 @@ async function xuatExcelSoDauBai() {
             let monHoc = String(dong['Môn Học']).trim();
             if (monHoc === '') return false;
             let gvTkb = String(dong['Mã GV']).trim().toLowerCase().normalize('NFC');
-            let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-            return tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2);
+            let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
+            return tapHopGvTkb.includes(maGvDangNhapLC);
         });
     }
 
@@ -4298,8 +4310,8 @@ window.layDanhSachLopDuocDayTheoTuanSDB = function(tuanChon) {
         let gv = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV']);
         if (!lop || !mon || mon === '--' || mon === '---' || !gv) return;
 
-        let tapHopGvTkb = gv.split(/[,;&-]/).map(g => g.trim()).filter(Boolean);
-        if (tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+        let tapHopGvTkb = gv.split(/[,;&]/).map(g => g.trim()).filter(Boolean);
+        if (tapHopGvTkb.includes(maGvDangNhapLC)) {
             tapHopLopDuocDay.add(lop);
         }
     });
@@ -4896,8 +4908,8 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
                     if (quyenQuanTri) {
                         quyenNhapThuCong = true;
                     } else if (monHocMoi !== '' && maGvDangNhapLC !== '') {
-                        let tapHopGvTkb = gvTkb.split(/[,;&-]/).map(g => g.trim());
-                        if (tapHopGvTkb.includes(maGvDangNhapLC) || tapHopGvTkb.some(g => maGvDangNhapLC.includes(g) && g.length > 2)) {
+                        let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
+                        if (tapHopGvTkb.includes(maGvDangNhapLC)) {
                             quyenNhapThuCong = true;
                         }
                     }
@@ -4915,7 +4927,7 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
                         if (monHocMoi) {
                             let tNumNgam = parseInt(String(tuanChon || '').replace(/\D/g, ''), 10) || 0;
                             let gvNgam = String(dongDuLieuMoi['Mã GV'] || dongDuLieuMoi['ChuKy_Thuc'] || '');
-                            let coGaNgam = !!(typeof window.timGiaoAnTheoGvVaTuan === 'function' && gvNgam && window.timGiaoAnTheoGvVaTuan(gvNgam.split(/[,;&-]/)[0].trim(), tNumNgam));
+                            let coGaNgam = !!(typeof window.timGiaoAnTheoGvVaTuan === 'function' && gvNgam && window.timGiaoAnTheoGvVaTuan(gvNgam.split(/[,;&]/)[0].trim(), tNumNgam));
                             tdMon.onclick = function() {
                                 if (typeof window.moGiaoAnTuOMonHocSDB === 'function') {
                                     window.moGiaoAnTuOMonHocSDB(this, tNumNgam, monHocMoi, gvNgam, lopChon);
@@ -6362,6 +6374,7 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
         duLieuTKBGopDaMap = duLieuTKBGopDaMap.filter(x => x._tuanSo !== tNum).concat(mangTuanMoi);
         duLieuTKBGopDaMap.sort((a, b) => {
             if (a._tuanSo !== b._tuanSo) return a._tuanSo - b._tuanSo;
+            if (a._lopUpper !== b._lopUpper) return a._lopUpper.localeCompare(b._lopUpper);
             if (a._thuOrder !== b._thuOrder) return a._thuOrder - b._thuOrder;
             if (a._buoiOrder !== b._buoiOrder) return a._buoiOrder - b._buoiOrder;
             return a._tietSo - b._tietSo;
