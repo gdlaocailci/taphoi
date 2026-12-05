@@ -72,23 +72,23 @@ window.khoiTaoDOMDuyetGiaoAn = function() {
                 <div class="bg-white border border-gray-300 shadow-sm p-3 mb-3 rounded flex flex-wrap items-center gap-3 flex-none">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-slate-700">Tuần:</span>
-                        <select id="locTuanDuyetGA" onchange="ketXuatBangDuyetGiaoAn()" class="border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-blue-900 bg-blue-50 outline-none cursor-pointer">
+                        <select id="locTuanDuyetGA" onchange="window._trangDuyetGA=1;ketXuatBangDuyetGiaoAn()" class="border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-blue-900 bg-blue-50 outline-none cursor-pointer">
                             <option value="">Tất cả tuần</option>
                         </select>
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-slate-700">Khối:</span>
-                        <select id="locKhoiDuyetGA" onchange="ketXuatBangDuyetGiaoAn()" class="border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none cursor-pointer">
+                        <select id="locKhoiDuyetGA" onchange="window._trangDuyetGA=1;ketXuatBangDuyetGiaoAn()" class="border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none cursor-pointer">
                             <option value="">Tất cả khối</option>
                         </select>
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-slate-700">Lớp:</span>
-                        <input type="text" id="locLopDuyetGA" oninput="ketXuatBangDuyetGiaoAn()" placeholder="VD: 6*, *A..." title="Hỗ trợ ký tự đại diện * (VD: 6*, *A, 6A1 hoặc 6*,7A)" class="w-28 md:w-32 border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none focus:border-blue-500">
+                        <input type="text" id="locLopDuyetGA" oninput="henGioLocDuyetGA()" placeholder="VD: 6*, *A..." title="Hỗ trợ ký tự đại diện * (VD: 6*, *A, 6A1 hoặc 6*,7A)" class="w-28 md:w-32 border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none focus:border-blue-500">
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-slate-700">Trạng thái:</span>
-                        <select id="locTrangThaiDuyetGA" onchange="ketXuatBangDuyetGiaoAn()" class="border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none cursor-pointer">
+                        <select id="locTrangThaiDuyetGA" onchange="window._trangDuyetGA=1;ketXuatBangDuyetGiaoAn()" class="border border-blue-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none cursor-pointer">
                             <option value="CAN_XU_LY">Cần xử lý (Chờ duyệt &amp; Đã sửa)</option>
                             <option value="">Tất cả trạng thái</option>
                             <option value="DA_SUA">Đã sửa - Chờ duyệt lại</option>
@@ -99,7 +99,7 @@ window.khoiTaoDOMDuyetGiaoAn = function() {
                         </select>
                     </div>
                     <div class="flex-1 min-w-[200px]">
-                        <input type="text" id="timKiemDuyetGA" oninput="ketXuatBangDuyetGiaoAn()" placeholder="Tìm tên giáo viên (cách nhau dấu ,) hoặc môn học..." title="Có thể nhập nhiều tên giáo viên hoặc môn học ngăn cách bởi dấu phẩy (,)" class="w-full border border-slate-300 rounded px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500">
+                        <input type="text" id="timKiemDuyetGA" oninput="henGioLocDuyetGA()" placeholder="Tìm tên giáo viên (cách nhau dấu ,) hoặc môn học..." title="Có thể nhập nhiều tên giáo viên hoặc môn học ngăn cách bởi dấu phẩy (,)" class="w-full border border-slate-300 rounded px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500">
                     </div>
                     <div id="thongKeNhanhDuyetGA" class="text-xs font-bold text-slate-600"></div>
                 </div>
@@ -131,20 +131,20 @@ window.khoiTaoDOMDuyetGiaoAn = function() {
                     <div class="bg-white border border-rose-200 shadow-sm p-3 mb-3 rounded flex flex-wrap items-center gap-3 flex-none">
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-slate-700">Tuần kiểm tra:</span>
-                            <select id="locTuanChuaNopGA" onchange="ketXuatBangChuaNopGiaoAn()" class="border border-rose-300 rounded px-2.5 py-1.5 text-xs font-bold text-rose-900 bg-rose-50 outline-none cursor-pointer"></select>
+                            <select id="locTuanChuaNopGA" onchange="window._trangChuaNopGA=1;ketXuatBangChuaNopGiaoAn()" class="border border-rose-300 rounded px-2.5 py-1.5 text-xs font-bold text-rose-900 bg-rose-50 outline-none cursor-pointer"></select>
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-slate-700">Khối:</span>
-                            <select id="locKhoiChuaNopGA" onchange="ketXuatBangChuaNopGiaoAn()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none cursor-pointer">
+                            <select id="locKhoiChuaNopGA" onchange="window._trangChuaNopGA=1;ketXuatBangChuaNopGiaoAn()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none cursor-pointer">
                                 <option value="">Tất cả khối</option>
                             </select>
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-slate-700">Lớp:</span>
-                            <input type="text" id="locLopChuaNopGA" oninput="ketXuatBangChuaNopGiaoAn()" placeholder="VD: 6*, *A..." title="Hỗ trợ ký tự đại diện * (VD: 6*, *A, 6A1 hoặc 6*,7A)" class="w-28 md:w-32 border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none focus:border-rose-500">
+                            <input type="text" id="locLopChuaNopGA" oninput="henGioLocChuaNopGA()" placeholder="VD: 6*, *A..." title="Hỗ trợ ký tự đại diện * (VD: 6*, *A, 6A1 hoặc 6*,7A)" class="w-28 md:w-32 border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white outline-none focus:border-rose-500">
                         </div>
                         <div class="flex-1 min-w-[200px]">
-                            <input type="text" id="timKiemChuaNopGA" oninput="ketXuatBangChuaNopGiaoAn()" placeholder="Tìm tên giáo viên (cách nhau dấu ,) hoặc môn học..." class="w-full border border-slate-300 rounded px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-rose-500">
+                            <input type="text" id="timKiemChuaNopGA" oninput="henGioLocChuaNopGA()" placeholder="Tìm tên giáo viên (cách nhau dấu ,) hoặc môn học..." class="w-full border border-slate-300 rounded px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-rose-500">
                         </div>
                         <div id="thongKeNhanhChuaNopGA" class="text-xs font-bold text-rose-700"></div>
                         <button type="button" id="btnCopyNhacZaloGA" onclick="saoChepDanhSachChuaNopZaloGA()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded shadow cursor-pointer inline-flex items-center gap-1.5 transition whitespace-nowrap" title="Sao chép danh sách chưa nộp để dán vào nhóm Zalo">📋 Sao chép nhắc Zalo</button>
@@ -239,10 +239,20 @@ window.khopDinhDanhGvChinhXacGA = function(gvChuoi, maHoacTenMucTieu) {
     return false;
 };
 
+window._cachePhanCongTuanGvGA = window._cachePhanCongTuanGvGA || { sig: '', map: {} };
 window.layDanhSachMonPhanCongCuaGvTheoTuan = function(maGV, tuanSo) {
     let tTarget = parseInt(String(tuanSo || '').replace(/\D/g, ''), 10) || 0;
     let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maGV) : String(maGV || '').trim().toLowerCase();
     if (!maNorm || !tTarget) return [];
+
+    let sigHienTai = `${typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap) ? duLieuTKBGopDaMap.length : 0}_${typeof mapTkbToanTapToanCuc !== 'undefined' && mapTkbToanTapToanCuc ? Object.keys(mapTkbToanTapToanCuc).length : 0}_${typeof tuanDangXem !== 'undefined' ? tuanDangXem : ''}_${(window.duLieuGiaoAnToanCuc || []).length}`;
+    if (window._cachePhanCongTuanGvGA.sig !== sigHienTai) {
+        window._cachePhanCongTuanGvGA = { sig: sigHienTai, map: {} };
+    }
+    let cacheKeyPC = `${tTarget}_${maNorm}`;
+    if (window._cachePhanCongTuanGvGA.map[cacheKeyPC]) {
+        return window._cachePhanCongTuanGvGA.map[cacheKeyPC];
+    }
 
     let tuanHT = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TUAN_HIEN_TAI)
         ? (parseInt(String(thongSoHocVu.TUAN_HIEN_TAI).replace(/\D/g, ''), 10) || 0)
@@ -316,10 +326,12 @@ window.layDanhSachMonPhanCongCuaGvTheoTuan = function(maGV, tuanSo) {
         }
     }
 
-    return Object.keys(mapMonLop).sort((a, b) => a.localeCompare(b, 'vi')).map(mon => ({
+    let kqPC = Object.keys(mapMonLop).sort((a, b) => a.localeCompare(b, 'vi')).map(mon => ({
         mon: mon,
         lopList: Array.from(mapMonLop[mon]).sort()
     }));
+    window._cachePhanCongTuanGvGA.map[cacheKeyPC] = kqPC;
+    return kqPC;
 };
 
 window.layChuoiLopDayCuaGvTheoTuanGA = function(maGV, tuanSo) {
@@ -437,25 +449,61 @@ window.taoHtmlNutGiaoAnChoO = function(tuanSo, monHoc, maGvTiet, coQuyenTai) {
     return '';
 };
 
-// 5. Tải danh sách giáo án từ Backend (có bộ nhớ đệm nhẹ)
-window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false) {
+// 5. Tải danh sách giáo án từ Backend (hỗ trợ tải cửa sổ tuần gần đây & tải bù tuần cũ theo nhu cầu)
+window._dsTuanCoGiaoAnGA = window._dsTuanCoGiaoAnGA || [];
+window._dsTuanGiaoAnDaNapGA = window._dsTuanGiaoAnDaNapGA || new Set();
+window._daLocGiaoAnGanDay = !!window._daLocGiaoAnGanDay;
+window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = '', chiLayGanDay = true) {
+    let tuanLocStr = (tuanLoc !== undefined && tuanLoc !== null) ? String(tuanLoc).trim() : '';
+    let tuanLocSo = tuanLocStr ? (parseInt(tuanLocStr.replace(/\D/g, ''), 10) || 0) : 0;
+
     if (window.dangTaiDuLieuGiaoAn) return window.duLieuGiaoAnToanCuc;
-    if (!buocTaiMoi && window.daTaiDuLieuGiaoAn) return window.duLieuGiaoAnToanCuc;
+    const quaHanTTL_GA = (Date.now() - (window._lanTaiCuoiGA || 0)) > 4 * 60 * 1000;
+    if (!buocTaiMoi && window.daTaiDuLieuGiaoAn && !quaHanTTL_GA) {
+        if (!window._daLocGiaoAnGanDay) return window.duLieuGiaoAnToanCuc;
+        if (tuanLocSo > 0 && window._dsTuanGiaoAnDaNapGA.has(tuanLocSo)) return window.duLieuGiaoAnToanCuc;
+        if (chiLayGanDay && tuanLocSo === 0) return window.duLieuGiaoAnToanCuc;
+    }
     if (typeof CAU_HINH_FRONTEND === 'undefined' || !CAU_HINH_FRONTEND.URL_API_MAY_CHU) return [];
 
     if (buocTaiMoi) {
         window.boNhoNoiDungGiaoAn = {};
+        window._dsTuanGiaoAnDaNapGA = new Set();
         if (typeof window.xoaCacheNoiDungGA_IDB === 'function') window.xoaCacheNoiDungGA_IDB(null);
     }
     window.dangTaiDuLieuGiaoAn = true;
     try {
         let namHoc = window.layNamHocHienTaiGA();
         let url = `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDanhSachGiaoAn&namHoc=${encodeURIComponent(namHoc)}`;
+        if (tuanLocSo > 0) {
+            url += `&tuan=${encodeURIComponent(String(tuanLocSo))}`;
+        } else if (chiLayGanDay && !buocTaiMoi) {
+            url += `&chiLayGanDay=true`;
+        }
         const phanHoi = await fetchVoiCoCheThuLai(url, {}, 2, 25000);
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && Array.isArray(kq.danhSach)) {
-            window.duLieuGiaoAnToanCuc = kq.danhSach;
+            if (Array.isArray(kq.dsTuanCoGiaoAn)) {
+                window._dsTuanCoGiaoAnGA = kq.dsTuanCoGiaoAn;
+            }
+            if (tuanLocSo > 0) {
+                let giuLai = (window.duLieuGiaoAnToanCuc || []).filter(g => (parseInt(g.tuan, 10) || 0) !== tuanLocSo);
+                window.duLieuGiaoAnToanCuc = giuLai.concat(kq.danhSach);
+                window._dsTuanGiaoAnDaNapGA.add(tuanLocSo);
+            } else {
+                window.duLieuGiaoAnToanCuc = kq.danhSach;
+                window._daLocGiaoAnGanDay = !!kq.daLocGanDay;
+                window._dsTuanGiaoAnDaNapGA = new Set();
+                kq.danhSach.forEach(g => {
+                    let t = parseInt(g.tuan, 10) || 0;
+                    if (t > 0) window._dsTuanGiaoAnDaNapGA.add(t);
+                });
+                if (!kq.daLocGanDay && Array.isArray(window._dsTuanCoGiaoAnGA)) {
+                    window._dsTuanCoGiaoAnGA.forEach(t => window._dsTuanGiaoAnDaNapGA.add(t));
+                }
+            }
             window.daTaiDuLieuGiaoAn = true;
+            window._lanTaiCuoiGA = Date.now();
         }
     } catch (e) {
         console.warn("Không thể tải danh sách giáo án:", e);
@@ -707,6 +755,9 @@ window.napBoLocTuanDuyetGA = function() {
     if (!sel) return;
     let valCu = sel.value;
     let tapTuan = new Set();
+    (window._dsTuanCoGiaoAnGA || []).forEach(t => {
+        if (t) tapTuan.add(parseInt(t, 10));
+    });
     (window.duLieuGiaoAnToanCuc || []).forEach(g => {
         if (g.tuan) tapTuan.add(parseInt(g.tuan, 10));
     });
@@ -941,10 +992,17 @@ window.ketXuatBangChuaNopGiaoAn = function() {
         return;
     }
 
-    tbody.innerHTML = dsLoc.map((gv, idx) => {
+    const SO_DONG_TRANG_CN = 50;
+    let tongTrangCN = Math.max(1, Math.ceil(dsLoc.length / SO_DONG_TRANG_CN));
+    let trangCN = Math.min(Math.max(1, window._trangChuaNopGA || 1), tongTrangCN);
+    window._trangChuaNopGA = trangCN;
+    let batDauCN = (trangCN - 1) * SO_DONG_TRANG_CN;
+    let dsTrangCN = dsLoc.slice(batDauCN, batDauCN + SO_DONG_TRANG_CN);
+
+    let htmlCN = dsTrangCN.map((gv, idx) => {
         let pills = gv.dsMon.map(m => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 bg-slate-50 text-slate-800 text-xs font-bold">${m.mon}${m.lopList.length > 0 ? ` <span class="font-normal text-slate-500">(${m.lopList.join(', ')})</span>` : ''}</span>`).join('');
         return `<tr class="hover:bg-rose-50/40 border-b border-gray-300">
-            <td class="p-2 font-bold text-slate-700">${idx + 1}</td>
+            <td class="p-2 font-bold text-slate-700">${batDauCN + idx + 1}</td>
             <td class="p-2 font-bold text-slate-700">${gv.maGV}</td>
             <td class="p-2 text-left font-bold text-blue-900">${gv.tenGV}</td>
             <td class="p-2 font-extrabold text-slate-800">Tuần ${tuanChon}</td>
@@ -953,6 +1011,29 @@ window.ketXuatBangChuaNopGiaoAn = function() {
             <td class="p-1.5 whitespace-nowrap"><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-rose-300 bg-rose-50 text-rose-800 text-xs font-extrabold"><span class="w-2 h-2 rounded-full bg-rose-600"></span>Chưa nộp</span></td>
         </tr>`;
     }).join('');
+    if (tongTrangCN > 1) {
+        htmlCN += `<tr><td colspan="7" class="p-2.5 bg-slate-50 text-center">
+            <div class="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
+                <button type="button" onclick="window._trangChuaNopGA=${Math.max(1, trangCN - 1)};ketXuatBangChuaNopGiaoAn()" ${trangCN <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer">◀ Trước</button>
+                <span>Trang ${trangCN} / ${tongTrangCN} (${dsLoc.length} giáo viên)</span>
+                <button type="button" onclick="window._trangChuaNopGA=${Math.min(tongTrangCN, trangCN + 1)};ketXuatBangChuaNopGiaoAn()" ${trangCN >= tongTrangCN ? 'disabled' : ''} class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer">Sau ▶</button>
+            </div>
+        </td></tr>`;
+    }
+    tbody.innerHTML = htmlCN;
+};
+
+window._timerLocDuyetGA = null;
+window.henGioLocDuyetGA = function() {
+    window._trangDuyetGA = 1;
+    clearTimeout(window._timerLocDuyetGA);
+    window._timerLocDuyetGA = setTimeout(() => window.ketXuatBangDuyetGiaoAn(), 250);
+};
+window._timerLocChuaNopGA = null;
+window.henGioLocChuaNopGA = function() {
+    window._trangChuaNopGA = 1;
+    clearTimeout(window._timerLocChuaNopGA);
+    window._timerLocChuaNopGA = setTimeout(() => window.ketXuatBangChuaNopGiaoAn(), 250);
 };
 
 window.ketXuatBangDuyetGiaoAn = function() {
@@ -960,6 +1041,16 @@ window.ketXuatBangDuyetGiaoAn = function() {
     if (!tbody) return;
 
     let tuanLoc = document.getElementById('locTuanDuyetGA')?.value || '';
+    // [LAZY LOAD TUẦN CŨ / TẤT CẢ TUẦN]: Nếu đang ở chế độ chỉ nạp tuần gần đây mà người dùng chọn tuần cũ hoặc "Tất cả tuần"
+    if (window.daTaiDuLieuGiaoAn && window._daLocGiaoAnGanDay && !window.dangTaiDuLieuGiaoAn) {
+        let tLocSo = tuanLoc ? (parseInt(tuanLoc, 10) || 0) : 0;
+        let canTaiThem = (tuanLoc === '') || (tLocSo > 0 && window._dsTuanGiaoAnDaNapGA && !window._dsTuanGiaoAnDaNapGA.has(tLocSo));
+        if (canTaiThem) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-blue-700 font-bold">⏳ Đang tải dữ liệu giáo án ${tLocSo > 0 ? 'Tuần ' + tLocSo : 'tất cả các tuần'}...</td></tr>`;
+            window.taiDanhSachGiaoAnTuMayChu(false, tuanLoc, false);
+            return;
+        }
+    }
     let khoiLoc = document.getElementById('locKhoiDuyetGA')?.value || '';
     let lopLoc = (document.getElementById('locLopDuyetGA')?.value || '').trim();
     let regexLopList = window.taoBoLocLopWildcardGA(lopLoc);
@@ -1015,8 +1106,15 @@ window.ketXuatBangDuyetGiaoAn = function() {
         return;
     }
 
+    const SO_DONG_TRANG_GA = 50;
+    let tongTrangGA = Math.max(1, Math.ceil(dsLoc.length / SO_DONG_TRANG_GA));
+    let trangGA = Math.min(Math.max(1, window._trangDuyetGA || 1), tongTrangGA);
+    window._trangDuyetGA = trangGA;
+    let batDauGA = (trangGA - 1) * SO_DONG_TRANG_GA;
+    let dsTrangGA = dsLoc.slice(batDauGA, batDauGA + SO_DONG_TRANG_GA);
+
     let html = '';
-    dsLoc.forEach((g, idx) => {
+    dsTrangGA.forEach((g, idx) => {
         let dsMon = window.layDanhSachMonPhanCongCuaGvTheoTuan(g.maGV, g.tuan);
         let pillsMon = dsMon.length > 0 ? dsMon.map(m => {
             let stMon = window.layTrangThaiMonTrongGiaoAn(g, m.mon);
@@ -1031,7 +1129,7 @@ window.ketXuatBangDuyetGiaoAn = function() {
         let idSafe = String(g.id || '').replace(/'/g, "\\'");
 
         html += `<tr class="hover:bg-slate-50 border-b border-gray-300">
-            <td class="p-2 font-bold text-slate-700">${idx + 1}</td>
+            <td class="p-2 font-bold text-slate-700">${batDauGA + idx + 1}</td>
             <td class="p-2 font-bold text-slate-700">${g.maGV || ''}</td>
             <td class="p-2 text-left font-bold text-blue-900">${g.tenGV || g.maGV}</td>
             <td class="p-2 font-extrabold text-slate-800">Tuần ${g.tuan}</td>
@@ -1043,6 +1141,15 @@ window.ketXuatBangDuyetGiaoAn = function() {
             </td>
         </tr>`;
     });
+    if (tongTrangGA > 1) {
+        html += `<tr><td colspan="8" class="p-2.5 bg-slate-50 text-center">
+            <div class="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
+                <button type="button" onclick="window._trangDuyetGA=${Math.max(1, trangGA - 1)};ketXuatBangDuyetGiaoAn()" ${trangGA <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer">◀ Trước</button>
+                <span>Trang ${trangGA} / ${tongTrangGA} (${dsLoc.length} giáo án)</span>
+                <button type="button" onclick="window._trangDuyetGA=${Math.min(tongTrangGA, trangGA + 1)};ketXuatBangDuyetGiaoAn()" ${trangGA >= tongTrangGA ? 'disabled' : ''} class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer">Sau ▶</button>
+            </div>
+        </td></tr>`;
+    }
     tbody.innerHTML = html;
 };
 
@@ -1168,6 +1275,7 @@ window.dongModalXemGiaoAnSDB = function() {
         _cleanupDragModalGA = null;
     }
     window._tepGiaoAnMauAIGA = null;
+    window._duLieuDongPdfGA = null;
     let m = document.getElementById('modalXemDuyetGiaoAn');
     if (m) m.remove();
 };
@@ -1839,6 +1947,18 @@ window.napThuVienPdfJsGA = function() {
     return window._promisePdfJsLibGA;
 };
 
+window.luuVaoBoNhoNoiDungGA = function(fileId, data) {
+    if (!fileId || !data) return;
+    window.boNhoNoiDungGiaoAn = window.boNhoNoiDungGiaoAn || {};
+    delete window.boNhoNoiDungGiaoAn[fileId];
+    let keys = Object.keys(window.boNhoNoiDungGiaoAn);
+    while (keys.length >= 3) {
+        let oldestKey = keys.shift();
+        delete window.boNhoNoiDungGiaoAn[oldestKey];
+    }
+    window.boNhoNoiDungGiaoAn[fileId] = data;
+};
+
 window.taiTruocNoiDungGiaoAnGA = function(fileId) {
     if (!fileId || typeof CAU_HINH_FRONTEND === 'undefined' || !CAU_HINH_FRONTEND.URL_API_MAY_CHU) return Promise.resolve(null);
     if (window.boNhoNoiDungGiaoAn[fileId]) return Promise.resolve(window.boNhoNoiDungGiaoAn[fileId]);
@@ -1848,7 +1968,7 @@ window.taiTruocNoiDungGiaoAnGA = function(fileId) {
         try {
             let cached = await window.docCacheNoiDungGA_IDB(fileId);
             if (cached && cached.trangThai === 'thanh_cong') {
-                window.boNhoNoiDungGiaoAn[fileId] = cached;
+                window.luuVaoBoNhoNoiDungGA(fileId, cached);
                 if (cached.loai === 'pdf_base64') window.napThuVienPdfJsGA();
                 return cached;
             }
@@ -1856,7 +1976,7 @@ window.taiTruocNoiDungGiaoAnGA = function(fileId) {
             const phanHoi = await fetchVoiCoCheThuLai(url, {}, 2, 45000);
             const data = await phanHoi.json();
             if (data && data.trangThai === 'thanh_cong') {
-                window.boNhoNoiDungGiaoAn[fileId] = data;
+                window.luuVaoBoNhoNoiDungGA(fileId, data);
                 window.luuCacheNoiDungGA_IDB(fileId, data);
                 if (data.loai === 'pdf_base64') window.napThuVienPdfJsGA();
             }
@@ -2739,17 +2859,25 @@ setInterval(() => {
     }
 }, 1500);
 
-// Tự động khởi tạo DOM & nạp ngầm danh sách giáo án
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-        window.khoiTaoDOMDuyetGiaoAn();
-        setTimeout(() => window.taiDanhSachGiaoAnTuMayChu(false), 2500);
-        setTimeout(() => { if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA(); }, 6500);
-    });
-} else {
+// Tự động khởi tạo DOM & chỉ nạp ngầm danh sách giáo án gần đây nếu đã đăng nhập
+window._khoiDongAnToanDuyetGA = function() {
     window.khoiTaoDOMDuyetGiaoAn();
-    setTimeout(() => window.taiDanhSachGiaoAnTuMayChu(false), 2500);
-        setTimeout(() => { if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA(); }, 6500);
+    setTimeout(() => {
+        let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : null;
+        if (info && (info.maGV || info.email)) {
+            window.taiDanhSachGiaoAnTuMayChu(false, '', true);
+        }
+    }, 3000);
+    setTimeout(() => {
+        if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
+            window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
+        }
+    }, 6500);
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window._khoiDongAnToanDuyetGA);
+} else {
+    window._khoiDongAnToanDuyetGA();
 }
 
 
