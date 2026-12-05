@@ -2390,10 +2390,10 @@ window.trichXuatDongVanBanPdfGA = function(textContent, pageViewport) {
 
     let lines = [];
     let curLine = null;
-    let nguongTachCot = Math.max(20, pageViewport.width * 0.042);
+    let nguongTachCot = Math.max(8, pageViewport.width * 0.014);
     for (let it of mapped) {
         let gapNgang = curLine ? (it.x - curLine.xMax) : 0;
-        let quaCotMoi = curLine && gapNgang > Math.max(nguongTachCot, curLine.h * 2.2);
+        let quaCotMoi = curLine && gapNgang > Math.max(nguongTachCot, curLine.h * 1.1);
         if (!curLine || Math.abs(it.yBase - curLine.yBase) > Math.max(5, curLine.h * 0.45) || quaCotMoi) {
             curLine = { yBase: it.yBase, yTop: it.yTop, h: it.h, xMin: it.x, xMax: it.x + it.w, text: it.str, items: [it] };
             lines.push(curLine);
@@ -3128,6 +3128,35 @@ window.trichXuatTextGiaoAnChoAIGA = function(fileId) {
         }
         if (Array.isArray(window._duLieuDongPdfGA) && window._duLieuDongPdfGA.length > 0) {
             const ghepDongTheoCotTrangGA = (pgLines) => {
+                let valid = pgLines.filter(ln => ln && ln.raw);
+                if (valid.length === 0) return '';
+
+                // Tự động phát hiện trang có bảng 2 cột hay không dựa trên các cặp đoạn nằm cùng hàng ngang
+                let mids = [];
+                for (let i = 0; i < valid.length - 1; i++) {
+                    let a = valid[i];
+                    let b = valid[i + 1];
+                    if (Math.abs((a.topPct || 0) - (b.topPct || 0)) <= 1.6) {
+                        let aLeft = Number(a.leftPct || 0);
+                        let aRight = aLeft + Number(a.widthPct || 0);
+                        let bLeft = Number(b.leftPct || 0);
+                        let bRight = bLeft + Number(b.widthPct || 0);
+                        let trai = aLeft <= bLeft ? { l: aLeft, r: aRight } : { l: bLeft, r: bRight };
+                        let phai = aLeft <= bLeft ? { l: bLeft, r: bRight } : { l: aLeft, r: aRight };
+                        if (phai.l > trai.r - 1 && phai.l >= 25 && trai.r <= 75) {
+                            mids.push((trai.r + phai.l) / 2);
+                        }
+                    }
+                }
+
+                // Nếu trang KHÔNG có bảng 2 cột -> trả về văn bản tuần tự bình thường (không gắn nhãn cột)
+                if (mids.length === 0) {
+                    return valid.map(ln => ln.raw).join('\n');
+                }
+
+                mids.sort((x, y) => x - y);
+                let xSplitPct = mids[Math.floor(mids.length / 2)];
+
                 let out = [];
                 let cotTrai = [];
                 let cotPhai = [];
@@ -3139,13 +3168,15 @@ window.trichXuatTextGiaoAnChoAIGA = function(fileId) {
                         cotPhai = [];
                     }
                 };
-                pgLines.forEach(ln => {
-                    if (!ln || !ln.raw) return;
+                valid.forEach(ln => {
                     let left = Number(ln.leftPct || 0);
                     let right = left + Number(ln.widthPct || 0);
-                    if (left < 42 && right <= 56) {
+                    if (left < xSplitPct - 4 && right > xSplitPct + 4) {
+                        xaBang();
+                        out.push(ln.raw);
+                    } else if (right <= xSplitPct + 2.5) {
                         cotTrai.push(ln.raw);
-                    } else if (left >= 42) {
+                    } else if (left >= xSplitPct - 2.5) {
                         cotPhai.push(ln.raw);
                     } else {
                         xaBang();
@@ -3175,7 +3206,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V9');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V10');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3189,7 +3220,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V9');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V10');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3197,7 +3228,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V9', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V10', JSON.stringify(map));
     } catch (e) {}
 };
 
