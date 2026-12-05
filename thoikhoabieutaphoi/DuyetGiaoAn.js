@@ -3175,7 +3175,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V4');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V5');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3189,7 +3189,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V4');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V5');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3197,7 +3197,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V4', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V5', JSON.stringify(map));
     } catch (e) {}
 };
 
