@@ -1348,7 +1348,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ Câu lệnh bổ sung</span>
+                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; Đối sánh</span>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
@@ -3175,7 +3175,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V8');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V9');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3189,7 +3189,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V8');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V9');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3197,7 +3197,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V8', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V9', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3333,7 +3333,8 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
             let dsVanTieuDe = phanVanRaw.split(',').map(s => s.trim()).filter(s => s.length >= 1 && s.length <= 6 && !/\s/.test(s));
             if (dsVanTieuDe.length < 2) return;
 
-            let doanDau = doan.slice(0, 1800);
+            let idxHoatDong = doan.search(/(?:^|\n)\s*(?:(?:III|3)[.\s]+(?:CÁC\s+)?HOẠT\s+ĐỘNG|1\.\s*Hoạt\s+động\s+(?:mở\s+đầu|khởi\s+động)|Hoạt\s+động\s+của\s+giáo\s+viên)/i);
+            let doanDau = idxHoatDong !== -1 ? doan.slice(0, idxHoatDong) : doan.slice(0, 1100);
             let dsCumVanTim = doanDau.match(/(?:vần|âm|chữ mẫu)\s+([a-zàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]+(?:\s*,\s*[a-zàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]+)+)/gi) || [];
             let daBaoVan = new Set();
             dsCumVanTim.forEach(cum => {
