@@ -1,5 +1,6 @@
 const CAU_HINH_FRONTEND = {
     URL_API_MAY_CHU: 'https://script.google.com/macros/s/AKfycbx9kV7IwtO2tFRaG3vQwQFuc4nSPxHVLnNfJma2T5H60dNFRIeeQzOe97ZDgOy7rnIqyw/exec',
+    VGCA_UPLOAD_HANDLER_URL: 'https://vgca-upload.tulieuhopthanh.workers.dev/',
     TEN_DU_AN: 'QUẢN LÝ CHƯƠNG TRÌNH DẠY - HỌC THÔNG MINH',
     MA_DU_AN: 'TRUONG_TP',
     // Cấu hình chữ ký Footer hiển thị 2 dòng
