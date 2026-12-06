@@ -102,7 +102,7 @@
         }
     }
 
-    // Nạp động vgca_plugin nếu máy tính cài VGCA Sign Service qua localhost
+    // Nạp động vgcaplugin.js nếu có sẵn trên host, nếu không sẽ dùng WebSocket trực tiếp tới cổng 8987
     let _promiseVgcaScript = null;
     function napVgcaPluginJs() {
         if (typeof global.vgca_sign_approved === 'function' || typeof global.vgca_sign_file === 'function') {
@@ -110,17 +110,17 @@
         }
         if (_promiseVgcaScript) return _promiseVgcaScript;
         _promiseVgcaScript = new Promise((resolve) => {
-            const thuPort = ['https://127.0.0.1:8987/vgcaplugin.js', 'http://127.0.0.1:8987/vgcaplugin.js'];
+            const thuNguon = ['./vgcaplugin.js', 'vgcaplugin.js'];
             let idx = 0;
             const thuTai = () => {
-                if (idx >= thuPort.length) {
+                if (idx >= thuNguon.length) {
                     _promiseVgcaScript = null;
                     resolve(false);
                     return;
                 }
                 const sc = document.createElement('script');
-                sc.src = thuPort[idx++];
-                sc.onload = () => resolve(true);
+                sc.src = thuNguon[idx++];
+                sc.onload = () => resolve(typeof global.vgca_sign_approved === 'function' || typeof global.vgca_sign_file === 'function');
                 sc.onerror = () => { sc.remove(); thuTai(); };
                 document.head.appendChild(sc);
             };
@@ -129,16 +129,83 @@
         return _promiseVgcaScript;
     }
 
+    // Gọi trực tiếp VGCASignService qua WebSocket (chuẩn vgcaplugin.js: wss://127.0.0.1:8987/SignApproved)
+    function goiVgcaQuaWebSocket(jsonPrms, danhSachDuongDan) {
+        const endpoints = danhSachDuongDan || [
+            'wss://127.0.0.1:8987/SignApproved',
+            'wss://localhost:8987/SignApproved',
+            'ws://127.0.0.1:8987/SignApproved',
+            'wss://127.0.0.1:8987/SignFile',
+            'ws://127.0.0.1:8987/SignFile'
+        ];
+        return new Promise((resolve, reject) => {
+            let idx = 0;
+            const thuKetNoi = () => {
+                if (idx >= endpoints.length) {
+                    reject(new Error(
+                        'Không kết nối được phần mềm VGCA Sign Service trên máy tính (cổng 8987).\n\n' +
+                        'Cách khắc phục nhanh:\n' +
+                        '1. Kiểm tra biểu tượng VGCA Sign Service ở khay hệ thống (góc dưới phải Windows) đang chạy.\n' +
+                        '2. Nếu đang chạy nhưng trình duyệt chặn chứng chỉ nội bộ, hãy mở tab mới truy cập: https://127.0.0.1:8987 -> chọn "Nâng cao" -> "Tiếp tục truy cập 127.0.0.1 (không an toàn)", rồi quay lại bấm Ký số.\n' +
+                        '3. Nếu trình duyệt hỏi quyền "Truy cập mạng cục bộ", hãy bấm Cho phép (Allow).'
+                    ));
+                    return;
+                }
+                const url = endpoints[idx++];
+                let daPhanHoi = false;
+                let ws;
+                try {
+                    ws = new WebSocket(url);
+                } catch (eWs) {
+                    thuKetNoi();
+                    return;
+                }
+                const timer = setTimeout(() => {
+                    if (!daPhanHoi) {
+                        daPhanHoi = true;
+                        try { ws.close(); } catch (e) {}
+                        thuKetNoi();
+                    }
+                }, 3500);
+
+                ws.onopen = () => {
+                    clearTimeout(timer);
+                    try {
+                        ws.send(jsonPrms);
+                    } catch (eSend) {
+                        daPhanHoi = true;
+                        try { ws.close(); } catch (e) {}
+                        thuKetNoi();
+                    }
+                };
+                ws.onmessage = (evt) => {
+                    daPhanHoi = true;
+                    clearTimeout(timer);
+                    try { ws.close(); } catch (e) {}
+                    resolve(evt.data);
+                };
+                ws.onerror = () => {
+                    clearTimeout(timer);
+                    if (!daPhanHoi) {
+                        daPhanHoi = true;
+                        try { ws.close(); } catch (e) {}
+                        thuKetNoi();
+                    }
+                };
+                ws.onclose = () => {
+                    clearTimeout(timer);
+                    if (!daPhanHoi) {
+                        daPhanHoi = true;
+                        thuKetNoi();
+                    }
+                };
+            };
+            thuKetNoi();
+        });
+    }
+
     // Thực thi ký qua VGCA USB Token (Local VGCA Sign Service + Cloudflare Worker)
     async function kyQuaVgcaUsbToken(taiLieu, uploadHandlerUrl) {
-        const coPlugin = await napVgcaPluginJs();
-        if (!coPlugin || (typeof global.vgca_sign_approved !== 'function' && typeof global.vgca_sign_file !== 'function')) {
-            throw new Error(
-                'Không kết nối được phần mềm VGCA Sign Service trên máy tính.\n' +
-                'Vui lòng kiểm tra đã cắm USB Token và bật dịch vụ VGCA Sign Service (cổng 8987).'
-            );
-        }
-
         if (!uploadHandlerUrl) {
             throw new Error('Chưa cấu hình URL cầu nối VGCA (VGCA_UPLOAD_HANDLER_URL).');
         }
@@ -149,43 +216,52 @@
             throw new Error('Không có dữ liệu PDF đầu vào để ký.');
         }
 
-        return new Promise((resolve, reject) => {
-            const prms = {
-                FileUploadHandler: uploadHandlerUrl,
-                SessionId: '',
-                FileName: pdfUrlHoacData,
-                DocNumber: taiLieu.soHieu || '',
-                IssuedDate: taiLieu.ngayKy || '',
-                SignType: taiLieu.viTriKy === 'BGH' ? 1 : 0
-            };
-            const jsonPrms = JSON.stringify(prms);
-            const hamKy = typeof global.vgca_sign_approved === 'function'
-                ? global.vgca_sign_approved
-                : global.vgca_sign_file;
+        const prms = {
+            FileUploadHandler: uploadHandlerUrl,
+            SessionId: '',
+            FileName: pdfUrlHoacData,
+            DocNumber: taiLieu.soHieu || '',
+            IssuedDate: taiLieu.ngayKy || '',
+            SignType: taiLieu.viTriKy === 'BGH' ? 1 : 0
+        };
+        const jsonPrms = JSON.stringify(prms);
 
-            try {
-                hamKy(jsonPrms, function (rv) {
-                    try {
-                        const kq = (typeof rv === 'string') ? JSON.parse(rv) : rv;
-                        if (kq && kq.Status && kq.FileServer) {
-                            const fsStr = String(kq.FileServer);
-                            const commaIdx = fsStr.indexOf(',');
-                            const b64 = commaIdx !== -1 ? fsStr.slice(commaIdx + 1) : fsStr;
-                            resolve({
-                                pdfBase64: b64,
-                                fileName: kq.FileName || taiLieu.tenFile || 'signed.pdf'
-                            });
-                        } else {
-                            reject(new Error((kq && kq.Message) || 'Người dùng đã hủy hoặc ký USB Token thất bại.'));
-                        }
-                    } catch (eParse) {
-                        reject(new Error('Phản hồi từ VGCA Sign Service không hợp lệ: ' + eParse.message));
-                    }
-                });
-            } catch (eCall) {
-                reject(new Error('Lỗi gọi VGCA Sign Service: ' + eCall.message));
+        const xuLyPhanHoiVgca = (rv) => {
+            const kq = (typeof rv === 'string') ? JSON.parse(rv) : rv;
+            if (kq && kq.Status && kq.FileServer) {
+                const fsStr = String(kq.FileServer);
+                const commaIdx = fsStr.indexOf(',');
+                const b64 = commaIdx !== -1 ? fsStr.slice(commaIdx + 1) : fsStr;
+                return {
+                    pdfBase64: b64,
+                    fileName: kq.FileName || taiLieu.tenFile || 'signed.pdf'
+                };
             }
-        });
+            throw new Error((kq && kq.Message) || 'Người dùng đã hủy hoặc ký USB Token thất bại.');
+        };
+
+        const coPlugin = await napVgcaPluginJs();
+        if (coPlugin && (typeof global.vgca_sign_approved === 'function' || typeof global.vgca_sign_file === 'function')) {
+            return new Promise((resolve, reject) => {
+                const hamKy = typeof global.vgca_sign_approved === 'function'
+                    ? global.vgca_sign_approved
+                    : global.vgca_sign_file;
+                try {
+                    hamKy(jsonPrms, function (rv) {
+                        try {
+                            resolve(xuLyPhanHoiVgca(rv));
+                        } catch (eParse) {
+                            reject(eParse);
+                        }
+                    });
+                } catch (eCall) {
+                    reject(new Error('Lỗi gọi VGCA Sign Service: ' + eCall.message));
+                }
+            });
+        }
+
+        const rvWs = await goiVgcaQuaWebSocket(jsonPrms);
+        return xuLyPhanHoiVgca(rvWs);
     }
 
     // Thực thi ký từ xa qua Backend GAS (VGCA MPKI / VNPT SmartCA / Viettel MySign)
