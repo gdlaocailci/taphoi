@@ -2092,10 +2092,15 @@ function xulyxo() {
           let daNhan = false;
 
           ws.onopen = function() {
+              let finalDownloadUrl = downloadUrl;
+              if (uploadHandlerUrl && downloadUrl && /^https?:\/\//i.test(downloadUrl)) {
+                  const sep = uploadHandlerUrl.includes('?') ? '&' : '?';
+                  finalDownloadUrl = uploadHandlerUrl + sep + 'rawUrl=' + encodeURIComponent(downloadUrl);
+              }
               const payload = JSON.stringify({
                   FileUploadHandler: uploadHandlerUrl || "",
                   SessionId: "",
-                  FileName: downloadUrl,
+                  FileName: finalDownloadUrl,
                   MetaData: [{ Key: "MaHoSo", Value: maHoSo || "" }]
               });
               ws.send(payload);
