@@ -192,7 +192,16 @@ window.layThongTinNguoiDangNhapGA = function() {
     if (!tenGV && maGV && typeof window.layHoTenDayDuGiaoVienSDB === 'function') {
         tenGV = window.layHoTenDayDuGiaoVienSDB(maGV);
     }
-    let email = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc) ? String(window.dinhDanhGiaoVienToanCuc).trim() : '';
+    let email = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc)
+        ? String(window.dinhDanhGiaoVienToanCuc).trim()
+        : ((typeof window.emailGiaoVienToanCuc !== 'undefined' && window.emailGiaoVienToanCuc) ? String(window.emailGiaoVienToanCuc).trim() : '');
+    if (!maGV && email && typeof tuDienEmailSangGiaoVienSDB !== 'undefined' && tuDienEmailSangGiaoVienSDB) {
+        let hit = tuDienEmailSangGiaoVienSDB[email.toLowerCase()];
+        if (hit && hit.maGV) {
+            maGV = hit.maGV;
+            if (!tenGV && hit.tenGV) tenGV = hit.tenGV;
+        }
+    }
     return { maGV: String(maGV || '').trim(), tenGV: String(tenGV || maGV || '').trim(), email: email };
 };
 
@@ -2910,11 +2919,16 @@ window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
     document.body.appendChild(box);
 };
 
-// Tự động theo dõi khi giáo viên đăng nhập / đăng xuất để nạp hoặc ẩn giáo án ngay
+// Tự động theo dõi khi giáo viên đăng nhập / đăng xuất hoặc dữ liệu TKB/GA vừa nạp xong để hiện/ẩn cảnh báo ngay
 window._maGvCanhBaoCuGA = null;
+window._sigCanhBaoCuGA = '';
 setInterval(() => {
     let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : { maGV: '', email: '' };
     let maHT = String(info.maGV || info.email || '').trim();
+    let tuanHV = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu && thongSoHocVu.TUAN_HIEN_TAI) ? thongSoHocVu.TUAN_HIEN_TAI : 0;
+    let lenTkb = (typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap)) ? duLieuTKBGopDaMap.length : 0;
+    let sigHT = `${maHT}|${info.maGV || ''}|${window.daTaiDuLieuGiaoAn ? 1 : 0}|${tuanHV}|${lenTkb}`;
+
     if (maHT !== window._maGvCanhBaoCuGA) {
         window._maGvCanhBaoCuGA = maHT;
         if (!maHT) {
@@ -2928,12 +2942,15 @@ setInterval(() => {
                 let dangGo = !!(document.activeElement && khungSDB.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/i.test(document.activeElement.tagName));
                 if (!dangGo) thucThiKetXuatSoDauBaiLenLuoi();
             }
-        } else {
-            if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
-                window.taiDanhSachGiaoAnTuMayChu(false, '', false);
-            } else if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
-                window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
-            }
+        } else if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+            window.taiDanhSachGiaoAnTuMayChu(false, '', false);
+        }
+    }
+
+    if (sigHT !== window._sigCanhBaoCuGA) {
+        window._sigCanhBaoCuGA = sigHT;
+        if (maHT && window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
+            window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
         }
     }
 }, 1500);
