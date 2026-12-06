@@ -2830,7 +2830,7 @@ window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
     }
 
     let ga = window.timGiaoAnTheoGvVaTuan(infoUser.maGV, tuanHT);
-    let dangCanSua = ga && ((ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA'));
+    let dangCanSua = ga && ga.trangThaiChung !== 'DA_DUYET' && ((ga.trangThaiChung === 'CAN_SUA') || Object.entries(ga.chiTietMon || {}).some(([k, ct]) => !String(k).startsWith('_') && ct && ct.trangThai === 'CAN_SUA'));
 
     if (ga && !dangCanSua) {
         if (boxCu) boxCu.remove();
@@ -2889,11 +2889,8 @@ setInterval(() => {
 window._khoiDongAnToanDuyetGA = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     setTimeout(() => {
-        let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : null;
-        if (info && (info.maGV || info.email)) {
-            window.taiDanhSachGiaoAnTuMayChu(false, '', true);
-        }
-    }, 3000);
+        window.taiDanhSachGiaoAnTuMayChu(false, '', true);
+    }, 2200);
     setTimeout(() => {
         if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
             window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
@@ -3722,8 +3719,30 @@ window.apDungKetQuaAiVaoGopYGA = function() {
     let kq = window._ketQuaAiHienTaiGA;
     if (!kq) return;
 
-    let mapGopY = { ...(kq.goi_y_nhan_xet_theo_mon || {}) };
     let norm = s => String(s || '').trim().toLowerCase().normalize('NFC');
+    let tapMonLoiThucSu = new Set();
+    let dsLoiKTCheck = Array.isArray(kq.danh_gia_su_pham?.loi_kien_thuc) ? kq.danh_gia_su_pham.loi_kien_thuc : [];
+    dsLoiKTCheck.forEach(lk => {
+        let vt = (lk && typeof lk === 'object') ? String(lk.vi_tri || '').split('-')[0].trim() : '';
+        if (vt) tapMonLoiThucSu.add(norm(vt));
+    });
+    if (kq.ten_bai_ppct && !kq.ten_bai_ppct.dat && Array.isArray(kq.ten_bai_ppct.danh_sach_lech)) {
+        kq.ten_bai_ppct.danh_sach_lech.filter(Boolean).forEach(x => { if (x.mon) tapMonLoiThucSu.add(norm(x.mon)); });
+    }
+    if (kq.noi_dung_tich_hop && !kq.noi_dung_tich_hop.dat && Array.isArray(kq.noi_dung_tich_hop.chi_tiet)) {
+        kq.noi_dung_tich_hop.chi_tiet.filter(x => x && !x.dat).forEach(x => { if (x.mon) tapMonLoiThucSu.add(norm(x.mon)); });
+    }
+    if (kq.du_tiet && !kq.du_tiet.dat && Array.isArray(kq.du_tiet.chi_tiet_mon)) {
+        kq.du_tiet.chi_tiet_mon.filter(x => x && !x.dat).forEach(x => { if (x.mon) tapMonLoiThucSu.add(norm(x.mon)); });
+    }
+
+    let mapGopY = {};
+    Object.entries(kq.goi_y_nhan_xet_theo_mon || {}).forEach(([kMon, vGopY]) => {
+        if (!vGopY || !String(vGopY).trim()) return;
+        let kN = norm(kMon);
+        let coLoi = Array.from(tapMonLoiThucSu).some(m => m === kN || m.includes(kN) || kN.includes(m));
+        if (coLoi) mapGopY[kMon] = vGopY;
+    });
     let dsLoiKTApply = Array.isArray(kq.danh_gia_su_pham?.loi_kien_thuc) ? kq.danh_gia_su_pham.loi_kien_thuc : [];
     dsLoiKTApply.forEach(lk => {
         if (!lk || typeof lk !== 'object') return;
