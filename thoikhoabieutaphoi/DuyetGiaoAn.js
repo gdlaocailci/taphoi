@@ -517,8 +517,11 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
             window.ketXuatBangChuaNopGiaoAn();
         }
         let khungSDB = document.getElementById('khungSoDauBai');
-        if (khungSDB && !khungSDB.classList.contains('hidden') && typeof coThayDoiChuaLuu_SDB !== 'undefined' && !coThayDoiChuaLuu_SDB) {
-            if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
+        if (khungSDB && !khungSDB.classList.contains('hidden')) {
+            let coDongDangSuaTay = !!khungSDB.querySelector('tr[data-thaydoi="true"]');
+            if ((!coDongDangSuaTay || (typeof coThayDoiChuaLuu_SDB !== 'undefined' && !coThayDoiChuaLuu_SDB)) && typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
+                thucThiKetXuatSoDauBaiLenLuoi();
+            }
         }
         if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
             window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
@@ -2810,6 +2813,7 @@ window.dongCanhBaoGiaoAnCaNhanGA = function(tuanHT, maGV) {
 
 window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
     let boxCu = document.getElementById('canhBaoGiaoAnCaNhanGA');
+    if (!window.daTaiDuLieuGiaoAn) return;
     let infoUser = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : { maGV: '' };
     if (!infoUser || !infoUser.maGV) {
         if (boxCu) boxCu.remove();
@@ -2890,7 +2894,7 @@ window._khoiDongAnToanDuyetGA = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     setTimeout(() => {
         window.taiDanhSachGiaoAnTuMayChu(false, '', true);
-    }, 2200);
+    }, 500);
     setTimeout(() => {
         if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
             window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
