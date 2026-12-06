@@ -1404,9 +1404,9 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhuVucDuyet = coQuyenDuyet ? `
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <label class="block text-xs font-extrabold text-blue-900 uppercase">Nhận xét chung:</label>
-            <textarea id="txtNhanXetChungGA" rows="2" class="w-full p-2 text-xs border border-slate-300 rounded outline-none focus:border-blue-500 resize-y" placeholder="Nhập nhận xét tổng quát (nếu có)...">${ga.nhanXetChung || ''}</textarea>
+            <textarea id="txtNhanXetChungGA" rows="4" class="w-full p-2 text-xs leading-relaxed border border-slate-300 rounded outline-none focus:border-blue-500 resize-y" placeholder="Nhập nhận xét tổng quát (nếu có)...">${ga.nhanXetChung || ''}</textarea>
             <button type="button" id="btnLuuPheDuyetGA" onclick="luuPheDuyetGiaoAn('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Lưu Phê Duyệt</button>
-        </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800"><b>Nhận xét chung:</b><br>${ga.nhanXetChung}</div>` : '');
+        </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800 whitespace-pre-wrap leading-relaxed"><b>Nhận xét chung:</b><br>${ga.nhanXetChung}</div>` : '');
 
     let dangCanSua = (ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA');
     let coTheSuaOnline = /\.(docx?|xlsx?|pptx?)$/i.test(String(ga.tenFile || '').trim());
@@ -3994,47 +3994,77 @@ window.apDungKetQuaAiVaoGopYGA = function() {
 
     let nxChung = document.getElementById('txtNhanXetChungGA');
     if (nxChung) {
-        let chuoiLoiKT = dsLoiKTApply.length > 0
-            ? `Lỗi kiến thức cần sửa: ${dsLoiKTApply.map(x => (x && typeof x === 'object') ? `${x.vi_tri ? x.vi_tri + ': ' : ''}${x.noi_dung || ''}` : String(x)).join('; ')}`
-            : '';
         let dsLechBaiApply = (kq.ten_bai_ppct && !kq.ten_bai_ppct.dat && Array.isArray(kq.ten_bai_ppct.danh_sach_lech))
             ? kq.ten_bai_ppct.danh_sach_lech.filter(Boolean)
             : [];
-        let chuoiLechBai = dsLechBaiApply.length > 0
-            ? `Bài lệch PPCT: ${dsLechBaiApply.map(x => `${x.mon || ''} (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`).join('; ')}`
-            : '';
         let dsLoiTHApply = (kq.noi_dung_tich_hop && !kq.noi_dung_tich_hop.dat && Array.isArray(kq.noi_dung_tich_hop.chi_tiet))
             ? kq.noi_dung_tich_hop.chi_tiet.filter(x => x && !x.dat)
             : [];
-        let chuoiLoiTH = dsLoiTHApply.length > 0
-            ? `Thiếu tích hợp: ${dsLoiTHApply.map(x => `${x.mon || ''} (T${x.tiet_ppct || ''}): ${x.yeu_cau_ppct || ''}`).join('; ')}`
-            : '';
         let dsLoiNhoApply = []
             .concat(Array.isArray(kq.danh_gia_su_pham?.loi_nho_nhac_nho) ? kq.danh_gia_su_pham.loi_nho_nhac_nho : [])
             .concat(Array.isArray(kq.loi_nho_nhac_nho) ? kq.loi_nho_nhac_nho : [])
             .filter(Boolean);
-        let chuoiLoiNho = dsLoiNhoApply.length > 0
-            ? `Lưu ý rút kinh nghiệm: ${dsLoiNhoApply.map(x => (x && typeof x === 'object') ? `${x.vi_tri ? x.vi_tri + ': ' : ''}${x.noi_dung || ''}` : String(x)).join('; ')}`
-            : '';
+
         let tomTatTenBai = kq.ten_bai_ppct?._daBoQuaTatCa ? 'Tên bài phù hợp với SĐB / PPCT.' : kq.ten_bai_ppct?.tom_tat;
         let tomTatTichHop = kq.noi_dung_tich_hop?._daBoQuaTatCa ? 'Nội dung tích hợp phù hợp.' : kq.noi_dung_tich_hop?.tom_tat;
         let tomTatKienThuc = kq.danh_gia_su_pham?._daBoQuaLoiKT ? 'Kiến thức, phép tính và đáp án phù hợp.' : kq.danh_gia_su_pham?.chinh_xac_kien_thuc;
-        let cacMuc = [
-            kq.du_tiet?.tom_tat,
-            tomTatTenBai,
-            chuoiLechBai,
-            tomTatTichHop,
-            chuoiLoiTH,
-            tomTatKienThuc,
-            chuoiLoiKT,
-            kq.danh_gia_su_pham?.muc_tieu_va_hoat_dong,
-            kq.danh_gia_su_pham?.doi_chieu_giao_an_mau,
-            chuoiLoiNho,
-            kq.yeu_cau_khac
-        ].filter(Boolean);
-        nxChung.value = cacMuc.join(' | ');
+
+        let cacMuc = [];
+        let sttMuc = 1;
+
+        if (kq.du_tiet?.tom_tat) {
+            cacMuc.push(`${sttMuc++}. Số tiết phân công: ${kq.du_tiet.tom_tat}`);
+        }
+
+        if (tomTatTenBai || dsLechBaiApply.length > 0) {
+            let dong = `${sttMuc++}. Tên bài (SĐB / PPCT): ${tomTatTenBai || ''}`.trim();
+            if (dsLechBaiApply.length > 0) {
+                dong += '\n' + dsLechBaiApply.map(x => `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`).join('\n');
+            }
+            cacMuc.push(dong);
+        }
+
+        if (tomTatTichHop || dsLoiTHApply.length > 0) {
+            let dong = `${sttMuc++}. Nội dung tích hợp: ${tomTatTichHop || ''}`.trim();
+            if (dsLoiTHApply.length > 0) {
+                dong += '\n' + dsLoiTHApply.map(x => `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): ${x.yeu_cau_ppct || ''}`).join('\n');
+            }
+            cacMuc.push(dong);
+        }
+
+        let spLines = [];
+        if (tomTatKienThuc) spLines.push(`   - Kiến thức: ${tomTatKienThuc}`);
+        if (dsLoiKTApply.length > 0) {
+            dsLoiKTApply.forEach(x => {
+                let txt = (x && typeof x === 'object') ? `${x.vi_tri ? x.vi_tri + ': ' : ''}${x.noi_dung || ''}` : String(x);
+                if (txt.trim()) spLines.push(`     + ${txt.trim()}`);
+            });
+        }
+        if (kq.danh_gia_su_pham?.muc_tieu_va_hoat_dong) {
+            spLines.push(`   - Mục tiêu – Hoạt động: ${kq.danh_gia_su_pham.muc_tieu_va_hoat_dong}`);
+        }
+        if (kq.danh_gia_su_pham?.doi_chieu_giao_an_mau) {
+            spLines.push(`   - Đối chiếu giáo án mẫu: ${kq.danh_gia_su_pham.doi_chieu_giao_an_mau}`);
+        }
+        if (spLines.length > 0) {
+            cacMuc.push(`${sttMuc++}. Đánh giá sư phạm:\n${spLines.join('\n')}`);
+        }
+
+        if (dsLoiNhoApply.length > 0) {
+            let dongNho = dsLoiNhoApply.map(x => {
+                let txt = (x && typeof x === 'object') ? `${x.vi_tri ? x.vi_tri + ': ' : ''}${x.noi_dung || ''}` : String(x);
+                return `   - ${txt.trim()}`;
+            }).join('\n');
+            cacMuc.push(`${sttMuc++}. Lưu ý rút kinh nghiệm:\n${dongNho}`);
+        }
+
+        if (kq.yeu_cau_khac) {
+            cacMuc.push(`${sttMuc++}. Yêu cầu khác: ${kq.yeu_cau_khac}`);
+        }
+
+        nxChung.value = cacMuc.join('\n');
         nxChung.style.height = 'auto';
-        nxChung.style.height = Math.min(220, Math.max(60, nxChung.scrollHeight)) + 'px';
+        nxChung.style.height = Math.min(320, Math.max(90, nxChung.scrollHeight)) + 'px';
         nxChung.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     let btnApDung = document.getElementById('btnApDungAiVaoNxGA');
