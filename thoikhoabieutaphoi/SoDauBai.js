@@ -6531,7 +6531,8 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
 
             let hasThu = cells[0].hasAttribute('rowspan') || cells.length >= 9;
             if (hasThu) {
-                currentGroup = { thuText: docGiaTriO(cells[0]), rows: [] };
+                let rawThu = docGiaTriO(cells[0]).replace(/^(Thứ\s*\d+|Chủ\s*nhật)\s*(\d{2}\/\d{2}\/\d{4})/i, '$1\n$2');
+                currentGroup = { thuText: rawThu, rows: [] };
                 dayGroups.push(currentGroup);
                 let rest = cells.slice(1, 9).map(docGiaTriO);
                 while (rest.length < 8) rest.push('');
@@ -6544,7 +6545,7 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
         });
     }
 
-    const colWidths = [56, 26, 38, 62, 34, '*', '*', 46, 90];
+    const colWidths = [52, 22, 34, 54, 28, '*', 115, 38, 76];
     const buildHeaderRow = () => headers.map(h => ({
         text: h,
         bold: true,
@@ -6566,9 +6567,9 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                         text: g.thuText,
                         rowSpan: rs,
                         bold: true,
-                        fontSize: 8.5,
+                        fontSize: 8,
                         alignment: 'center',
-                        margin: [2, 4, 2, 4]
+                        margin: [1, 2, 1, 2]
                     });
                 } else {
                     rowCells.push({});
@@ -6577,9 +6578,9 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                     const alignCenter = (cIdx === 0 || cIdx === 1 || cIdx === 3 || cIdx === 6);
                     rowCells.push({
                         text: val,
-                        fontSize: 8.5,
+                        fontSize: 7.8,
                         alignment: alignCenter ? 'center' : 'left',
-                        margin: [2, 2, 2, 2]
+                        margin: [1.5, 1, 1.5, 1]
                     });
                 });
                 body.push(rowCells);
@@ -6599,10 +6600,10 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                 vLineWidth: () => 0.6,
                 hLineColor: () => '#64748b',
                 vLineColor: () => '#64748b',
-                paddingLeft: () => 2,
-                paddingRight: () => 2,
-                paddingTop: () => 1.5,
-                paddingBottom: () => 1.5
+                paddingLeft: () => 1.5,
+                paddingRight: () => 1.5,
+                paddingTop: () => 0.8,
+                paddingBottom: () => 0.8
             }
         };
     };
@@ -6669,7 +6670,7 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
     return {
         pageSize: 'A4',
         pageOrientation: 'landscape',
-        pageMargins: [24, 18, 24, 18],
+        pageMargins: [18, 12, 18, 12],
         defaultStyle: { font: 'Roboto', fontSize: 9, color: '#0f172a' },
         content: content
     };
