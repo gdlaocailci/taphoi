@@ -3700,7 +3700,8 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     let thTomTat = chuaCoPhanCongTKB
         ? `Chưa có môn phân công trên TKB Tuần ${bangChuan.tuan || '?'} để kiểm tra tích hợp.`
         : (khongCoTichHopTuan
-            ? ('Trong tuần không có môn nào tích hợp' + (!kq._phienBanAi ? ' <span class="text-amber-700 font-semibold">(⚠️ Lưu ý: Hãy kiểm tra đã Triển khai phiên bản mới trên Apps Script chưa)</span>' : ''))
+            ? ('Trong tuần không có môn nào tích hợp' +
+               `<div class="mt-0.5 text-[10px] text-slate-500">Đã tra ${bangChuan.danhSachTietChuan.length} tiết (${kq._phienBanAi || 'máy chủ bản cũ'}): ${bangChuan.danhSachTietChuan.slice(0, 6).map(x => `${x.mon}(T${x.tietPPCT})`).join(', ')}</div>`)
             : (th.tom_tat || (dsTichHopChuan.length > 0 ? `Có tích hợp ở môn: ${Array.from(new Set(dsTichHopChuan.map(x => x.mon))).join(', ')}` : '')));
     let thChiTiet = '';
     if (!khongCoTichHopTuan) {
