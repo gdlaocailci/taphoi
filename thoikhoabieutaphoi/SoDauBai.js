@@ -6473,111 +6473,222 @@ window.taoHtmlBadgeKySoSDB = function (tuanSo, lopChon) {
     return `<a href="${rec.linkXem}" target="_blank" rel="noopener" class="hide-on-print px-2 py-0.5 rounded border text-xs font-bold inline-flex items-center gap-1 shadow-xs ${mau}" title="${title.replace(/"/g, '&quot;')}">${nhan}</a>`;
 };
 
-window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
+window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
     let khungGoc = document.querySelector('#vungHienThiSoDauBai .bang-so-dau-bai-container');
-    let bangHtml = '<p>Không tìm thấy bảng Sổ đầu bài.</p>';
+    let ngayHeader = (khungGoc?.querySelector('.header-ngay')?.innerText || '').trim();
+    let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai)
+        ? namHocHienTai
+        : (document.getElementById('menuHienThiNamHoc')?.innerText || '').trim();
+
+    let headers = ['THỨ', 'TIẾT', 'C.CẦN', 'MÔN', 'TIẾT PPCT', 'TÊN BÀI DẠY', 'NHẬN XÉT CỦA GV', 'XẾP LOẠI', 'GIÁO VIÊN DẠY'];
+    let dayGroups = [];
+    let currentGroup = null;
+
     if (khungGoc) {
-        let clone = khungGoc.cloneNode(true);
+        let ths = khungGoc.querySelectorAll('table thead th');
+        if (ths.length >= 9) {
+            headers = Array.from(ths).slice(0, 9).map(th => (th.innerText || '').trim());
+        }
 
-        let tagsGoc = khungGoc.querySelectorAll('input, textarea, select');
-        let tagsClone = clone.querySelectorAll('input, textarea, select');
-        tagsGoc.forEach((tag, i) => {
-            let tc = tagsClone[i];
-            if (!tc) return;
-            let val = '';
-            if (tag.tagName === 'SELECT') {
-                val = tag.options && tag.selectedIndex >= 0 ? tag.options[tag.selectedIndex].text : (tag.value || '');
-            } else {
-                val = tag.value || '';
+        let rows = khungGoc.querySelectorAll('table tbody tr');
+        rows.forEach(tr => {
+            let cells = Array.from(tr.children).filter(el => el.tagName === 'TD');
+            if (cells.length === 0) return;
+
+            let docGiaTriO = (td) => {
+                if (!td) return '';
+                let cloneTd = td.cloneNode(true);
+                let inputsGoc = td.querySelectorAll('input, textarea, select');
+                let inputsClone = cloneTd.querySelectorAll('input, textarea, select');
+                inputsGoc.forEach((inp, idx) => {
+                    let c = inputsClone[idx];
+                    if (!c) return;
+                    let val = '';
+                    if (inp.tagName === 'SELECT') {
+                        val = inp.options && inp.selectedIndex >= 0 ? inp.options[inp.selectedIndex].text : (inp.value || '');
+                    } else {
+                        val = inp.value || '';
+                    }
+                    let t = val.trim();
+                    if (t === '...' || t === '-Chọn-' || t === '--Chọn--') val = '';
+                    c.replaceWith(document.createTextNode(val));
+                });
+                cloneTd.querySelectorAll('.hide-on-print, button').forEach(el => el.remove());
+                let rawCT = td.getAttribute('data-chitiet-cc');
+                if (rawCT) {
+                    try {
+                        let ct = JSON.parse(decodeURIComponent(rawCT));
+                        if (ct && ct.tongSiSo > 0) {
+                            let p = ct.vangCoPhep || 0, kp = ct.vangKhongPhep || 0;
+                            return `${ct.coMat}/${ct.tongSiSo}` + ((p > 0 || kp > 0) ? `\n(P:${p}, KP:${kp})` : '');
+                        }
+                    } catch (e) {}
+                }
+                let txt = (cloneTd.innerText || cloneTd.textContent || '').replace(/\u00a0/g, ' ').trim();
+                if (txt === '...' || txt === '-Chọn-' || txt === '--Chọn--') return '';
+                return txt;
+            };
+
+            let hasThu = cells[0].hasAttribute('rowspan') || cells.length >= 9;
+            if (hasThu) {
+                currentGroup = { thuText: docGiaTriO(cells[0]), rows: [] };
+                dayGroups.push(currentGroup);
+                let rest = cells.slice(1, 9).map(docGiaTriO);
+                while (rest.length < 8) rest.push('');
+                currentGroup.rows.push(rest);
+            } else if (currentGroup) {
+                let rest = cells.slice(0, 8).map(docGiaTriO);
+                while (rest.length < 8) rest.push('');
+                currentGroup.rows.push(rest);
             }
-            let trimmed = val.trim();
-            if (trimmed === '...' || trimmed === '-Chọn-' || trimmed === '--Chọn--') val = '';
-            let span = document.createElement('span');
-            span.style.whiteSpace = 'pre-wrap';
-            span.textContent = val;
-            tc.replaceWith(span);
+        });
+    }
+
+    const colWidths = [56, 26, 38, 62, 34, '*', '*', 46, 90];
+    const buildHeaderRow = () => headers.map(h => ({
+        text: h,
+        bold: true,
+        fontSize: 8.5,
+        alignment: 'center',
+        fillColor: '#f1f5f9',
+        color: '#0f172a',
+        margin: [2, 3, 2, 3]
+    }));
+
+    const buildTableForGroups = (groups, isPageBreakBefore) => {
+        const body = [buildHeaderRow()];
+        groups.forEach(g => {
+            const rs = Math.max(1, g.rows.length);
+            g.rows.forEach((r8, rIdx) => {
+                const rowCells = [];
+                if (rIdx === 0) {
+                    rowCells.push({
+                        text: g.thuText,
+                        rowSpan: rs,
+                        bold: true,
+                        fontSize: 8.5,
+                        alignment: 'center',
+                        margin: [2, 4, 2, 4]
+                    });
+                } else {
+                    rowCells.push({});
+                }
+                r8.forEach((val, cIdx) => {
+                    const alignCenter = (cIdx === 0 || cIdx === 1 || cIdx === 3 || cIdx === 6);
+                    rowCells.push({
+                        text: val,
+                        fontSize: 8.5,
+                        alignment: alignCenter ? 'center' : 'left',
+                        margin: [2, 2, 2, 2]
+                    });
+                });
+                body.push(rowCells);
+            });
         });
 
-        clone.querySelectorAll('.hide-on-print, button').forEach(el => el.remove());
-        clone.removeAttribute('class');
-        clone.style.cssText = 'width:100%;overflow:visible;';
-        clone.querySelectorAll('table').forEach(tb => {
-            tb.removeAttribute('class');
-            tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:10px;line-height:1.25;color:#0f172a;background:#fff;';
-        });
-        clone.querySelectorAll('thead').forEach(el => {
-            el.removeAttribute('class');
-            el.style.cssText = 'display:table-header-group;';
-        });
-        clone.querySelectorAll('tbody').forEach(el => el.removeAttribute('class'));
-        clone.querySelectorAll('tr').forEach(tr => {
-            tr.removeAttribute('class');
-            tr.style.cssText = 'page-break-inside:avoid;break-inside:avoid;';
-        });
-        clone.querySelectorAll('th').forEach(th => {
-            th.removeAttribute('class');
-            th.style.cssText = 'border:1px solid #475569;padding:3px 4px;background:#f1f5f9;font-weight:bold;text-align:center;color:#0f172a;';
-        });
-        clone.querySelectorAll('td').forEach(td => {
-            td.removeAttribute('class');
-            td.style.cssText = 'border:1px solid #64748b;padding:2.5px 4px;vertical-align:middle;color:#0f172a;background:#fff;';
-        });
-        bangHtml = clone.innerHTML;
-    }
+        return {
+            ...(isPageBreakBefore ? { pageBreak: 'before' } : {}),
+            table: {
+                headerRows: 1,
+                dontBreakRows: true,
+                widths: colWidths,
+                body: body
+            },
+            layout: {
+                hLineWidth: () => 0.6,
+                vLineWidth: () => 0.6,
+                hLineColor: () => '#64748b',
+                vLineColor: () => '#64748b',
+                paddingLeft: () => 2,
+                paddingRight: () => 2,
+                paddingTop: () => 1.5,
+                paddingBottom: () => 1.5
+            }
+        };
+    };
+
+    const splitIdx = dayGroups.length >= 4 ? 3 : dayGroups.length;
+    const part1 = dayGroups.slice(0, splitIdx);
+    const part2 = dayGroups.slice(splitIdx);
 
     let nxGvcn = document.getElementById('txtNxGVCN')?.value || '';
     let kyGvcn = document.getElementById('txtKyGVCN')?.value || '';
     let nxBgh = document.getElementById('txtNxBGH')?.value || '';
     let kyBgh = document.getElementById('txtKyBGH')?.value || '';
-    let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai)
-        ? namHocHienTai
-        : (document.getElementById('menuHienThiNamHoc')?.innerText || '').trim();
 
-    return `
-        <div style="font-family: 'Times New Roman', serif; color: #0f172a; background: #ffffff; padding: 4px 6px; font-size: 11px;">
-            <style>
-                .sdb-pdf-wrap tr { page-break-inside: avoid !important; break-inside: avoid !important; }
-                .sdb-pdf-wrap thead { display: table-header-group !important; }
-            </style>
-            <div class="sdb-pdf-wrap">
-                <div style="text-align: center; margin-bottom: 6px;">
-                    <div style="font-size: 15px; font-weight: bold; text-transform: uppercase;">SỔ ĐẦU BÀI ĐIỆN TỬ</div>
-                    <div style="font-size: 12px; margin-top: 2px;">${namHoc ? `Năm học: <b>${namHoc}</b> &nbsp;|&nbsp; ` : ''}Tuần: <b>${tuanSo}</b> &nbsp;|&nbsp; Lớp: <b>${lopHienTai}</b></div>
-                </div>
-                ${bangHtml}
-                <table class="sdb-khong-cat-trang" style="width: 100%; border-collapse: collapse; border: none; margin-top: 12px; font-size: 11.5px; background: #ffffff; page-break-inside: avoid; break-inside: avoid;">
-                    <tr>
-                        <td style="width: 50%; vertical-align: top; border: none; padding: 6px 24px 6px 8px;">
-                            <div><b>Nhận xét của GVCN:</b></div>
-                            <div style="margin-top: 4px; min-height: 24px;">${nxGvcn.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
-                            <div style="margin-top: 10px; text-align: center; font-style: italic;"><b>Giáo viên chủ nhiệm</b><br><span style="display:inline-block;margin-top:24px;font-style:normal;font-weight:bold;">${kyGvcn}</span></div>
-                        </td>
-                        <td style="width: 50%; vertical-align: top; border: none; padding: 6px 8px 6px 24px;">
-                            <div><b>Nhận xét của BGH:</b></div>
-                            <div style="margin-top: 4px; min-height: 24px;">${nxBgh.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
-                            <div style="margin-top: 10px; text-align: center; font-style: italic;"><b>Ban Giám hiệu</b><br><span style="display:inline-block;margin-top:24px;font-style:normal;font-weight:bold;">${kyBgh}</span></div>
-                        </td>
-                    </tr>
-                </table>
-            </div>
-        </div>
-    `;
+    const content = [
+        { text: 'SỔ ĐẦU BÀI ĐIỆN TỬ', fontSize: 13, bold: true, alignment: 'center', margin: [0, 0, 0, 2] },
+        {
+            text: `${namHoc ? `Năm học: ${namHoc}   |   ` : ''}Tuần: ${tuanSo}   |   Lớp: ${lopHienTai}`,
+            fontSize: 10,
+            alignment: 'center',
+            margin: [0, 0, 0, 4]
+        },
+        {
+            columns: [
+                { text: `LỚP: ${lopHienTai}`, bold: true, fontSize: 10, width: 'auto' },
+                { text: ngayHeader, italics: true, fontSize: 9.5, alignment: 'center', width: '*', color: '#475569' },
+                { text: `TUẦN ${tuanSo}`, bold: true, fontSize: 10, alignment: 'right', width: 'auto' }
+            ],
+            margin: [0, 0, 0, 4]
+        }
+    ];
+
+    if (part1.length > 0) {
+        content.push(buildTableForGroups(part1, false));
+    }
+    if (part2.length > 0) {
+        content.push(buildTableForGroups(part2, true));
+    }
+
+    content.push({
+        unbreakable: true,
+        margin: [0, 12, 0, 0],
+        columns: [
+            {
+                width: '50%',
+                stack: [
+                    { text: 'Nhận xét của GVCN:', bold: true, fontSize: 9.5 },
+                    { text: nxGvcn || ' ', fontSize: 9.5, margin: [0, 3, 12, 10] },
+                    { text: 'Giáo viên chủ nhiệm', bold: true, italics: true, fontSize: 9.5, alignment: 'center' },
+                    { text: kyGvcn || ' ', bold: true, fontSize: 9.5, alignment: 'center', margin: [0, 26, 0, 0] }
+                ]
+            },
+            {
+                width: '50%',
+                stack: [
+                    { text: 'Nhận xét của BGH:', bold: true, fontSize: 9.5 },
+                    { text: nxBgh || ' ', fontSize: 9.5, margin: [0, 3, 0, 10] },
+                    { text: 'Ban Giám hiệu', bold: true, italics: true, fontSize: 9.5, alignment: 'center' },
+                    { text: kyBgh || ' ', bold: true, fontSize: 9.5, alignment: 'center', margin: [0, 26, 0, 0] }
+                ]
+            }
+        ]
+    });
+
+    return {
+        pageSize: 'A4',
+        pageOrientation: 'landscape',
+        pageMargins: [24, 18, 24, 18],
+        defaultStyle: { font: 'Roboto', fontSize: 9, color: '#0f172a' },
+        content: content
+    };
 };
 
-window.taoHtmlInSoDauBaiChoLop_ = function (tuanSo, lopMucTieu, lopDangMo) {
+window.taoDocDefPdfSoDauBaiChoLop_ = function (tuanSo, lopMucTieu, lopDangMo) {
     let lTarget = String(lopMucTieu || '').trim().toUpperCase();
     let lCur = String(lopDangMo || '').trim().toUpperCase();
     if (!lTarget || lTarget === lCur) {
-        return window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lTarget || lCur);
+        return window.taoDocDefPdfSoDauBai_(tuanSo, lTarget || lCur);
     }
     let selLop = document.getElementById('chonLopSo');
-    if (!selLop) return window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lTarget);
+    if (!selLop) return window.taoDocDefPdfSoDauBai_(tuanSo, lTarget);
     let giaTriCu = selLop.value;
     try {
         let optMatch = Array.from(selLop.options).find(o => String(o.value || '').trim().toUpperCase() === lTarget);
         if (optMatch) selLop.value = optMatch.value;
         if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
-        return window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lTarget);
+        return window.taoDocDefPdfSoDauBai_(tuanSo, lTarget);
     } finally {
         selLop.value = giaTriCu;
         if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
@@ -6592,7 +6703,6 @@ window.luuVaKySoYKienTuModal = async function () {
     let tuanSo = parseInt(modal.getAttribute('data-tuan') || '0', 10) || 0;
     let lopHienTai = String(modal.getAttribute('data-lop') || '').trim().toUpperCase();
 
-    // Thu thập danh sách tất cả các lớp BGH chọn trước khi đóng modal
     let dsLopMucTieu = [lopHienTai];
     if (loai === 'BGH' && typeof window.tinhToanPhamViLopApDungBGH === 'function') {
         let dsPhamVi = window.tinhToanPhamViLopApDungBGH(tuanSo, lopHienTai);
@@ -6605,17 +6715,13 @@ window.luuVaKySoYKienTuModal = async function () {
         return alert('Không tìm thấy hàm lưu ý kiến nhận xét.');
     }
 
-    // Bước 1: Lưu ý kiến nhận xét như luồng chuẩn hiện tại
     await window.luuYKienNhanXetTuModal();
-
-    // Nếu modal vẫn còn mở nghĩa là lưu thất bại
     if (document.getElementById('modalCapNhatYKienSDB')) return;
 
     if (!window.KySoTichHop || typeof window.KySoTichHop.moModalKySo !== 'function') {
         return alert('Đã lưu ý kiến, nhưng chưa tải được module KySoTichHop.js.');
     }
 
-    // Bước 2: Chuẩn bị danh sách tài liệu cho từng lớp (nạp PDF cũ của GVCN nếu có, hoặc tự dựng PDF theo lớp)
     const danhSachTaiLieu = dsLopMucTieu.map(lopItem => {
         let lopNorm = String(lopItem || '').trim().toUpperCase();
         let khoa = tuanSo + '_' + lopNorm;
@@ -6643,11 +6749,8 @@ window.luuVaKySoYKienTuModal = async function () {
                     }
                 }
                 if (!b64) {
-                    let htmlIn = window.taoHtmlInSoDauBaiChoLop_(tuanSo, lopNorm, lopHienTai);
-                    b64 = await window.KySoTichHop.taoPdfBase64TuHtml(htmlIn, {
-                        tenFile: tenFilePdf,
-                        khoGiay: 'landscape'
-                    });
+                    let docDef = window.taoDocDefPdfSoDauBaiChoLop_(tuanSo, lopNorm, lopHienTai);
+                    b64 = await window.KySoTichHop.taoPdfBase64TuPdfMake(docDef);
                 }
                 return { pdfBase64: b64 };
             }
@@ -6656,7 +6759,6 @@ window.luuVaKySoYKienTuModal = async function () {
 
     let soLopDaKy = 0;
 
-    // Bước 3: Mở Modal ký số hỗ trợ cả ký lẻ từng lớp và ký hàng loạt nhiều lớp
     window.KySoTichHop.moModalKySo(danhSachTaiLieu, {
         apiUrl: CAU_HINH_FRONTEND.URL_API_MAY_CHU,
         vgcaUploadHandlerUrl: (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || window.VGCA_UPLOAD_HANDLER_URL || '',
