@@ -2708,7 +2708,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             htmlNutGiaoAnLop = `<div class="hide-on-print flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold text-blue-800">Giáo án lớp ${lopChon}:</span>${dsBtnGa}</div>`;
         }
     }
-    let htmlBadgeKySoSDB = (typeof window.taoHtmlBadgeKySoSDB === 'function') ? window.taoHtmlBadgeKySoSDB(tuanSo, lopChon) : '';
+    let htmlBadgeKySoSDB = (typeof window.taoHtmlBadgeKySoSDB === 'function') ? window.taoHtmlBadgeKySoSDB(maxTuanChon, lopChon) : '';
     let htmlNutGiaoAnTuan = [htmlNutGiaoAnCaNhan, htmlNutGiaoAnLop, htmlBadgeKySoSDB].filter(Boolean).join('');
     let theHienThiQuyen = `<div class="mb-1.5 px-2.5 py-1.5 bg-blue-50 border border-blue-300 shadow-sm text-xs rounded flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 animate-pulse-once"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-blue-800">Giáo viên:</span> <span class="text-blue-700 font-extrabold">${madinhdanhGV || 'Chưa nhận diện'}</span>${htmlNutGiaoAnTuan}</div><div class="text-left sm:text-right sm:max-w-[60%]"><span class="font-bold text-blue-800">Được phân công dạy:</span> <span class="text-blue-700 font-semibold italic">${chuoiMonDay}</span></div></div>`;
 
@@ -6592,8 +6592,10 @@ window.luuVaKySoYKienTuModal = async function () {
                 if (jsonLuu && jsonLuu.trangThai === 'thanh_cong' && jsonLuu.banGhi) {
                     if (!window.duLieuKySoSDB) window.duLieuKySoSDB = {};
                     window.duLieuKySoSDB[khoa] = jsonLuu.banGhi;
-                    if (typeof window.taiVaHienThiBangSoDauBai === 'function') {
-                        window.taiVaHienThiBangSoDauBai();
+                    if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
+                        thucThiKetXuatSoDauBaiLenLuoi();
+                    } else if (typeof ketXuatSoDauBaiLenLuoi === 'function') {
+                        ketXuatSoDauBaiLenLuoi();
                     }
                     alert(`✅ Ký số thành công (${loai}) cho Sổ đầu bài Tuần ${tuanSo} - Lớp ${lopHienTai}!`);
                 } else {
