@@ -917,7 +917,7 @@ setInterval(() => {
 
 async function taiDuLieuSoDauBaiTuMayChu() {
     if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
-        try { await window.taiDanhSachGiaoAnTuMayChu(false, '', true); } catch (eGA) {}
+        try { await window.taiDanhSachGiaoAnTuMayChu(false, '', false); } catch (eGA) {}
     }
     let dinhDanhHienTai = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '')
         ? String(window.dinhDanhGiaoVienToanCuc).trim()
@@ -1229,7 +1229,7 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
         let thongSoURL = `thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(dinhDanhGoiLen)}&taiToanBo=${yeuCauTaiToanBo}&chiLayGanDay=true`;
         
         const promiseGiaoAnSongSong = (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function')
-            ? window.taiDanhSachGiaoAnTuMayChu(false, '', true).catch(() => [])
+            ? window.taiDanhSachGiaoAnTuMayChu(false, '', false).catch(() => [])
             : Promise.resolve();
         const [phanHoi] = await Promise.all([
             fetchVoiCoCheThuLai(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?${thongSoURL}`, {}, 3, 60000),
@@ -2641,6 +2641,9 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         (theChotQuyen && theChotQuyen.getAttribute('data-quyenkhoasdb') === 'true') ||
         (typeof window.coQuyenDuyetGiaoAn === 'function' && window.coQuyenDuyetGiaoAn())
     );
+    if (maxTuanChon > 0 && window.daTaiDuLieuGiaoAn && window._daLocGiaoAnGanDay && !window.dangTaiDuLieuGiaoAn && window._dsTuanGiaoAnDaNapGA && !window._dsTuanGiaoAnDaNapGA.has(maxTuanChon) && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+        window.taiDanhSachGiaoAnTuMayChu(false, maxTuanChon, false);
+    }
     let htmlNutGiaoAnCaNhan = '';
     if (madinhdanhGV && !String(madinhdanhGV).includes('@') && typeof window.timGiaoAnTheoGvVaTuan === 'function') {
         let gaCuaToi = window.timGiaoAnTheoGvVaTuan(madinhdanhGV, maxTuanChon);
