@@ -6578,9 +6578,9 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                     const alignCenter = (cIdx === 0 || cIdx === 1 || cIdx === 3 || cIdx === 6);
                     rowCells.push({
                         text: val,
-                        fontSize: 7.8,
+                        fontSize: 7.5,
                         alignment: alignCenter ? 'center' : 'left',
-                        margin: [1.5, 1, 1.5, 1]
+                        margin: [1.5, 0.7, 1.5, 0.7]
                     });
                 });
                 body.push(rowCells);
@@ -6602,15 +6602,13 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                 vLineColor: () => '#64748b',
                 paddingLeft: () => 1.5,
                 paddingRight: () => 1.5,
-                paddingTop: () => 0.8,
-                paddingBottom: () => 0.8
+                paddingTop: () => 0.5,
+                paddingBottom: () => 0.5
             }
         };
     };
 
-    const splitIdx = dayGroups.length >= 4 ? 3 : dayGroups.length;
-    const part1 = dayGroups.slice(0, splitIdx);
-    const part2 = dayGroups.slice(splitIdx);
+    // Dùng 1 bảng thống nhất (headerRows: 1, dontBreakRows: true) để không bao giờ sinh trang trắng dư thừa
 
     let nxGvcn = document.getElementById('txtNxGVCN')?.value || '';
     let kyGvcn = document.getElementById('txtKyGVCN')?.value || '';
@@ -6635,11 +6633,8 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
         }
     ];
 
-    if (part1.length > 0) {
-        content.push(buildTableForGroups(part1, false));
-    }
-    if (part2.length > 0) {
-        content.push(buildTableForGroups(part2, true));
+    if (dayGroups.length > 0) {
+        content.push(buildTableForGroups(dayGroups, false));
     }
 
     content.push({
