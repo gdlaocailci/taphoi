@@ -321,13 +321,28 @@
 
         const xuLyPhanHoiVgca = (rv) => {
             const kq = (typeof rv === 'string') ? JSON.parse(rv) : rv;
-            if (kq && kq.Status && kq.FileServer) {
-                const fsStr = String(kq.FileServer);
+            const statusOk = kq && (kq.Status === 0 || kq.Status === '0' || kq.Status === true || kq.Status === 'true');
+            if (statusOk && kq.FileServer) {
+                let fsStr = String(kq.FileServer).trim();
+                let tenFileKq = kq.FileName || taiLieu.tenFile || 'signed.pdf';
+                // Nếu VGCA bọc nguyên JSON của Worker vào FileServer -> tự giải nén
+                if (fsStr.startsWith('{')) {
+                    try {
+                        const inner = JSON.parse(fsStr);
+                        if (inner && inner.FileServer) {
+                            fsStr = String(inner.FileServer).trim();
+                            if (inner.FileName) tenFileKq = inner.FileName;
+                        }
+                    } catch (eInner) {}
+                }
                 const commaIdx = fsStr.indexOf(',');
                 const b64 = commaIdx !== -1 ? fsStr.slice(commaIdx + 1) : fsStr;
+                if (!b64) {
+                    throw new Error('Dữ liệu PDF đã ký trả về bị rỗng.');
+                }
                 return {
                     pdfBase64: b64,
-                    fileName: kq.FileName || taiLieu.tenFile || 'signed.pdf'
+                    fileName: tenFileKq
                 };
             }
             throw new Error((kq && kq.Message) || 'Người dùng đã hủy hoặc ký USB Token thất bại.');
@@ -567,15 +582,16 @@
             }
 
             const cbLuu = typeof tuyChon.onSigned === 'function' ? tuyChon.onSigned : tuyChon.onSuccess;
-            if (typeof cbLuu === 'function') {
-                txtTienTrinh.innerText = prefix + 'Đang lưu bản PDF đã ký lên Drive...';
-                await cbLuu({
-                    phuongThuc: phuongThuc,
-                    taiKhoanKy: taiKhoanCa,
-                    taiLieu: taiLieu,
-                    ...ketQuaKy
-                });
+            if (typeof cbLuu !== 'function') {
+                throw new Error('Thiếu hàm lưu tệp đã ký (onSigned). Vui lòng tải lại trang (Ctrl+F5) để cập nhật SoDauBai.js mới nhất.');
             }
+            txtTienTrinh.innerText = prefix + 'Đang lưu bản PDF đã ký lên Drive...';
+            await cbLuu({
+                phuongThuc: phuongThuc,
+                taiKhoanKy: taiKhoanCa,
+                taiLieu: taiLieu,
+                ...ketQuaKy
+            });
             trangThaiDaKy[idxMucTieu] = true;
             capNhatDropdownTrangThai();
         };
