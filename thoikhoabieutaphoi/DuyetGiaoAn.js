@@ -3651,6 +3651,37 @@ window.timTuKhoaThucTeChoMucGA = function(mon, tietPpct, tuKhoaAi, moTaThem, ban
     return String(mon || '').replace(/\d+$/, '').trim();
 };
 
+window.taoNutGhimViTriTuVanBanGA = function(vanBan, viTriOpt, tuKhoaOpt, bangChuan, mauCls = 'bg-rose-200 hover:bg-rose-300 text-rose-950', monOpt = '', tietOpt = '') {
+    let textAll = `${viTriOpt || ''} ${vanBan || ''}`.trim();
+    let tk = String(tuKhoaOpt || '').trim();
+    let mon = String(monOpt || '').trim();
+    let tiet = String(tietOpt || '').replace(/\D/g, '');
+
+    if (!mon && viTriOpt) {
+        let mMon = String(viTriOpt).split(/[-–:(]/)[0].trim();
+        if (mMon && mMon.length <= 40) mon = mMon;
+    }
+    if (!mon && textAll) {
+        let mMonTxt = textAll.match(/\b(Tiếng Việt|Toán|Khoa học|Lịch sử và Địa lí|LS&ĐL|Tự nhiên và Xã hội|TNXH|Hoạt động trải nghiệm|HĐTN\d*|Đạo đức|Công nghệ|Tin học|Tiếng Anh|Âm nhạc|Mĩ thuật|Mỹ thuật|GDTC)\b/i);
+        if (mMonTxt) mon = mMonTxt[1];
+    }
+    if (!tiet && textAll) {
+        let mTiet = textAll.match(/(?:Tiết\s*(?:PPCT)?|PPCT|\bT)\s*(\d{1,3})\b/i);
+        if (mTiet) tiet = mTiet[1];
+    }
+    if (!tk) {
+        let mQuote = textAll.match(/["“']([^"”']{5,80})["”']/);
+        if (mQuote && mQuote[1]) tk = mQuote[1].trim();
+        else if (mon || tiet) {
+            tk = window.timTuKhoaThucTeChoMucGA(mon, tiet, '', textAll, bangChuan);
+        }
+    }
+    if (!tk && !mon && !tiet) return '';
+    let tkEsc = String(tk || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    let monEsc = String(mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    return ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tkEsc}', '${monEsc}', '${tiet}')" class="ml-1 px-1.5 py-0.5 ${mauCls} rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí này trong giáo án để kiểm chứng">📍 Tới vị trí</button>`;
+};
+
 window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     window._bangChuanAiHienTaiGA = bangChuan || null;
     let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
@@ -3676,7 +3707,10 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `Không có tiết phân công trên TKB Tuần ${bangChuan.tuan || '?'} (0 tiết) để đối chiếu.`
         : (dt.tom_tat || '');
     let dtChiTiet = (!chuaCoPhanCongTKB && Array.isArray(dt.chi_tiet_mon) && dt.chi_tiet_mon.some(m => m && !m.dat))
-        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dt.chi_tiet_mon.filter(m => m && !m.dat).map(m => `<li><b>${m.mon} (${m.lop})</b>: Soạn ${m.tiet_giao_an}/${m.tiet_tkb} tiết — ${m.ghi_chu}</li>`).join('')}</ul>`
+        ? `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dt.chi_tiet_mon.filter(m => m && !m.dat).map(m => {
+            let btnDt = window.taoNutGhimViTriTuVanBanGA(m.ghi_chu || '', m.mon || '', m.tu_khoa_tim || '', bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950', m.mon || '', '');
+            return `<li><b>${m.mon} (${m.lop})</b>: Soạn ${m.tiet_giao_an}/${m.tiet_tkb} tiết — ${m.ghi_chu}${btnDt}</li>`;
+        }).join('')}</ul>`
         : '';
 
     let tb = kq.ten_bai_ppct || {};
@@ -3687,8 +3721,8 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     let dsLechBaiShow = (!chuaCoPhanCongTKB && Array.isArray(tb.danh_sach_lech)) ? tb.danh_sach_lech.filter(Boolean) : [];
     let tbChiTiet = dsLechBaiShow.length > 0
         ? `<ul class="mt-1 space-y-1 text-[11px]">${dsLechBaiShow.map((x, idx) => {
-            let tk = String(x.ten_bai_giao_an || x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-            let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center">📍 Tới vị trí</button>` : '';
+            let tkRawTb = x.tu_khoa_tim || x.ten_bai_giao_an || x.ten_bai_ppct || x.mon || '';
+            let btn = window.taoNutGhimViTriTuVanBanGA(x.ket_luan || '', `${x.mon || ''} (T${x.tiet_ppct || ''})`, tkRawTb, bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950', x.mon || '', x.tiet_ppct || '');
             return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="lech_bai" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt"><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"</span>${btn}</div></li>`;
         }).join('')}</ul>`
         : '';
@@ -3715,16 +3749,24 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
                 let tk = String(tkRaw || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 let monArg = String(x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 let tietArg = String(x.tiet_ppct || '').replace(/\D/g, '');
-                let btn = (!x.dat && tk) ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center">📍 Tới vị trí</button>` : '';
+                let btnCls = x.dat ? 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950' : 'bg-rose-200 hover:bg-rose-300 text-rose-950';
+                let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 ${btnCls} rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí tiết này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
                 let noiDungHtml = `<b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${x.thuc_te_giao_an ? ` (${x.thuc_te_giao_an})` : ''}`;
                 if (!x.dat) {
                     let curIdx = idxLoiTH++;
                     return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="tich_hop" data-idx="${curIdx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${noiDungHtml}</span>${btn}</div></li>`;
                 }
-                return `<li class="pl-4 list-disc list-inside">${noiDungHtml}</li>`;
+                return `<li class="pl-4 list-disc list-inside">${noiDungHtml}${btn}</li>`;
             }).join('')}</ul>`;
         } else if (dsTichHopChuan.length > 0) {
-            thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsTichHopChuan.map(x => `<li><b>${x.mon} (T${x.tietPPCT})</b>: <i>${x.tichHopPPCT}</i></li>`).join('')}</ul>`;
+            thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsTichHopChuan.map(x => {
+                let tkRaw = window.timTuKhoaThucTeChoMucGA(x.mon, x.tietPPCT, x.tenBaiChuan || x.tenBaiPPCT || '', x.tichHopPPCT || '', bangChuan);
+                let tk = String(tkRaw || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                let monArg = String(x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                let tietArg = String(x.tietPPCT || '').replace(/\D/g, '');
+                let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 bg-emerald-200 hover:bg-emerald-300 text-emerald-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí tiết này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
+                return `<li><b>${x.mon} (T${x.tietPPCT})</b>: <i>${x.tichHopPPCT}</i>${btn}</li>`;
+            }).join('')}</ul>`;
         }
     }
 
@@ -3737,11 +3779,11 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
                 if (lk && typeof lk === 'object') {
                     let vt = lk.vi_tri ? `<b>${lk.vi_tri}:</b> ` : '';
                     let nd = lk.noi_dung || '';
-                    let tk = lk.tu_khoa_tim || '';
-                    let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${String(tk).replace(/'/g, "\\'").replace(/"/g, '&quot;')}')" class="ml-1 px-1.5 py-0.5 bg-rose-200 hover:bg-rose-300 text-rose-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí sai kiến thức để kiểm chứng">📍 Tới vị trí</button>` : '';
+                    let btn = window.taoNutGhimViTriTuVanBanGA(nd, lk.vi_tri || '', lk.tu_khoa_tim || '', bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950');
                     return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="kien_thuc" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${vt}${nd}</span>${btn}</div></li>`;
                 }
-                return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="kien_thuc" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${lk}</span></div></li>`;
+                let btnStrKt = window.taoNutGhimViTriTuVanBanGA(String(lk || ''), '', '', bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950');
+                return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="kien_thuc" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${lk}</span>${btnStrKt}</div></li>`;
             }).join('')}</ul>`
             : '';
         spChiTietParts.push(`<div><b>• Độ chính xác kiến thức (Phép tính, Đáp án, Kiến thức môn):</b> ${sp.chinh_xac_kien_thuc || ''}${htmlLoiKT}</div>`);
@@ -3759,7 +3801,16 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
     if (Array.isArray(sp.diem_can_khac_phuc) && sp.diem_can_khac_phuc.filter(Boolean).length > 0) {
-        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => `<li>${(d && typeof d === 'object') ? (d.noi_dung || d.mo_ta || d.vi_tri || JSON.stringify(d)) : d}</li>`).join('')}</ul></div>`);
+        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5 space-y-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => {
+            if (d && typeof d === 'object') {
+                let vtD = d.vi_tri ? `<b>${d.vi_tri}:</b> ` : '';
+                let ndD = d.noi_dung || d.mo_ta || '';
+                let btnD = window.taoNutGhimViTriTuVanBanGA(ndD, d.vi_tri || '', d.tu_khoa_tim || '', bangChuan, 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
+                return `<li>${vtD}${ndD || JSON.stringify(d)}${btnD}</li>`;
+            }
+            let btnDStr = window.taoNutGhimViTriTuVanBanGA(String(d || ''), '', '', bangChuan, 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
+            return `<li>${d}${btnDStr}</li>`;
+        }).join('')}</ul></div>`);
     }
     let dsLoiNho = Array.isArray(sp.loi_nho_nhac_nho) ? sp.loi_nho_nhac_nho.filter(Boolean) : [];
     if (Array.isArray(kq.loi_nho_nhac_nho)) {
@@ -3770,11 +3821,11 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
             if (x && typeof x === 'object') {
                 let viTri = x.vi_tri ? `<b>${x.vi_tri}:</b> ` : '';
                 let nd = x.noi_dung || '';
-                let tk = x.tu_khoa_tim || '';
-                let btnTim = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${String(tk).replace(/'/g, "\\'").replace(/"/g, '&quot;')}')" class="ml-1 px-1.5 py-0.5 bg-amber-200 hover:bg-amber-300 text-amber-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
+                let btnTim = window.taoNutGhimViTriTuVanBanGA(nd, x.vi_tri || '', x.tu_khoa_tim || '', bangChuan, 'bg-amber-200 hover:bg-amber-300 text-amber-950');
                 return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="loi_nho" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${viTri}${nd}</span>${btnTim}</div></li>`;
             }
-            return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="loi_nho" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${x}</span></div></li>`;
+            let btnTimStr = window.taoNutGhimViTriTuVanBanGA(String(x || ''), '', '', bangChuan, 'bg-amber-200 hover:bg-amber-300 text-amber-950');
+            return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="loi_nho" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${x}</span>${btnTimStr}</div></li>`;
         }).join('')}</ul></div>`
         : '';
 
