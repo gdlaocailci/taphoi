@@ -6572,7 +6572,7 @@ window.luuVaKySoYKienTuModal = async function () {
         }
     ], {
         apiUrl: CAU_HINH_FRONTEND.URL_API_MAY_CHU,
-        vgcaUploadHandlerUrl: window.VGCA_UPLOAD_HANDLER_URL || '',
+        vgcaUploadHandlerUrl: (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || window.VGCA_UPLOAD_HANDLER_URL || '',
         onSuccess: async function (ketQuaKy) {
             try {
                 const resLuu = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
