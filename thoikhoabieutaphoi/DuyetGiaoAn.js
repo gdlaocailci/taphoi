@@ -3578,6 +3578,9 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
 
     let buocDangChay = 'Khởi tạo bảng chuẩn';
     try {
+        if ((typeof duLieuTKBGopDaMap === 'undefined' || !Array.isArray(duLieuTKBGopDaMap) || duLieuTKBGopDaMap.length === 0) && typeof taiDuLieuSoDauBaiTuMayChu === 'function') {
+            await taiDuLieuSoDauBaiTuMayChu();
+        }
         let bangChuan = window.taoBangChuanDuyetGiaoAnGA(ga);
         buocDangChay = 'Trích xuất nội dung giáo án';
         let noiDungGiaoAn = window.trichXuatTextGiaoAnChoAIGA(ga.fileId);
