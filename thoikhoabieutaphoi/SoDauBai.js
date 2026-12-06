@@ -916,7 +916,9 @@ setInterval(() => {
 }, 250);
 
 async function taiDuLieuSoDauBaiTuMayChu() {
-    if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+    let coDangNhapSDB = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '')
+        || (typeof window.emailGiaoVienToanCuc !== 'undefined' && window.emailGiaoVienToanCuc !== '');
+    if (coDangNhapSDB && !window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
         try { await window.taiDanhSachGiaoAnTuMayChu(false, '', false); } catch (eGA) {}
     }
     let dinhDanhHienTai = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '')
@@ -1228,7 +1230,7 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
         let yeuCauTaiToanBo = cacheParsed ? false : true;
         let thongSoURL = `thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(dinhDanhGoiLen)}&taiToanBo=${yeuCauTaiToanBo}&chiLayGanDay=true`;
         
-        const promiseGiaoAnSongSong = (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function')
+        const promiseGiaoAnSongSong = (dinhDanhGoiLen !== '' && !window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function')
             ? window.taiDanhSachGiaoAnTuMayChu(false, '', false).catch(() => [])
             : Promise.resolve();
         const [phanHoi] = await Promise.all([
