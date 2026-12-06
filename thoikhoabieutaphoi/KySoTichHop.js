@@ -105,6 +105,10 @@
                     scrollX: 0,
                     scrollY: 0
                 },
+                pagebreak: {
+                    mode: ['avoid-all', 'css', 'legacy'],
+                    avoid: ['tr', '.sdb-khong-cat-trang']
+                },
                 jsPDF: {
                     unit: 'mm',
                     format: 'a4',
@@ -418,9 +422,13 @@
                     </div>
                 </div>
 
-                <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-center gap-2.5">
-                    <button type="button" id="btnHuyModalKySo" class="px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg cursor-pointer transition">Hủy bỏ</button>
-                    <button type="button" id="btnThucHienKySo" class="px-5 py-2 text-xs sm:text-sm font-extrabold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow cursor-pointer transition">Thực hiện ký số</button>
+                <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <span id="lblTienDoNhieuLopKySo" class="text-xs font-bold text-slate-600">${ds.length > 1 ? `Tổng số: ${ds.length} lớp được chọn` : ''}</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btnHuyModalKySo" class="px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg cursor-pointer transition">Đóng</button>
+                        ${ds.length > 1 ? `<button type="button" id="btnKyTatCaKySo" class="px-4 py-2 text-xs sm:text-sm font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow cursor-pointer transition">🚀 Ký tất cả (${ds.length} lớp)</button>` : ''}
+                        <button type="button" id="btnThucHienKySo" class="px-5 py-2 text-xs sm:text-sm font-extrabold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow cursor-pointer transition">Thực hiện ký số</button>
+                    </div>
                 </div>
             </div>`;
 
@@ -451,73 +459,149 @@
         });
 
         const btnThucHien = modal.querySelector('#btnThucHienKySo');
+        const btnKyTatCa = modal.querySelector('#btnKyTatCaKySo');
         const btnHuy = modal.querySelector('#btnHuyModalKySo');
+        const selTaiLieu = modal.querySelector('#selTaiLieuKySo');
+        const lblTienDoNhieuLop = modal.querySelector('#lblTienDoNhieuLopKySo');
         const boxTienTrinh = modal.querySelector('#thongBaoTienTrinhKySo');
         const txtTienTrinh = modal.querySelector('#txtTienTrinhKySo');
 
-        btnThucHien.onclick = async () => {
-            const idxChon = parseInt(modal.querySelector('#selTaiLieuKySo').value, 10) || 0;
-            const taiLieu = { ...ds[idxChon] };
+        const trangThaiDaKy = ds.map(() => false);
+        const capNhatDropdownTrangThai = () => {
+            if (!selTaiLieu) return;
+            Array.from(selTaiLieu.options).forEach((opt, i) => {
+                const goc = ds[i].nhanHienThi || ds[i].tenFile || ('File ' + (i + 1));
+                opt.textContent = trangThaiDaKy[i] ? ('✅ ' + goc + ' (Đã ký)') : goc;
+            });
+            const soDaKy = trangThaiDaKy.filter(Boolean).length;
+            const conLai = ds.length - soDaKy;
+            if (lblTienDoNhieuLop && ds.length > 1) {
+                lblTienDoNhieuLop.textContent = `Đã ký ${soDaKy}/${ds.length} lớp`;
+            }
+            if (btnKyTatCa) {
+                if (conLai <= 0) {
+                    btnKyTatCa.classList.add('hidden');
+                } else {
+                    btnKyTatCa.textContent = `🚀 Ký tất cả (${conLai} lớp còn lại)`;
+                }
+            }
+        };
+
+        const thucThiKyMotTaiLieu = async (idxMucTieu, phuongThuc, taiKhoanCa, nhanTienDo) => {
+            const taiLieu = { ...ds[idxMucTieu] };
+            const prefix = nhanTienDo ? (nhanTienDo + ' - ') : '';
+
+            if (typeof taiLieu.taiPdfTruocKhiKy === 'function' && !taiLieu.pdfBase64 && !taiLieu.fileUrlTaiPdf) {
+                txtTienTrinh.innerText = prefix + 'Đang chuẩn bị dữ liệu PDF...';
+                const duLieuChuanBi = await taiLieu.taiPdfTruocKhiKy();
+                if (duLieuChuanBi && typeof duLieuChuanBi === 'object') {
+                    Object.assign(taiLieu, duLieuChuanBi);
+                }
+            }
+
+            if (!taiLieu.pdfBase64 && !taiLieu.fileUrlTaiPdf && taiLieu.htmlNoiDung) {
+                txtTienTrinh.innerText = prefix + 'Đang tạo tệp PDF chuẩn để ký số...';
+                taiLieu.pdfBase64 = await taoPdfBase64TuHtml(taiLieu.htmlNoiDung, {
+                    tenFile: taiLieu.tenFile,
+                    khoGiay: taiLieu.khoGiay || 'landscape'
+                });
+            }
+
+            let ketQuaKy = null;
+            if (phuongThuc === 'VGCA_USB') {
+                txtTienTrinh.innerText = prefix + 'Đang kết nối USB Token qua VGCA Sign Service...';
+                const uploadUrl = tuyChon.vgcaUploadHandlerUrl || (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || global.VGCA_UPLOAD_HANDLER_URL || '';
+                const apiUrlVgca = tuyChon.apiUrl || layApiUrlMacDinh();
+                ketQuaKy = await kyQuaVgcaUsbToken(taiLieu, uploadUrl, apiUrlVgca);
+            } else {
+                txtTienTrinh.innerText = prefix + 'Đã gửi yêu cầu ký số. Vui lòng xác nhận trên điện thoại...';
+                const apiUrl = tuyChon.apiUrl || layApiUrlMacDinh();
+                ketQuaKy = await kyQuaDichVuTuXa(phuongThuc, taiLieu, taiKhoanCa, apiUrl);
+            }
+
+            const cbLuu = typeof tuyChon.onSigned === 'function' ? tuyChon.onSigned : tuyChon.onSuccess;
+            if (typeof cbLuu === 'function') {
+                txtTienTrinh.innerText = prefix + 'Đang lưu bản PDF đã ký lên Drive...';
+                await cbLuu({
+                    phuongThuc: phuongThuc,
+                    taiKhoanKy: taiKhoanCa,
+                    taiLieu: taiLieu,
+                    ...ketQuaKy
+                });
+            }
+            trangThaiDaKy[idxMucTieu] = true;
+            capNhatDropdownTrangThai();
+        };
+
+        const khoaNutKhiDangKy = (dangChay) => {
+            btnThucHien.disabled = dangChay;
+            if (btnKyTatCa) btnKyTatCa.disabled = dangChay;
+            btnHuy.disabled = dangChay;
+            if (selTaiLieu) selTaiLieu.disabled = dangChay;
+            btnThucHien.classList.toggle('opacity-60', dangChay);
+            btnThucHien.classList.toggle('cursor-wait', dangChay);
+            if (btnKyTatCa) btnKyTatCa.classList.toggle('opacity-60', dangChay);
+            boxTienTrinh.classList.toggle('hidden', !dangChay);
+        };
+
+        const layThongTinPhuongThuc = () => {
             const checkedRadio = modal.querySelector('input[name="kySoPhuongThuc"]:checked');
             const phuongThuc = checkedRadio ? checkedRadio.value : 'VGCA_USB';
             const taiKhoanCa = (modal.querySelector('#inpTaiKhoanKySo')?.value || '').trim();
-
             if (phuongThuc !== 'VGCA_USB' && !taiKhoanCa) {
                 alert('⚠️ Vui lòng nhập Tài khoản / Số CCCD ký số từ xa.');
                 modal.querySelector('#inpTaiKhoanKySo')?.focus();
-                return;
+                return null;
             }
-
             try {
                 localStorage.setItem(STORAGE_KEY_METHOD, phuongThuc);
                 if (taiKhoanCa) localStorage.setItem(STORAGE_KEY_USER_CA, taiKhoanCa);
             } catch (e) {}
+            return { phuongThuc, taiKhoanCa };
+        };
 
-            btnThucHien.disabled = true;
-            btnHuy.disabled = true;
-            btnThucHien.classList.add('opacity-60', 'cursor-wait');
-            boxTienTrinh.classList.remove('hidden');
-
+        btnThucHien.onclick = async () => {
+            const info = layThongTinPhuongThuc();
+            if (!info) return;
+            const idxChon = parseInt(selTaiLieu.value, 10) || 0;
+            khoaNutKhiDangKy(true);
             try {
-                // Nếu tài liệu mới là HTML chưa tạo PDF -> tự xuất sang PDF Base64 trước khi ký
-                if (!taiLieu.pdfBase64 && !taiLieu.fileUrlTaiPdf && taiLieu.htmlNoiDung) {
-                    txtTienTrinh.innerText = 'Đang tạo tệp PDF chuẩn để ký số...';
-                    taiLieu.pdfBase64 = await taoPdfBase64TuHtml(taiLieu.htmlNoiDung, {
-                        tenFile: taiLieu.tenFile,
-                        khoGiay: taiLieu.khoGiay || 'landscape'
-                    });
-                }
-
-                let ketQuaKy = null;
-                if (phuongThuc === 'VGCA_USB') {
-                    txtTienTrinh.innerText = 'Đang kết nối USB Token qua VGCA Sign Service...';
-                    const uploadUrl = tuyChon.vgcaUploadHandlerUrl || (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || global.VGCA_UPLOAD_HANDLER_URL || '';
-                    const apiUrlVgca = tuyChon.apiUrl || layApiUrlMacDinh();
-                    ketQuaKy = await kyQuaVgcaUsbToken(taiLieu, uploadUrl, apiUrlVgca);
+                await thucThiKyMotTaiLieu(idxChon, info.phuongThuc, info.taiKhoanCa, '');
+                const idxTiep = trangThaiDaKy.findIndex(v => !v);
+                if (ds.length === 1 || idxTiep === -1) {
+                    if (typeof tuyChon.onAllFinished === 'function') await tuyChon.onAllFinished();
+                    modal.remove();
                 } else {
-                    txtTienTrinh.innerText = 'Đã gửi yêu cầu ký số. Vui lòng xác nhận trên điện thoại...';
-                    const apiUrl = tuyChon.apiUrl || layApiUrlMacDinh();
-                    ketQuaKy = await kyQuaDichVuTuXa(phuongThuc, taiLieu, taiKhoanCa, apiUrl);
+                    selTaiLieu.value = String(idxTiep);
+                    khoaNutKhiDangKy(false);
                 }
-
-                if (typeof tuyChon.onSigned === 'function') {
-                    txtTienTrinh.innerText = 'Đang lưu bản PDF đã ký và cập nhật hồ sơ...';
-                    await tuyChon.onSigned({
-                        phuongThuc: phuongThuc,
-                        taiKhoanKy: taiKhoanCa,
-                        taiLieu: taiLieu,
-                        ...ketQuaKy
-                    });
-                }
-                modal.remove();
             } catch (err) {
                 alert('⚠️ Ký số không thành công:\n' + (err && err.message ? err.message : err));
-                btnThucHien.disabled = false;
-                btnHuy.disabled = false;
-                btnThucHien.classList.remove('opacity-60', 'cursor-wait');
-                boxTienTrinh.classList.add('hidden');
+                khoaNutKhiDangKy(false);
             }
         };
+
+        if (btnKyTatCa) {
+            btnKyTatCa.onclick = async () => {
+                const info = layThongTinPhuongThuc();
+                if (!info) return;
+                const dsChuaKy = trangThaiDaKy.map((ok, i) => ok ? -1 : i).filter(i => i !== -1);
+                if (dsChuaKy.length === 0) return modal.remove();
+                khoaNutKhiDangKy(true);
+                try {
+                    for (let k = 0; k < dsChuaKy.length; k++) {
+                        const idxLop = dsChuaKy[k];
+                        selTaiLieu.value = String(idxLop);
+                        await thucThiKyMotTaiLieu(idxLop, info.phuongThuc, info.taiKhoanCa, `Lớp ${k + 1}/${dsChuaKy.length}`);
+                    }
+                    if (typeof tuyChon.onAllFinished === 'function') await tuyChon.onAllFinished();
+                    modal.remove();
+                } catch (err) {
+                    alert('⚠️ Quá trình ký nhiều lớp dừng lại:\n' + (err && err.message ? err.message : err));
+                    khoaNutKhiDangKy(false);
+                }
+            };
+        }
     }
 
     global.KySoTichHop = {
