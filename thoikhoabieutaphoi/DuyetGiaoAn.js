@@ -1863,8 +1863,22 @@ window.chuyenCheDoXemGiaoAnGA = function(cheDo) {
         vungBai.classList.remove('hidden');
         if (btnBai) btnBai.className = 'px-2.5 py-1 text-xs font-bold transition cursor-pointer bg-white text-blue-900';
         if (btnDrive) btnDrive.className = 'px-2.5 py-1 text-xs font-bold transition cursor-pointer text-white hover:bg-white/15';
+        // Nếu người dùng vừa ở chế độ Xem/Sửa trên Drive rồi chuyển về PDF ảo -> xóa cache của fileId này để tải bản mới nhất vừa sửa
+        if (_trangThaiTimKiemGA.daVaoCheDoDrive && _trangThaiTimKiemGA.fileId) {
+            _trangThaiTimKiemGA.daVaoCheDoDrive = false;
+            let fIdRefresh = _trangThaiTimKiemGA.fileId;
+            if (window.boNhoNoiDungGiaoAn) delete window.boNhoNoiDungGiaoAn[fIdRefresh];
+            if (window._boNhoPhanTichPdfGA) delete window._boNhoPhanTichPdfGA[fIdRefresh];
+            if (typeof window.xoaCacheNoiDungGA_IDB === 'function') window.xoaCacheNoiDungGA_IDB(fIdRefresh);
+            let noiDungWrap = document.getElementById('noiDungBaiHocZoomGA');
+            if (noiDungWrap) {
+                noiDungWrap.removeAttribute('data-loaded-file');
+                noiDungWrap.removeAttribute('data-loai');
+            }
+        }
         window.taiVaHienThiNoiDungBaiHocGA(_trangThaiTimKiemGA.fileId, _trangThaiTimKiemGA.thongTinBai);
     } else {
+        _trangThaiTimKiemGA.daVaoCheDoDrive = true;
         vungBai.classList.add('hidden');
         vungDrive.classList.remove('hidden');
         if (btnDrive) btnDrive.className = 'px-2.5 py-1 text-xs font-bold transition cursor-pointer bg-white text-blue-900';
