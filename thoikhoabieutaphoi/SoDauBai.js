@@ -969,16 +969,14 @@ function khoiDongTaiNgamSoDauBai() {
         if (Object.keys(tuDienEmailSangGiaoVienSDB).length === 0 && typeof window.napTuDienDanhMucGiaoVienSDB === 'function') {
             window.napTuDienDanhMucGiaoVienSDB(false);
         }
-        // [TẢI NGẦM CÓ KIỂM SOÁT]: Sau khi TKB chính ổn định (~3.5s), nếu đã đăng nhập thì chỉ tải ngầm cửa sổ 3 tuần gần nhất
+        // [TẢI NGẦM CÓ KIỂM SOÁT]: Sau khi TKB chính ổn định (~1.5s), luôn tải ngầm sẵn cửa sổ 3 tuần gần nhất (kể cả khi chưa đăng nhập)
         let thucHienPrefetchCoKiemSoat = () => {
             setTimeout(() => {
-                let daDangNhap = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '')
-                    || (typeof window.emailGiaoVienToanCuc !== 'undefined' && window.emailGiaoVienToanCuc !== '');
-                if (daDangNhap && !daTaiDuLieuSoDauBai && !dangTaiDuLieuSoDauBai) {
+                if (!daTaiDuLieuSoDauBai && !dangTaiDuLieuSoDauBai) {
                     let vungHienThi = document.getElementById('vungHienThiSoDauBai');
                     thucThiTaiDuLieuVaVeLuoi(vungHienThi, true, false);
                 }
-            }, 3500);
+            }, 1500);
         };
         if (typeof window.requestIdleCallback === 'function') {
             window.requestIdleCallback(thucHienPrefetchCoKiemSoat, { timeout: 5000 });
