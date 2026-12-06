@@ -449,7 +449,7 @@
                 let ketQuaKy = null;
                 if (phuongThuc === 'VGCA_USB') {
                     txtTienTrinh.innerText = 'Đang kết nối USB Token qua VGCA Sign Service...';
-                    const uploadUrl = tuyChon.vgcaUploadHandlerUrl || global.VGCA_UPLOAD_HANDLER_URL || '';
+                    const uploadUrl = tuyChon.vgcaUploadHandlerUrl || (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || global.VGCA_UPLOAD_HANDLER_URL || '';
                     ketQuaKy = await kyQuaVgcaUsbToken(taiLieu, uploadUrl);
                 } else {
                     txtTienTrinh.innerText = 'Đã gửi yêu cầu ký số. Vui lòng xác nhận trên điện thoại...';
