@@ -1181,6 +1181,8 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
                 GVCN_THEO_LOP: cacheParsed.GVCN_THEO_LOP || {},
                 SI_SO_THEO_LOP: cacheParsed.SI_SO_THEO_LOP || {},
                 DIEM_DANH_SDB: snapshotParsed.DIEM_DANH_SDB || {},
+                KY_SO_SDB: snapshotParsed.KY_SO_SDB || {},
+                VGCA_UPLOAD_HANDLER_URL: snapshotParsed.VGCA_UPLOAD_HANDLER_URL || '',
                 TU_DIEN_HO_TEN_GV: cacheParsed.TU_DIEN_HO_TEN_GV || {},
                 MAP_EMAIL_GV: cacheParsed.MAP_EMAIL_GV || tuDienEmailSangGiaoVienSDB || {},
                 DANH_SACH_GIAO_VIEN: cacheParsed.DANH_SACH_GIAO_VIEN || []
@@ -1281,6 +1283,8 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
                 NAM_HOC: duLieuSever.NAM_HOC || '',
                 SO_DAU_BAI: duLieuSever.SO_DAU_BAI || [],
                 DIEM_DANH_SDB: duLieuSever.DIEM_DANH_SDB || {},
+                KY_SO_SDB: duLieuSever.KY_SO_SDB || {},
+                VGCA_UPLOAD_HANDLER_URL: duLieuSever.VGCA_UPLOAD_HANDLER_URL || '',
                 DATA_TKB: duLieuSever.DATA_TKB || [],
                 TKB_HIEN_TAI: duLieuSever.TKB_HIEN_TAI || [],
                 DS_TUAN_CO_DU_LIEU: duLieuSever.DS_TUAN_CO_DU_LIEU || [],
@@ -1405,6 +1409,14 @@ function khoiTaoDuLieuSoDauBai(duLieuSever) {
     });
     if (duLieuSever.DIEM_DANH_SDB && typeof duLieuSever.DIEM_DANH_SDB === 'object') {
         window.duLieuDiemDanhSDB = { ...duLieuSever.DIEM_DANH_SDB };
+    }
+    if (duLieuSever.KY_SO_SDB && typeof duLieuSever.KY_SO_SDB === 'object') {
+        window.duLieuKySoSDB = { ...duLieuSever.KY_SO_SDB };
+    } else if (!window.duLieuKySoSDB) {
+        window.duLieuKySoSDB = {};
+    }
+    if (duLieuSever.VGCA_UPLOAD_HANDLER_URL) {
+        window.VGCA_UPLOAD_HANDLER_URL = duLieuSever.VGCA_UPLOAD_HANDLER_URL;
     }
 
     let nguonHoTen = duLieuSever.TU_DIEN_HO_TEN_GV || (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TU_DIEN_HO_TEN_GV) || (typeof window.thongSoHocVu !== 'undefined' && window.thongSoHocVu.TU_DIEN_HO_TEN_GV) || {};
@@ -2696,7 +2708,8 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             htmlNutGiaoAnLop = `<div class="hide-on-print flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold text-blue-800">Giáo án lớp ${lopChon}:</span>${dsBtnGa}</div>`;
         }
     }
-    let htmlNutGiaoAnTuan = [htmlNutGiaoAnCaNhan, htmlNutGiaoAnLop].filter(Boolean).join('');
+    let htmlBadgeKySoSDB = (typeof window.taoHtmlBadgeKySoSDB === 'function') ? window.taoHtmlBadgeKySoSDB(tuanSo, lopChon) : '';
+    let htmlNutGiaoAnTuan = [htmlNutGiaoAnCaNhan, htmlNutGiaoAnLop, htmlBadgeKySoSDB].filter(Boolean).join('');
     let theHienThiQuyen = `<div class="mb-1.5 px-2.5 py-1.5 bg-blue-50 border border-blue-300 shadow-sm text-xs rounded flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 animate-pulse-once"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-blue-800">Giáo viên:</span> <span class="text-blue-700 font-extrabold">${madinhdanhGV || 'Chưa nhận diện'}</span>${htmlNutGiaoAnTuan}</div><div class="text-left sm:text-right sm:max-w-[60%]"><span class="font-bold text-blue-800">Được phân công dạy:</span> <span class="text-blue-700 font-semibold italic">${chuoiMonDay}</span></div></div>`;
 
     let danhSachThu = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6"];
@@ -5850,6 +5863,9 @@ window.kichHoatGhiNhanXet = function(loai, tenNguoiDung) {
                 <button type="button" id="btnLuuModalYKienSDB" onclick="luuYKienNhanXetTuModal()" class="min-w-[78px] px-4 py-1 text-[13px] text-slate-900 border border-[#8a9ba8] rounded-[3px] hover:border-[#4b83c3] active:translate-y-[0.5px] cursor-pointer shadow-xs font-medium" style="background: linear-gradient(180deg, #ffffff 0%, #e1e6eb 100%);">
                     Lưu
                 </button>
+                <button type="button" id="btnLuuVaKySoModalYKienSDB" onclick="luuVaKySoYKienTuModal()" class="min-w-[110px] px-3.5 py-1 text-[13px] text-white border border-blue-700 rounded-[3px] bg-blue-600 hover:bg-blue-700 active:translate-y-[0.5px] cursor-pointer shadow-xs font-semibold">
+                    ✍️ Lưu &amp; Ký số
+                </button>
                 <button type="button" id="btnDongModalYKienSDB" onclick="dongModalCapNhatYKienSDB()" class="min-w-[78px] px-4 py-1 text-[13px] text-slate-900 border border-[#8a9ba8] rounded-[3px] hover:border-[#4b83c3] active:translate-y-[0.5px] cursor-pointer shadow-xs font-medium" style="background: linear-gradient(180deg, #ffffff 0%, #e1e6eb 100%);">
                     Đóng
                 </button>
@@ -6296,6 +6312,9 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
         if (duLieuMoi.DIEM_DANH_SDB && typeof duLieuMoi.DIEM_DANH_SDB === 'object') {
             window.duLieuDiemDanhSDB = { ...(window.duLieuDiemDanhSDB || {}), ...duLieuMoi.DIEM_DANH_SDB };
         }
+        if (duLieuMoi.KY_SO_SDB && typeof duLieuMoi.KY_SO_SDB === 'object') {
+            window.duLieuKySoSDB = { ...(window.duLieuKySoSDB || {}), ...duLieuMoi.KY_SO_SDB };
+        }
         if (duLieuMoi.PPCT_LUY_KE_TRUOC_CUA_SO) {
             window.ppctLuyKeTheoTuanSDB = window.ppctLuyKeTheoTuanSDB || {};
             window.ppctLuyKeTheoTuanSDB[tNum] = duLieuMoi.PPCT_LUY_KE_TRUOC_CUA_SO;
@@ -6426,4 +6445,163 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
     } finally {
         delete window._dangTaiTuanCuSDB[tNum];
     }
+};
+
+
+// ==============================================================================
+// TÍCH HỢP KÝ SỐ PDF NỐI TIẾP (GVCN -> BGH) CHO SỔ ĐẦU BÀI
+// ==============================================================================
+
+window.taoHtmlBadgeKySoSDB = function (tuanSo, lopChon) {
+    let t = parseInt(String(tuanSo || '').replace(/\D/g, ''), 10) || 0;
+    let l = String(lopChon || '').trim().toUpperCase();
+    if (!t || !l) return '';
+    let rec = (window.duLieuKySoSDB && window.duLieuKySoSDB[t + '_' + l]) || null;
+    if (!rec || !rec.linkXem) return '';
+
+    let daKyBGH = Boolean(rec.bghKy);
+    let daKyGVCN = Boolean(rec.gvcnKy);
+    let nhan = daKyBGH ? '✅ Đã ký số (GVCN & BGH)' : (daKyGVCN ? '🖋️ GVCN đã ký số' : '📄 PDF đã ký số');
+    let mau = daKyBGH
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+        : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100';
+    let title = [
+        daKyGVCN ? ('GVCN: ' + rec.gvcnKy + ' (' + rec.ptGvcn + ' - ' + rec.tgGvcn + ')') : '',
+        daKyBGH ? ('BGH: ' + rec.bghKy + ' (' + rec.ptBgh + ' - ' + rec.tgBgh + ')') : ''
+    ].filter(Boolean).join(' | ');
+
+    return `<a href="${rec.linkXem}" target="_blank" rel="noopener" class="hide-on-print px-2 py-0.5 rounded border text-xs font-bold inline-flex items-center gap-1 shadow-xs ${mau}" title="${title.replace(/"/g, '&quot;')}">${nhan}</a>`;
+};
+
+window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
+    let khungBang = document.querySelector('#vungHienThiSoDauBai .bang-so-dau-bai-container');
+    let bangHtml = khungBang ? khungBang.outerHTML : '<p>Không tìm thấy bảng Sổ đầu bài.</p>';
+    let nxGvcn = document.getElementById('txtNxGVCN')?.value || '';
+    let kyGvcn = document.getElementById('txtKyGVCN')?.value || '';
+    let nxBgh = document.getElementById('txtNxBGH')?.value || '';
+    let kyBgh = document.getElementById('txtKyBGH')?.value || '';
+    let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai) ? namHocHienTai : '';
+
+    return `
+        <div style="font-family: 'Times New Roman', serif; color: #111; padding: 12px; font-size: 12px;">
+            <div style="text-align: center; margin-bottom: 10px;">
+                <div style="font-size: 16px; font-weight: bold; text-transform: uppercase;">SỔ ĐẦU BÀI ĐIỆN TỬ</div>
+                <div style="font-size: 13px; margin-top: 2px;">Năm học: <b>${namHoc}</b> &nbsp;|&nbsp; Tuần: <b>${tuanSo}</b> &nbsp;|&nbsp; Lớp: <b>${lopHienTai}</b></div>
+            </div>
+            ${bangHtml}
+            <table style="width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px;">
+                <tr>
+                    <td style="width: 50%; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px;">
+                        <div><b>Nhận xét của GVCN:</b></div>
+                        <div style="margin-top: 4px; min-height: 28px;">${nxGvcn.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
+                        <div style="margin-top: 8px; text-align: right; font-style: italic;">GVCN: <b>${kyGvcn}</b></div>
+                    </td>
+                    <td style="width: 50%; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px;">
+                        <div><b>Nhận xét của BGH:</b></div>
+                        <div style="margin-top: 4px; min-height: 28px;">${nxBgh.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
+                        <div style="margin-top: 8px; text-align: right; font-style: italic;">BGH: <b>${kyBgh}</b></div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    `;
+};
+
+window.luuVaKySoYKienTuModal = async function () {
+    let modal = document.getElementById('modalCapNhatYKienSDB');
+    if (!modal) return;
+    let loai = modal.getAttribute('data-loai') || 'GVCN';
+    let tenDayDu = modal.getAttribute('data-tendaydu') || '';
+    let tuanSo = parseInt(modal.getAttribute('data-tuan') || '0', 10) || 0;
+    let lopHienTai = String(modal.getAttribute('data-lop') || '').trim().toUpperCase();
+
+    if (typeof window.luuYKienNhanXetTuModal !== 'function') {
+        return alert('Không tìm thấy hàm lưu ý kiến nhận xét.');
+    }
+
+    // Bước 1: Lưu ý kiến nhận xét như luồng chuẩn hiện tại
+    await window.luuYKienNhanXetTuModal();
+
+    // Nếu modal vẫn còn mở nghĩa là lưu thất bại
+    if (document.getElementById('modalCapNhatYKienSDB')) return;
+
+    if (!window.KySoTichHop || typeof window.KySoTichHop.moModalKySo !== 'function') {
+        return alert('Đã lưu ý kiến, nhưng chưa tải được module KySoTichHop.js.');
+    }
+
+    let khoa = tuanSo + '_' + lopHienTai;
+    let banGhiCu = (window.duLieuKySoSDB && window.duLieuKySoSDB[khoa]) || null;
+    let pdfBase64 = '';
+    let fileIdCu = banGhiCu && banGhiCu.fileId ? banGhiCu.fileId : '';
+
+    try {
+        // Bước 2: Nếu BGH ký nối tiếp trên tệp GVCN đã ký -> tải PDF cũ về để giữ chữ ký GVCN
+        if (loai === 'BGH' && fileIdCu) {
+            const resCu = await fetchVoiCoCheThuLai(
+                `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layPdfKySoSDB&fileId=${encodeURIComponent(fileIdCu)}`
+            );
+            const jsonCu = await resCu.json();
+            if (jsonCu && jsonCu.trangThai === 'thanh_cong' && jsonCu.pdfBase64) {
+                pdfBase64 = jsonCu.pdfBase64;
+            }
+        }
+
+        // Bước 3: Nếu chưa có PDF (GVCN ký lần đầu hoặc chưa có tệp) -> render HTML Sổ đầu bài ra PDF
+        if (!pdfBase64) {
+            let htmlIn = window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lopHienTai);
+            pdfBase64 = await window.KySoTichHop.taoPdfBase64TuHtml(htmlIn, {
+                tenTep: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
+                orientation: 'landscape'
+            });
+        }
+    } catch (ePdf) {
+        return alert('⚠️ Không thể chuẩn bị tệp PDF để ký số: ' + ePdf.message);
+    }
+
+    // Bước 4: Mở Modal chọn 4 phương thức ký số
+    window.KySoTichHop.moModalKySo([
+        {
+            id: khoa,
+            ten: `Sổ đầu bài Tuần ${tuanSo} - Lớp ${lopHienTai} (${loai})`,
+            pdfBase64: pdfBase64,
+            fileIdCu: fileIdCu,
+            tuan: tuanSo,
+            lop: lopHienTai,
+            vaiTro: loai
+        }
+    ], {
+        apiUrl: CAU_HINH_FRONTEND.URL_API_MAY_CHU,
+        vgcaUploadHandlerUrl: window.VGCA_UPLOAD_HANDLER_URL || '',
+        onSuccess: async function (ketQuaKy) {
+            try {
+                const resLuu = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        thaoTac: 'luuKetQuaKySoSDB',
+                        namHoc: (typeof namHocHienTai !== 'undefined' && namHocHienTai) ? namHocHienTai : '',
+                        tuan: tuanSo,
+                        lop: lopHienTai,
+                        vaiTro: loai,
+                        nguoiKy: tenDayDu || (typeof maGvDangNhapHeThong !== 'undefined' ? maGvDangNhapHeThong : ''),
+                        phuongThuc: ketQuaKy.phuongThuc || 'VGCA_USB',
+                        fileIdCu: fileIdCu,
+                        pdfBase64: ketQuaKy.pdfBase64
+                    })
+                });
+                const jsonLuu = await resLuu.json();
+                if (jsonLuu && jsonLuu.trangThai === 'thanh_cong' && jsonLuu.banGhi) {
+                    if (!window.duLieuKySoSDB) window.duLieuKySoSDB = {};
+                    window.duLieuKySoSDB[khoa] = jsonLuu.banGhi;
+                    if (typeof window.taiVaHienThiBangSoDauBai === 'function') {
+                        window.taiVaHienThiBangSoDauBai();
+                    }
+                    alert(`✅ Ký số thành công (${loai}) cho Sổ đầu bài Tuần ${tuanSo} - Lớp ${lopHienTai}!`);
+                } else {
+                    throw new Error((jsonLuu && jsonLuu.thongBao) || 'Lưu PDF đã ký thất bại.');
+                }
+            } catch (eSave) {
+                alert('⚠️ Đã ký số nhưng lưu tệp lên Drive thất bại: ' + eSave.message);
+            }
+        }
+    });
 };
