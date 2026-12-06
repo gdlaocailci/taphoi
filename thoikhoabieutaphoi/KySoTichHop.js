@@ -272,7 +272,7 @@
         });
     }
 
-    // Chuyển PDF Base64 thành URL HTTPS thật qua Cache GAS + Cloudflare Worker (sửa lỗi 0x0023 của VGCA)
+    // Chuyển PDF Base64 thành URL HTTPS thật: ưu tiên Cloudflare KV (~0.1s), dự phòng Cache GAS
     async function taoUrlHttpsTaiPdfChoVgca(taiLieu, uploadHandlerUrl, apiUrl) {
         if (taiLieu.fileUrlTaiPdf && /^https?:\/\//i.test(taiLieu.fileUrlTaiPdf)) {
             return taiLieu.fileUrlTaiPdf;
@@ -280,6 +280,28 @@
         if (!taiLieu.pdfBase64) {
             throw new Error('Không có dữ liệu PDF đầu vào để ký.');
         }
+
+        const sepWorker = uploadHandlerUrl.includes('?') ? '&' : '?';
+
+        // 1. Thử lưu thẳng lên Cloudflare KV nếu Worker đã gắn VGCA_KV (siêu nhanh, bỏ qua Google Apps Script)
+        try {
+            const resKv = await fetch(uploadHandlerUrl + sepWorker + 'action=cache', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tenFile: taiLieu.tenFile || 'SoDauBai.pdf',
+                    pdfBase64: taiLieu.pdfBase64
+                })
+            });
+            if (resKv.ok) {
+                const kqKv = await resKv.json();
+                if (kqKv && kqKv.ok && kqKv.id) {
+                    return uploadHandlerUrl + sepWorker + 'id=' + encodeURIComponent(kqKv.id);
+                }
+            }
+        } catch (eKv) {}
+
+        // 2. Dự phòng qua Cache Google Apps Script nếu Worker chưa gắn KV
         if (!apiUrl) {
             throw new Error('Thiếu URL máy chủ API để tạo liên kết tải PDF tạm cho VGCA.');
         }
@@ -297,7 +319,6 @@
         }
         const sepApi = apiUrl.includes('?') ? '&' : '?';
         const gasFetchUrl = apiUrl + sepApi + 'thaoTac=layPdfTamCacheKySo&cacheId=' + encodeURIComponent(kq.cacheId);
-        const sepWorker = uploadHandlerUrl.includes('?') ? '&' : '?';
         return uploadHandlerUrl + sepWorker + 'pdfUrl=' + encodeURIComponent(gasFetchUrl);
     }
 
