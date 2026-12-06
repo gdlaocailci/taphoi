@@ -453,13 +453,13 @@ window.taoHtmlNutGiaoAnChoO = function(tuanSo, monHoc, maGvTiet, coQuyenTai) {
 window._dsTuanCoGiaoAnGA = window._dsTuanCoGiaoAnGA || [];
 window._dsTuanGiaoAnDaNapGA = window._dsTuanGiaoAnDaNapGA || new Set();
 window._daLocGiaoAnGanDay = !!window._daLocGiaoAnGanDay;
-window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = '', chiLayGanDay = true) {
+window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = '', chiLayGanDay = false) {
     let tuanLocStr = (tuanLoc !== undefined && tuanLoc !== null) ? String(tuanLoc).trim() : '';
     let tuanLocSo = tuanLocStr ? (parseInt(tuanLocStr.replace(/\D/g, ''), 10) || 0) : 0;
 
     if (window.dangTaiDuLieuGiaoAn && window._promiseTaiGiaoAnGA) return window._promiseTaiGiaoAnGA;
     const quaHanTTL_GA = (Date.now() - (window._lanTaiCuoiGA || 0)) > 4 * 60 * 1000;
-    if (!buocTaiMoi && window.daTaiDuLieuGiaoAn && !quaHanTTL_GA) {
+    if (!buocTaiMoi && window.daTaiDuLieuGiaoAn && !quaHanTTL_GA && (window.duLieuGiaoAnToanCuc && window.duLieuGiaoAnToanCuc.length > 0)) {
         if (!window._daLocGiaoAnGanDay) return window.duLieuGiaoAnToanCuc;
         if (tuanLocSo > 0 && window._dsTuanGiaoAnDaNapGA.has(tuanLocSo)) return window.duLieuGiaoAnToanCuc;
         if (chiLayGanDay && tuanLocSo === 0) return window.duLieuGiaoAnToanCuc;
@@ -553,7 +553,7 @@ window.kichHoatTaiGiaoAn1Cham = async function(tuanSo, maGV, fileIdCu = '') {
 
     if (!_nguCanhTaiLenGA.fileIdCu) {
         if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
-            await window.taiDanhSachGiaoAnTuMayChu(false, '', true);
+            await window.taiDanhSachGiaoAnTuMayChu(false, '', false);
         }
         const timDsCu = () => {
             let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maDung) : String(maDung).toLowerCase();
@@ -2897,7 +2897,7 @@ setInterval(() => {
 window._khoiDongAnToanDuyetGA = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     setTimeout(() => {
-        window.taiDanhSachGiaoAnTuMayChu(false, '', true);
+        window.taiDanhSachGiaoAnTuMayChu(false, '', false);
     }, 500);
     setTimeout(() => {
         if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
