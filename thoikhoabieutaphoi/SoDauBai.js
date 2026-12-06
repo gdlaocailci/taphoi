@@ -6360,6 +6360,13 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
                 let khoa = `${tuan}_${lop}_${thuChuan}_${buoi}_${tiet}`;
                 let gvRaw = String(dong['I'] || '').trim();
                 let monRaw = String(dong['H'] || '').trim();
+                if (typeof mapTkbToanTapToanCuc !== 'undefined' && mapTkbToanTapToanCuc) {
+                    mapTkbToanTapToanCuc[khoa] = {
+                        'Tuần': tuan, 'Mã Lớp': lop, 'Thứ': thuChuan, 'Buổi': buoi, 'Tiết': tiet,
+                        'Môn Học': monRaw, 'Mã GV': gvRaw, 'Ngày': String(dong['K'] || '').trim(),
+                        '_tuanSo': parseInt(tuan, 10) || 0, '_lopUpper': lop
+                    };
+                }
                 if (!mapTuan[khoa]) {
                     if (!tapDaLuu.has(`${tuan}_${lop}`)) {
                         mapTuan[khoa] = {
