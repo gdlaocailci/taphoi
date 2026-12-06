@@ -528,7 +528,7 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
 };
 
 // 6. Tải lên / Thay file giáo án 1 CHẠM
-window.kichHoatTaiGiaoAn1Cham = function(tuanSo, maGV, fileIdCu = '') {
+window.kichHoatTaiGiaoAn1Cham = async function(tuanSo, maGV, fileIdCu = '') {
     let infoUser = window.layThongTinNguoiDangNhapGA();
     if (!infoUser.email && !infoUser.maGV) {
         return alert("⚠️ Vui lòng đăng nhập tài khoản trước khi tải giáo án lên!");
@@ -544,19 +544,31 @@ window.kichHoatTaiGiaoAn1Cham = function(tuanSo, maGV, fileIdCu = '') {
         fileIdCu: fileIdCu || ''
     };
 
-    if (!_nguCanhTaiLenGA.fileIdCu && Array.isArray(window.duLieuGiaoAnToanCuc)) {
-        let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maDung) : String(maDung).toLowerCase();
-        let dsCu = [];
-        let tapFileId = new Set();
-        [...window.duLieuGiaoAnToanCuc]
-            .sort((a, b) => (parseInt(b.tuan, 10) || 0) - (parseInt(a.tuan, 10) || 0))
-            .forEach(g => {
-                let gaNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(g.maGV) : String(g.maGV || '').toLowerCase();
-                if (gaNorm === maNorm && g.fileId && !tapFileId.has(g.fileId)) {
-                    tapFileId.add(g.fileId);
-                    dsCu.push(g);
-                }
-            });
+    if (!_nguCanhTaiLenGA.fileIdCu) {
+        if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+            await window.taiDanhSachGiaoAnTuMayChu(false, '', true);
+        }
+        const timDsCu = () => {
+            let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maDung) : String(maDung).toLowerCase();
+            let ds = [];
+            let tapFileId = new Set();
+            [...(window.duLieuGiaoAnToanCuc || [])]
+                .sort((a, b) => (parseInt(b.tuan, 10) || 0) - (parseInt(a.tuan, 10) || 0))
+                .forEach(g => {
+                    let gaNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(g.maGV) : String(g.maGV || '').toLowerCase();
+                    if (gaNorm === maNorm && g.fileId && !tapFileId.has(g.fileId)) {
+                        tapFileId.add(g.fileId);
+                        ds.push(g);
+                    }
+                });
+            return ds;
+        };
+        let dsCu = timDsCu();
+        // Nếu 3 tuần gần nhất chưa thấy giáo án cũ của GV này và mới tải cửa sổ gần đây -> tải bù toàn bộ danh sách để lấy giáo án tuần cũ dùng tiếp
+        if (dsCu.length === 0 && window._daLocGiaoAnGanDay && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+            await window.taiDanhSachGiaoAnTuMayChu(false, '', false);
+            dsCu = timDsCu();
+        }
         if (dsCu.length > 0) {
             window.moModalChonNguonGiaoAnGA(_nguCanhTaiLenGA, dsCu);
             return;
@@ -1348,7 +1360,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let htmlKhungAiDuyet = coQuyenDuyet ? `
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ Câu lệnh yêu cầu (nếu cần)</span>
+                <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ AI Kiểm tra &amp; Đối sánh</span>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
