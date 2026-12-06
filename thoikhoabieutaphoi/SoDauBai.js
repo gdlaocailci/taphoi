@@ -6461,8 +6461,8 @@ window.taoHtmlBadgeKySoSDB = function (tuanSo, lopChon) {
 
     let daKyBGH = Boolean(rec.bghKy);
     let daKyGVCN = Boolean(rec.gvcnKy);
-    let nhan = daKyBGH ? '✅ Đã ký số (GVCN & BGH)' : (daKyGVCN ? '🖋️ GVCN đã ký số' : '📄 PDF đã ký số');
-    let mau = daKyBGH
+    let nhan = (daKyBGH && daKyGVCN) ? '✅ Đã ký số (GVCN & BGH)' : (daKyBGH ? '🖋️ BGH đã ký số' : (daKyGVCN ? '🖋️ GVCN đã ký số' : '📄 PDF đã ký số'));
+    let mau = (daKyBGH && daKyGVCN)
         ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
         : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100';
     let title = [
@@ -6706,9 +6706,11 @@ window.luuVaKySoYKienTuModal = async function () {
 
     let dsLopMucTieu = [lopHienTai];
     if (loai === 'BGH' && typeof window.tinhToanPhamViLopApDungBGH === 'function') {
-        let dsPhamVi = window.tinhToanPhamViLopApDungBGH(tuanSo, lopHienTai);
-        if (Array.isArray(dsPhamVi) && dsPhamVi.length > 0) {
-            dsLopMucTieu = dsPhamVi;
+        let kqPhamVi = window.tinhToanPhamViLopApDungBGH(tuanSo, lopHienTai);
+        if (kqPhamVi && Array.isArray(kqPhamVi.dsChuaKy) && kqPhamVi.dsChuaKy.length > 0) {
+            dsLopMucTieu = kqPhamVi.dsChuaKy;
+        } else if (kqPhamVi && Array.isArray(kqPhamVi.dsUngVien) && kqPhamVi.dsUngVien.length > 0) {
+            dsLopMucTieu = kqPhamVi.dsUngVien;
         }
     }
 
@@ -6733,14 +6735,14 @@ window.luuVaKySoYKienTuModal = async function () {
         return {
             id: khoa,
             tenFile: tenFilePdf,
-            nhanHienThi: tenFilePdf + (loai === 'BGH' && banGhiCu && banGhiCu.gvcnKy ? ' (GVCN đã ký)' : ''),
+            nhanHienThi: tenFilePdf + (banGhiCu ? ((banGhiCu.gvcnKy && banGhiCu.bghKy) ? ' (GVCN & BGH đã ký)' : (banGhiCu.gvcnKy ? ' (GVCN đã ký)' : (banGhiCu.bghKy ? ' (BGH đã ký)' : ''))) : ''),
             fileIdCu: fileIdCu,
             tuan: tuanSo,
             lop: lopNorm,
             vaiTro: loai,
             taiPdfTruocKhiKy: async function () {
                 let b64 = '';
-                if (loai === 'BGH' && fileIdCu) {
+                if (fileIdCu) {
                     const resCu = await fetchVoiCoCheThuLai(
                         `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layPdfKySoSDB&fileId=${encodeURIComponent(fileIdCu)}`
                     );
