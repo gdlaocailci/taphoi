@@ -457,7 +457,7 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
     let tuanLocStr = (tuanLoc !== undefined && tuanLoc !== null) ? String(tuanLoc).trim() : '';
     let tuanLocSo = tuanLocStr ? (parseInt(tuanLocStr.replace(/\D/g, ''), 10) || 0) : 0;
 
-    if (window.dangTaiDuLieuGiaoAn) return window.duLieuGiaoAnToanCuc;
+    if (window.dangTaiDuLieuGiaoAn && window._promiseTaiGiaoAnGA) return window._promiseTaiGiaoAnGA;
     const quaHanTTL_GA = (Date.now() - (window._lanTaiCuoiGA || 0)) > 4 * 60 * 1000;
     if (!buocTaiMoi && window.daTaiDuLieuGiaoAn && !quaHanTTL_GA) {
         if (!window._daLocGiaoAnGanDay) return window.duLieuGiaoAnToanCuc;
@@ -472,6 +472,7 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
         if (typeof window.xoaCacheNoiDungGA_IDB === 'function') window.xoaCacheNoiDungGA_IDB(null);
     }
     window.dangTaiDuLieuGiaoAn = true;
+    window._promiseTaiGiaoAnGA = (async () => {
     try {
         let namHoc = window.layNamHocHienTaiGA();
         let url = `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDanhSachGiaoAn&namHoc=${encodeURIComponent(namHoc)}`;
@@ -516,10 +517,11 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
             window.ketXuatBangDuyetGiaoAn();
             window.ketXuatBangChuaNopGiaoAn();
         }
+        window._promiseTaiGiaoAnGA = null;
         let khungSDB = document.getElementById('khungSoDauBai');
         if (khungSDB && !khungSDB.classList.contains('hidden')) {
-            let coDongDangSuaTay = !!khungSDB.querySelector('tr[data-thaydoi="true"]');
-            if ((!coDongDangSuaTay || (typeof coThayDoiChuaLuu_SDB !== 'undefined' && !coThayDoiChuaLuu_SDB)) && typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
+            let dangGoTrongSDB = !!(document.activeElement && khungSDB.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/i.test(document.activeElement.tagName));
+            if (!dangGoTrongSDB && typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
                 thucThiKetXuatSoDauBaiLenLuoi();
             }
         }
@@ -528,6 +530,8 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
         }
     }
     return window.duLieuGiaoAnToanCuc;
+    })();
+    return window._promiseTaiGiaoAnGA;
 };
 
 // 6. Tải lên / Thay file giáo án 1 CHẠM
