@@ -1228,10 +1228,13 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
         let yeuCauTaiToanBo = cacheParsed ? false : true;
         let thongSoURL = `thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(dinhDanhGoiLen)}&taiToanBo=${yeuCauTaiToanBo}&chiLayGanDay=true`;
         
-        const phanHoi = await fetchVoiCoCheThuLai(
-            `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?${thongSoURL}`,
-            {}, 3, 60000
-        );
+        const promiseGiaoAnSongSong = (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function')
+            ? window.taiDanhSachGiaoAnTuMayChu(false, '', true).catch(() => [])
+            : Promise.resolve();
+        const [phanHoi] = await Promise.all([
+            fetchVoiCoCheThuLai(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?${thongSoURL}`, {}, 3, 60000),
+            promiseGiaoAnSongSong
+        ]);
         
         const phanHoiText = await phanHoi.text();
         
