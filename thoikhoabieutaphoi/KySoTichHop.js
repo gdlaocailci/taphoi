@@ -204,17 +204,42 @@
         });
     }
 
+    // Chuyển PDF Base64 thành URL HTTPS thật qua Cache GAS + Cloudflare Worker (sửa lỗi 0x0023 của VGCA)
+    async function taoUrlHttpsTaiPdfChoVgca(taiLieu, uploadHandlerUrl, apiUrl) {
+        if (taiLieu.fileUrlTaiPdf && /^https?:\/\//i.test(taiLieu.fileUrlTaiPdf)) {
+            return taiLieu.fileUrlTaiPdf;
+        }
+        if (!taiLieu.pdfBase64) {
+            throw new Error('Không có dữ liệu PDF đầu vào để ký.');
+        }
+        if (!apiUrl) {
+            throw new Error('Thiếu URL máy chủ API để tạo liên kết tải PDF tạm cho VGCA.');
+        }
+        const res = await fetch(apiUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+                thaoTac: 'luuPdfTamCacheKySo',
+                tenFile: taiLieu.tenFile || 'SoDauBai.pdf',
+                pdfBase64: taiLieu.pdfBase64
+            })
+        });
+        const kq = await res.json();
+        if (!kq || kq.trangThai !== 'thanh_cong' || !kq.cacheId) {
+            throw new Error((kq && kq.thongBao) || 'Không thể tạo liên kết tải PDF tạm cho VGCA.');
+        }
+        const sepApi = apiUrl.includes('?') ? '&' : '?';
+        const gasFetchUrl = apiUrl + sepApi + 'thaoTac=layPdfTamCacheKySo&cacheId=' + encodeURIComponent(kq.cacheId);
+        const sepWorker = uploadHandlerUrl.includes('?') ? '&' : '?';
+        return uploadHandlerUrl + sepWorker + 'pdfUrl=' + encodeURIComponent(gasFetchUrl);
+    }
+
     // Thực thi ký qua VGCA USB Token (Local VGCA Sign Service + Cloudflare Worker)
-    async function kyQuaVgcaUsbToken(taiLieu, uploadHandlerUrl) {
+    async function kyQuaVgcaUsbToken(taiLieu, uploadHandlerUrl, apiUrl) {
         if (!uploadHandlerUrl) {
             throw new Error('Chưa cấu hình URL cầu nối VGCA (VGCA_UPLOAD_HANDLER_URL).');
         }
 
-        const pdfUrlHoacData = taiLieu.fileUrlTaiPdf
-            || (taiLieu.pdfBase64 ? ('data:application/pdf;base64,' + taiLieu.pdfBase64) : '');
-        if (!pdfUrlHoacData) {
-            throw new Error('Không có dữ liệu PDF đầu vào để ký.');
-        }
+        const pdfUrlHoacData = await taoUrlHttpsTaiPdfChoVgca(taiLieu, uploadHandlerUrl, apiUrl);
 
         const prms = {
             FileUploadHandler: uploadHandlerUrl,
@@ -450,7 +475,8 @@
                 if (phuongThuc === 'VGCA_USB') {
                     txtTienTrinh.innerText = 'Đang kết nối USB Token qua VGCA Sign Service...';
                     const uploadUrl = tuyChon.vgcaUploadHandlerUrl || (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || global.VGCA_UPLOAD_HANDLER_URL || '';
-                    ketQuaKy = await kyQuaVgcaUsbToken(taiLieu, uploadUrl);
+                    const apiUrlVgca = tuyChon.apiUrl || layApiUrlMacDinh();
+                    ketQuaKy = await kyQuaVgcaUsbToken(taiLieu, uploadUrl, apiUrlVgca);
                 } else {
                     txtTienTrinh.innerText = 'Đã gửi yêu cầu ký số. Vui lòng xác nhận trên điện thoại...';
                     const apiUrl = tuyChon.apiUrl || layApiUrlMacDinh();
