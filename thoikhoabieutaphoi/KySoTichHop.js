@@ -69,6 +69,53 @@
         return _promiseHtml2Pdf;
     }
 
+    let _promisePdfMake = null;
+    function napThuVienPdfMake() {
+        if (global.pdfMake && typeof global.pdfMake.createPdf === 'function' && global.pdfMake.vfs) {
+            return Promise.resolve(global.pdfMake);
+        }
+        if (_promisePdfMake) return _promisePdfMake;
+        const napScript = (src) => new Promise((resolve, reject) => {
+            const sc = document.createElement('script');
+            sc.src = src;
+            sc.onload = resolve;
+            sc.onerror = () => reject(new Error('Không tải được ' + src));
+            document.head.appendChild(sc);
+        });
+        _promisePdfMake = (async () => {
+            try {
+                if (!global.pdfMake) {
+                    await napScript('https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js');
+                }
+                if (!global.pdfMake || !global.pdfMake.vfs) {
+                    await napScript('https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.min.js');
+                }
+                if (!global.pdfMake || typeof global.pdfMake.createPdf !== 'function') {
+                    throw new Error('Không khởi tạo được pdfMake.');
+                }
+                return global.pdfMake;
+            } catch (e) {
+                _promisePdfMake = null;
+                throw e;
+            }
+        })();
+        return _promisePdfMake;
+    }
+
+    async function taoPdfBase64TuPdfMake(docDefinition) {
+        const pm = await napThuVienPdfMake();
+        return new Promise((resolve, reject) => {
+            try {
+                pm.createPdf(docDefinition).getBase64((b64) => {
+                    if (b64) resolve(b64);
+                    else reject(new Error('Không xuất được dữ liệu PDF Base64.'));
+                });
+            } catch (e) {
+                reject(e);
+            }
+        });
+    }
+
     // Chuyển vùng HTML thành PDF Base64 chuẩn (dùng khi chưa có bản PDF trên Drive)
     async function taoPdfBase64TuHtml(htmlNoiDung, tuyChon = {}) {
         const html2pdfLib = await napThuVienHtml2Pdf();
@@ -607,7 +654,8 @@
     global.KySoTichHop = {
         DANH_SACH_PHUONG_THUC: DANH_SACH_PHUONG_THUC,
         moModalKySo: moModalKySoSDB,
-        taoPdfBase64TuHtml: taoPdfBase64TuHtml
+        taoPdfBase64TuHtml: taoPdfBase64TuHtml,
+        taoPdfBase64TuPdfMake: taoPdfBase64TuPdfMake
     };
     global.moModalKySoSDB = moModalKySoSDB;
 })(window);
