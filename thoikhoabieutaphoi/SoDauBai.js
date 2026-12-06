@@ -6355,8 +6355,8 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
                 if (parseInt(tuan, 10) !== tNum) return;
                 let lop = String(dong['G'] || '').trim().toUpperCase();
                 let thuChuan = chuanHoaThu(dong['D'] || '');
-                let buoi = String(dong['F'] || '').trim().toLowerCase() === 'sáng' ? 'sáng' : 'chiều';
-                let tiet = String(dong['E'] || '').trim();
+                let buoi = String(dong['E'] || '').trim().toLowerCase() === 'sáng' ? 'sáng' : 'chiều';
+                let tiet = String(dong['F'] || '').trim();
                 let khoa = `${tuan}_${lop}_${thuChuan}_${buoi}_${tiet}`;
                 let gvRaw = String(dong['I'] || '').trim();
                 let monRaw = String(dong['H'] || '').trim();
