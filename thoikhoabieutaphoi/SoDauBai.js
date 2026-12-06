@@ -6474,8 +6474,48 @@ window.taoHtmlBadgeKySoSDB = function (tuanSo, lopChon) {
 };
 
 window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
-    let khungBang = document.querySelector('#vungHienThiSoDauBai .bang-so-dau-bai-container');
-    let bangHtml = khungBang ? khungBang.outerHTML : '<p>Không tìm thấy bảng Sổ đầu bài.</p>';
+    let khungGoc = document.querySelector('#vungHienThiSoDauBai .bang-so-dau-bai-container');
+    let bangHtml = '<p>Không tìm thấy bảng Sổ đầu bài.</p>';
+    if (khungGoc) {
+        let clone = khungGoc.cloneNode(true);
+
+        let tagsGoc = khungGoc.querySelectorAll('input, textarea, select');
+        let tagsClone = clone.querySelectorAll('input, textarea, select');
+        tagsGoc.forEach((tag, i) => {
+            let tc = tagsClone[i];
+            if (!tc) return;
+            let val = '';
+            if (tag.tagName === 'SELECT') {
+                val = tag.options && tag.selectedIndex >= 0 ? tag.options[tag.selectedIndex].text : (tag.value || '');
+            } else {
+                val = tag.value || '';
+            }
+            if (val.trim() === '...') val = '';
+            let span = document.createElement('span');
+            span.style.whiteSpace = 'pre-wrap';
+            span.textContent = val;
+            tc.replaceWith(span);
+        });
+
+        clone.querySelectorAll('.hide-on-print, button').forEach(el => el.remove());
+        clone.removeAttribute('class');
+        clone.style.cssText = 'width:100%;overflow:visible;';
+        clone.querySelectorAll('table').forEach(tb => {
+            tb.removeAttribute('class');
+            tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:10.5px;color:#0f172a;background:#fff;';
+        });
+        clone.querySelectorAll('thead, tbody, tr').forEach(el => el.removeAttribute('class'));
+        clone.querySelectorAll('th').forEach(th => {
+            th.removeAttribute('class');
+            th.style.cssText = 'border:1px solid #475569;padding:4px 5px;background:#f1f5f9;font-weight:bold;text-align:center;color:#0f172a;';
+        });
+        clone.querySelectorAll('td').forEach(td => {
+            td.removeAttribute('class');
+            td.style.cssText = 'border:1px solid #64748b;padding:4px 5px;vertical-align:middle;color:#0f172a;background:#fff;';
+        });
+        bangHtml = clone.innerHTML;
+    }
+
     let nxGvcn = document.getElementById('txtNxGVCN')?.value || '';
     let kyGvcn = document.getElementById('txtKyGVCN')?.value || '';
     let nxBgh = document.getElementById('txtNxBGH')?.value || '';
@@ -6483,22 +6523,22 @@ window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
     let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai) ? namHocHienTai : '';
 
     return `
-        <div style="font-family: 'Times New Roman', serif; color: #111; padding: 12px; font-size: 12px;">
+        <div style="font-family: 'Times New Roman', serif; color: #0f172a; background: #ffffff; padding: 8px; font-size: 12px;">
             <div style="text-align: center; margin-bottom: 10px;">
                 <div style="font-size: 16px; font-weight: bold; text-transform: uppercase;">SỔ ĐẦU BÀI ĐIỆN TỬ</div>
                 <div style="font-size: 13px; margin-top: 2px;">Năm học: <b>${namHoc}</b> &nbsp;|&nbsp; Tuần: <b>${tuanSo}</b> &nbsp;|&nbsp; Lớp: <b>${lopHienTai}</b></div>
             </div>
             ${bangHtml}
-            <table style="width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px;">
+            <table style="width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; background: #ffffff;">
                 <tr>
-                    <td style="width: 50%; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px;">
+                    <td style="width: 50%; vertical-align: top; border: 1px solid #475569; padding: 8px;">
                         <div><b>Nhận xét của GVCN:</b></div>
-                        <div style="margin-top: 4px; min-height: 28px;">${nxGvcn.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
+                        <div style="margin-top: 4px; min-height: 24px;">${nxGvcn.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
                         <div style="margin-top: 8px; text-align: right; font-style: italic;">GVCN: <b>${kyGvcn}</b></div>
                     </td>
-                    <td style="width: 50%; vertical-align: top; border: 1px solid #cbd5e1; padding: 8px;">
+                    <td style="width: 50%; vertical-align: top; border: 1px solid #475569; padding: 8px;">
                         <div><b>Nhận xét của BGH:</b></div>
-                        <div style="margin-top: 4px; min-height: 28px;">${nxBgh.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
+                        <div style="margin-top: 4px; min-height: 24px;">${nxBgh.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
                         <div style="margin-top: 8px; text-align: right; font-style: italic;">BGH: <b>${kyBgh}</b></div>
                     </td>
                 </tr>
