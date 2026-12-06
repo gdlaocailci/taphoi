@@ -916,6 +916,9 @@ setInterval(() => {
 }, 250);
 
 async function taiDuLieuSoDauBaiTuMayChu() {
+    if (!window.daTaiDuLieuGiaoAn && !window.dangTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+        window.taiDanhSachGiaoAnTuMayChu(false, '', true);
+    }
     let dinhDanhHienTai = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '')
         ? String(window.dinhDanhGiaoVienToanCuc).trim()
         : ((typeof window.emailGiaoVienToanCuc !== 'undefined' && window.emailGiaoVienToanCuc !== '') ? String(window.emailGiaoVienToanCuc).trim() : '');
