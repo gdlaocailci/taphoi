@@ -6550,7 +6550,7 @@ window.luuVaKySoYKienTuModal = async function () {
         if (!pdfBase64) {
             let htmlIn = window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lopHienTai);
             pdfBase64 = await window.KySoTichHop.taoPdfBase64TuHtml(htmlIn, {
-                tenTep: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
+                tenFile: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
                 orientation: 'landscape'
             });
         }
@@ -6562,7 +6562,8 @@ window.luuVaKySoYKienTuModal = async function () {
     window.KySoTichHop.moModalKySo([
         {
             id: khoa,
-            ten: `Sổ đầu bài Tuần ${tuanSo} - Lớp ${lopHienTai} (${loai})`,
+            tenFile: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
+            nhanHienThi: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
             pdfBase64: pdfBase64,
             fileIdCu: fileIdCu,
             tuan: tuanSo,
