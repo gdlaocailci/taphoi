@@ -1796,9 +1796,10 @@ function ketXuatSoDauBaiLenLuoi() {
         }
     }
 
-    // 1.5. [LAZY LOAD TUẦN CŨ]: Nếu tuần đang chọn chưa được nạp về RAM (do khởi động chỉ tải tuần gần đây), tự động tải riêng tuần đó
+    // 1.5. [LAZY LOAD TUẦN CŨ]: Nếu tuần đang chọn chưa có dữ liệu trong RAM, tự động tải riêng tuần đó từ máy chủ
     let tuanSoLazy = parseInt(String(tuanChon || '').replace(/\D/g, ''), 10) || 0;
-    if (tuanSoLazy > 0 && window.daLocGanDaySDB && window.dsTuanDaNapSDB && !window.dsTuanDaNapSDB.has(tuanSoLazy)) {
+    let coDuLieuTuanTrongRam = tuanSoLazy > 0 && duLieuTKBGopDaMap.some(d => d._tuanSo === tuanSoLazy);
+    if (tuanSoLazy > 0 && !coDuLieuTuanTrongRam && !(window.dsTuanDaNapSDB && window.dsTuanDaNapSDB.has(tuanSoLazy))) {
         if (typeof window.taiBoSungTuanCuSoDauBai === 'function') {
             window.taiBoSungTuanCuSoDauBai(tuanSoLazy);
             return;
@@ -2307,6 +2308,14 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
 
     // [CHỐT CHẶN ĐỒNG BỘ HỘP CHỌN LỚP TRƯỚC KHI VẼ LƯỚI]:
     // Đảm bảo bất kỳ hàm nào gọi thucThiKetXuatSoDauBaiLenLuoi() đều tự động lọc lại hộp chọn Lớp theo đúng tuần và tài khoản hiện tại
+    let tuanSoLazyTT = parseInt(String(tuanChon || '').replace(/\D/g, ''), 10) || 0;
+    let coTuanTrongRamTT = tuanSoLazyTT > 0 && duLieuTKBGopDaMap.some(d => d._tuanSo === tuanSoLazyTT);
+    if (tuanSoLazyTT > 0 && !coTuanTrongRamTT && !(window.dsTuanDaNapSDB && window.dsTuanDaNapSDB.has(tuanSoLazyTT))) {
+        if (typeof window.taiBoSungTuanCuSoDauBai === 'function') {
+            window.taiBoSungTuanCuSoDauBai(tuanSoLazyTT);
+            return;
+        }
+    }
     if (tuanChon && typeof window.capNhatDanhSachLopTheoTuanSDB === 'function') {
         window.capNhatDanhSachLopTheoTuanSDB(tuanChon);
     }
@@ -6399,7 +6408,11 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
         if (selTuan && typeof window.capNhatDanhSachLopTheoTuanSDB === 'function') {
             window.capNhatDanhSachLopTheoTuanSDB(selTuan.value);
         }
-        if (typeof ketXuatSoDauBaiLenLuoi === 'function') ketXuatSoDauBaiLenLuoi();
+        if (typeof dongBoHienThiTuSelect === 'function') {
+            dongBoHienThiTuSelect('chonTuanSo');
+            dongBoHienThiTuSelect('chonLopSo');
+        }
+        if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
     } catch (e) {
         console.error('Lỗi tải bổ sung tuần cũ SĐB:', e);
         if (vungHienThi) {
