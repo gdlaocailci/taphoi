@@ -72,22 +72,39 @@
     // Chuyển vùng HTML thành PDF Base64 chuẩn (dùng khi chưa có bản PDF trên Drive)
     async function taoPdfBase64TuHtml(htmlNoiDung, tuyChon = {}) {
         const html2pdfLib = await napThuVienHtml2Pdf();
+        const host = document.createElement('div');
+        host.style.position = 'fixed';
+        host.style.left = '0';
+        host.style.top = '0';
+        host.style.width = '0';
+        host.style.height = '0';
+        host.style.overflow = 'hidden';
+        host.style.pointerEvents = 'none';
+        host.style.zIndex = '-9999';
+
         const wrapper = document.createElement('div');
-        wrapper.style.position = 'fixed';
-        wrapper.style.left = '-99999px';
-        wrapper.style.top = '0';
-        wrapper.style.width = tuyChon.khoGiay === 'portrait' ? '794px' : '1123px';
+        wrapper.style.width = tuyChon.khoGiay === 'portrait' ? '760px' : '1060px';
         wrapper.style.background = '#ffffff';
-        wrapper.style.padding = '16px';
+        wrapper.style.color = '#0f172a';
+        wrapper.style.padding = '12px';
+        wrapper.style.boxSizing = 'border-box';
         wrapper.innerHTML = htmlNoiDung;
-        document.body.appendChild(wrapper);
+        host.appendChild(wrapper);
+        document.body.appendChild(host);
 
         try {
             const opt = {
-                margin: [8, 8, 8, 8],
+                margin: [6, 6, 6, 6],
                 filename: tuyChon.tenFile || 'TaiLieu_KySo.pdf',
-                image: { type: 'jpeg', quality: 0.96 },
-                html2canvas: { scale: 2, useCORS: true, logging: false },
+                image: { type: 'jpeg', quality: 0.95 },
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    scrollX: 0,
+                    scrollY: 0
+                },
                 jsPDF: {
                     unit: 'mm',
                     format: 'a4',
@@ -98,7 +115,7 @@
             const idxComma = String(dataUri || '').indexOf(',');
             return idxComma !== -1 ? dataUri.slice(idxComma + 1) : dataUri;
         } finally {
-            wrapper.remove();
+            host.remove();
         }
     }
 
