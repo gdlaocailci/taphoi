@@ -6652,7 +6652,7 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                     { text: 'Nhận xét của GVCN:', bold: true, fontSize: 9.5 },
                     { text: nxGvcn || ' ', fontSize: 9.5, margin: [0, 3, 12, 10] },
                     { text: 'Giáo viên chủ nhiệm', bold: true, italics: true, fontSize: 9.5, alignment: 'center' },
-                    { text: kyGvcn || ' ', bold: true, fontSize: 9.5, alignment: 'center', margin: [0, 26, 0, 0] }
+                    { text: kyGvcn || ' ', bold: true, fontSize: 9.5, alignment: 'center', margin: [0, 52, 0, 0] }
                 ]
             },
             {
@@ -6661,7 +6661,7 @@ window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
                     { text: 'Nhận xét của BGH:', bold: true, fontSize: 9.5 },
                     { text: nxBgh || ' ', fontSize: 9.5, margin: [0, 3, 0, 10] },
                     { text: 'Ban Giám hiệu', bold: true, italics: true, fontSize: 9.5, alignment: 'center' },
-                    { text: kyBgh || ' ', bold: true, fontSize: 9.5, alignment: 'center', margin: [0, 26, 0, 0] }
+                    { text: kyBgh || ' ', bold: true, fontSize: 9.5, alignment: 'center', margin: [0, 52, 0, 0] }
                 ]
             }
         ]
