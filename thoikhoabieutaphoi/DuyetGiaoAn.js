@@ -3301,7 +3301,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V11');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V12');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3315,7 +3315,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V11');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V12');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3323,7 +3323,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V11', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V12', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3751,7 +3751,8 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
                 let tietArg = String(x.tiet_ppct || '').replace(/\D/g, '');
                 let btnCls = x.dat ? 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950' : 'bg-rose-200 hover:bg-rose-300 text-rose-950';
                 let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 ${btnCls} rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí tiết này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
-                let noiDungHtml = `<b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${x.thuc_te_giao_an ? ` (${x.thuc_te_giao_an})` : ''}`;
+                let chiTiet2Tang = ` <span class="text-[10px] font-bold">(${x.da_co_muc_tieu === false ? '<span class="text-rose-700">Thiếu Mục tiêu</span>' : '<span class="text-emerald-700">Mục tiêu ✓</span>'} · ${x.da_co_hoat_dong === false ? '<span class="text-rose-700">Thiếu Hoạt động</span>' : '<span class="text-emerald-700">Hoạt động ✓</span>'})</span>`;
+                let noiDungHtml = `<b>${x.mon} (T${x.tiet_ppct})</b> — PPCT: "<i>${x.yeu_cau_ppct}</i>" → ${x.dat ? '<span class="text-emerald-700 font-bold">Đã thể hiện</span>' : '<span class="text-rose-700 font-bold">Chưa khớp</span>'}${chiTiet2Tang}${x.thuc_te_giao_an ? ` — ${x.thuc_te_giao_an}` : ''}`;
                 if (!x.dat) {
                     let curIdx = idxLoiTH++;
                     return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="tich_hop" data-idx="${curIdx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt">${noiDungHtml}</span>${btn}</div></li>`;
@@ -3817,7 +3818,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         dsLoiNho = dsLoiNho.concat(kq.loi_nho_nhac_nho.filter(Boolean));
     }
     let htmlLoiNho = dsLoiNho.length > 0
-        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ:</div><ul class="mt-1 text-[11px] space-y-1.5">${dsLoiNho.map((x, idx) => {
+        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ (không bắt buộc sửa, rút kinh nghiệm lần sau):</div><ul class="mt-1 text-[11px] space-y-1.5">${dsLoiNho.map((x, idx) => {
             if (x && typeof x === 'object') {
                 let viTri = x.vi_tri ? `<b>${x.vi_tri}:</b> ` : '';
                 let nd = x.noi_dung || '';
