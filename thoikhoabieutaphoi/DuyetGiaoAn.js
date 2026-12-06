@@ -351,6 +351,8 @@ window.layChuoiLopDayCuaGvTheoTuanGA = function(maGV, tuanSo) {
 
 // 4. Tìm giáo án của 1 giáo viên trong 1 tuần
 window.timGiaoAnTheoGvVaTuan = function(maGV, tuanSo) {
+    let infoAuthGA = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : null;
+    if (!infoAuthGA || (!infoAuthGA.maGV && !infoAuthGA.email)) return null;
     let tTarget = parseInt(String(tuanSo || '').replace(/\D/g, ''), 10) || 0;
     let maNorm = (typeof window.chuanHoaDinhDanhGiaoVien === 'function') ? window.chuanHoaDinhDanhGiaoVien(maGV) : String(maGV || '').trim().toLowerCase();
     if (!maNorm || !tTarget || !Array.isArray(window.duLieuGiaoAnToanCuc)) return null;
@@ -454,6 +456,12 @@ window._dsTuanCoGiaoAnGA = window._dsTuanCoGiaoAnGA || [];
 window._dsTuanGiaoAnDaNapGA = window._dsTuanGiaoAnDaNapGA || new Set();
 window._daLocGiaoAnGanDay = !!window._daLocGiaoAnGanDay;
 window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = '', chiLayGanDay = false) {
+    let infoAuthTaiGA = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : null;
+    if (!infoAuthTaiGA || (!infoAuthTaiGA.maGV && !infoAuthTaiGA.email)) {
+        window.duLieuGiaoAnToanCuc = [];
+        window.daTaiDuLieuGiaoAn = false;
+        return [];
+    }
     let tuanLocStr = (tuanLoc !== undefined && tuanLoc !== null) ? String(tuanLoc).trim() : '';
     let tuanLocSo = tuanLocStr ? (parseInt(tuanLocStr.replace(/\D/g, ''), 10) || 0) : 0;
 
@@ -2880,24 +2888,42 @@ window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA = function() {
     document.body.appendChild(box);
 };
 
-// Tự động theo dõi khi giáo viên đăng nhập / đổi tài khoản để hiện hoặc ẩn cảnh báo ngay
+// Tự động theo dõi khi giáo viên đăng nhập / đăng xuất để nạp hoặc ẩn giáo án ngay
 window._maGvCanhBaoCuGA = null;
 setInterval(() => {
-    let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : { maGV: '' };
-    let maHT = String(info.maGV || '').trim();
+    let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : { maGV: '', email: '' };
+    let maHT = String(info.maGV || info.email || '').trim();
     if (maHT !== window._maGvCanhBaoCuGA) {
         window._maGvCanhBaoCuGA = maHT;
-        if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
-            window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
+        if (!maHT) {
+            window.duLieuGiaoAnToanCuc = [];
+            window.daTaiDuLieuGiaoAn = false;
+            window.boNhoNoiDungGiaoAn = {};
+            let boxCu = document.getElementById('canhBaoGiaoAnCaNhanGA');
+            if (boxCu) boxCu.remove();
+            let khungSDB = document.getElementById('khungSoDauBai');
+            if (khungSDB && !khungSDB.classList.contains('hidden') && typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
+                let dangGo = !!(document.activeElement && khungSDB.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/i.test(document.activeElement.tagName));
+                if (!dangGo) thucThiKetXuatSoDauBaiLenLuoi();
+            }
+        } else {
+            if (!window.daTaiDuLieuGiaoAn && typeof window.taiDanhSachGiaoAnTuMayChu === 'function') {
+                window.taiDanhSachGiaoAnTuMayChu(false, '', false);
+            } else if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
+                window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA();
+            }
         }
     }
 }, 1500);
 
-// Tự động khởi tạo DOM & chỉ nạp ngầm danh sách giáo án gần đây nếu đã đăng nhập
+// Tự động khởi tạo DOM & chỉ nạp ngầm danh sách giáo án khi ĐÃ ĐĂNG NHẬP
 window._khoiDongAnToanDuyetGA = function() {
     window.khoiTaoDOMDuyetGiaoAn();
     setTimeout(() => {
-        window.taiDanhSachGiaoAnTuMayChu(false, '', false);
+        let info = window.layThongTinNguoiDangNhapGA ? window.layThongTinNguoiDangNhapGA() : null;
+        if (info && (info.maGV || info.email)) {
+            window.taiDanhSachGiaoAnTuMayChu(false, '', false);
+        }
     }, 500);
     setTimeout(() => {
         if (window.daTaiDuLieuGiaoAn && typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {
