@@ -1032,6 +1032,10 @@ async function khoiTaoGiaoDien() {
 
         kiemSoatGiaoDien(); 
         napDuLieuBoLocGiaoVien();
+        if (thongSoHocVu.NAM_HOC) {
+            let menuNamMoi = document.getElementById('menuHienThiNamHoc');
+            if (menuNamMoi) menuNamMoi.innerText = thongSoHocVu.NAM_HOC;
+        }
         let theTrangThai = document.getElementById('trangThaiHeThong');
         if (theTrangThai && thongSoHocVu.TRANG_THAI_WEB) {
             let trangThai = thongSoHocVu.TRANG_THAI_WEB.trim();
