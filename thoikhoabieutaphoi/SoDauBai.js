@@ -6490,7 +6490,8 @@ window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
             } else {
                 val = tag.value || '';
             }
-            if (val.trim() === '...') val = '';
+            let trimmed = val.trim();
+            if (trimmed === '...' || trimmed === '-Chọn-' || trimmed === '--Chọn--') val = '';
             let span = document.createElement('span');
             span.style.whiteSpace = 'pre-wrap';
             span.textContent = val;
@@ -6502,16 +6503,24 @@ window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
         clone.style.cssText = 'width:100%;overflow:visible;';
         clone.querySelectorAll('table').forEach(tb => {
             tb.removeAttribute('class');
-            tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:10.5px;color:#0f172a;background:#fff;';
+            tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:10px;line-height:1.25;color:#0f172a;background:#fff;';
         });
-        clone.querySelectorAll('thead, tbody, tr').forEach(el => el.removeAttribute('class'));
+        clone.querySelectorAll('thead').forEach(el => {
+            el.removeAttribute('class');
+            el.style.cssText = 'display:table-header-group;';
+        });
+        clone.querySelectorAll('tbody').forEach(el => el.removeAttribute('class'));
+        clone.querySelectorAll('tr').forEach(tr => {
+            tr.removeAttribute('class');
+            tr.style.cssText = 'page-break-inside:avoid;break-inside:avoid;';
+        });
         clone.querySelectorAll('th').forEach(th => {
             th.removeAttribute('class');
-            th.style.cssText = 'border:1px solid #475569;padding:4px 5px;background:#f1f5f9;font-weight:bold;text-align:center;color:#0f172a;';
+            th.style.cssText = 'border:1px solid #475569;padding:3px 4px;background:#f1f5f9;font-weight:bold;text-align:center;color:#0f172a;';
         });
         clone.querySelectorAll('td').forEach(td => {
             td.removeAttribute('class');
-            td.style.cssText = 'border:1px solid #64748b;padding:4px 5px;vertical-align:middle;color:#0f172a;background:#fff;';
+            td.style.cssText = 'border:1px solid #64748b;padding:2.5px 4px;vertical-align:middle;color:#0f172a;background:#fff;';
         });
         bangHtml = clone.innerHTML;
     }
@@ -6520,31 +6529,59 @@ window.taoHtmlInSoDauBaiChoKySo_ = function (tuanSo, lopHienTai) {
     let kyGvcn = document.getElementById('txtKyGVCN')?.value || '';
     let nxBgh = document.getElementById('txtNxBGH')?.value || '';
     let kyBgh = document.getElementById('txtKyBGH')?.value || '';
-    let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai) ? namHocHienTai : '';
+    let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai)
+        ? namHocHienTai
+        : (document.getElementById('menuHienThiNamHoc')?.innerText || '').trim();
 
     return `
-        <div style="font-family: 'Times New Roman', serif; color: #0f172a; background: #ffffff; padding: 8px; font-size: 12px;">
-            <div style="text-align: center; margin-bottom: 10px;">
-                <div style="font-size: 16px; font-weight: bold; text-transform: uppercase;">SỔ ĐẦU BÀI ĐIỆN TỬ</div>
-                <div style="font-size: 13px; margin-top: 2px;">Năm học: <b>${namHoc}</b> &nbsp;|&nbsp; Tuần: <b>${tuanSo}</b> &nbsp;|&nbsp; Lớp: <b>${lopHienTai}</b></div>
+        <div style="font-family: 'Times New Roman', serif; color: #0f172a; background: #ffffff; padding: 4px 6px; font-size: 11px;">
+            <style>
+                .sdb-pdf-wrap tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+                .sdb-pdf-wrap thead { display: table-header-group !important; }
+            </style>
+            <div class="sdb-pdf-wrap">
+                <div style="text-align: center; margin-bottom: 6px;">
+                    <div style="font-size: 15px; font-weight: bold; text-transform: uppercase;">SỔ ĐẦU BÀI ĐIỆN TỬ</div>
+                    <div style="font-size: 12px; margin-top: 2px;">${namHoc ? `Năm học: <b>${namHoc}</b> &nbsp;|&nbsp; ` : ''}Tuần: <b>${tuanSo}</b> &nbsp;|&nbsp; Lớp: <b>${lopHienTai}</b></div>
+                </div>
+                ${bangHtml}
+                <table class="sdb-khong-cat-trang" style="width: 100%; border-collapse: collapse; border: none; margin-top: 12px; font-size: 11.5px; background: #ffffff; page-break-inside: avoid; break-inside: avoid;">
+                    <tr>
+                        <td style="width: 50%; vertical-align: top; border: none; padding: 6px 24px 6px 8px;">
+                            <div><b>Nhận xét của GVCN:</b></div>
+                            <div style="margin-top: 4px; min-height: 24px;">${nxGvcn.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
+                            <div style="margin-top: 10px; text-align: center; font-style: italic;"><b>Giáo viên chủ nhiệm</b><br><span style="display:inline-block;margin-top:24px;font-style:normal;font-weight:bold;">${kyGvcn}</span></div>
+                        </td>
+                        <td style="width: 50%; vertical-align: top; border: none; padding: 6px 8px 6px 24px;">
+                            <div><b>Nhận xét của BGH:</b></div>
+                            <div style="margin-top: 4px; min-height: 24px;">${nxBgh.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
+                            <div style="margin-top: 10px; text-align: center; font-style: italic;"><b>Ban Giám hiệu</b><br><span style="display:inline-block;margin-top:24px;font-style:normal;font-weight:bold;">${kyBgh}</span></div>
+                        </td>
+                    </tr>
+                </table>
             </div>
-            ${bangHtml}
-            <table style="width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; background: #ffffff;">
-                <tr>
-                    <td style="width: 50%; vertical-align: top; border: 1px solid #475569; padding: 8px;">
-                        <div><b>Nhận xét của GVCN:</b></div>
-                        <div style="margin-top: 4px; min-height: 24px;">${nxGvcn.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
-                        <div style="margin-top: 8px; text-align: right; font-style: italic;">GVCN: <b>${kyGvcn}</b></div>
-                    </td>
-                    <td style="width: 50%; vertical-align: top; border: 1px solid #475569; padding: 8px;">
-                        <div><b>Nhận xét của BGH:</b></div>
-                        <div style="margin-top: 4px; min-height: 24px;">${nxBgh.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>
-                        <div style="margin-top: 8px; text-align: right; font-style: italic;">BGH: <b>${kyBgh}</b></div>
-                    </td>
-                </tr>
-            </table>
         </div>
     `;
+};
+
+window.taoHtmlInSoDauBaiChoLop_ = function (tuanSo, lopMucTieu, lopDangMo) {
+    let lTarget = String(lopMucTieu || '').trim().toUpperCase();
+    let lCur = String(lopDangMo || '').trim().toUpperCase();
+    if (!lTarget || lTarget === lCur) {
+        return window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lTarget || lCur);
+    }
+    let selLop = document.getElementById('chonLopSo');
+    if (!selLop) return window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lTarget);
+    let giaTriCu = selLop.value;
+    try {
+        let optMatch = Array.from(selLop.options).find(o => String(o.value || '').trim().toUpperCase() === lTarget);
+        if (optMatch) selLop.value = optMatch.value;
+        if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
+        return window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lTarget);
+    } finally {
+        selLop.value = giaTriCu;
+        if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') thucThiKetXuatSoDauBaiLenLuoi();
+    }
 };
 
 window.luuVaKySoYKienTuModal = async function () {
@@ -6554,6 +6591,15 @@ window.luuVaKySoYKienTuModal = async function () {
     let tenDayDu = modal.getAttribute('data-tendaydu') || '';
     let tuanSo = parseInt(modal.getAttribute('data-tuan') || '0', 10) || 0;
     let lopHienTai = String(modal.getAttribute('data-lop') || '').trim().toUpperCase();
+
+    // Thu thập danh sách tất cả các lớp BGH chọn trước khi đóng modal
+    let dsLopMucTieu = [lopHienTai];
+    if (loai === 'BGH' && typeof window.tinhToanPhamViLopApDungBGH === 'function') {
+        let dsPhamVi = window.tinhToanPhamViLopApDungBGH(tuanSo, lopHienTai);
+        if (Array.isArray(dsPhamVi) && dsPhamVi.length > 0) {
+            dsLopMucTieu = dsPhamVi;
+        }
+    }
 
     if (typeof window.luuYKienNhanXetTuModal !== 'function') {
         return alert('Không tìm thấy hàm lưu ý kiến nhận xét.');
@@ -6569,81 +6615,86 @@ window.luuVaKySoYKienTuModal = async function () {
         return alert('Đã lưu ý kiến, nhưng chưa tải được module KySoTichHop.js.');
     }
 
-    let khoa = tuanSo + '_' + lopHienTai;
-    let banGhiCu = (window.duLieuKySoSDB && window.duLieuKySoSDB[khoa]) || null;
-    let pdfBase64 = '';
-    let fileIdCu = banGhiCu && banGhiCu.fileId ? banGhiCu.fileId : '';
+    // Bước 2: Chuẩn bị danh sách tài liệu cho từng lớp (nạp PDF cũ của GVCN nếu có, hoặc tự dựng PDF theo lớp)
+    const danhSachTaiLieu = dsLopMucTieu.map(lopItem => {
+        let lopNorm = String(lopItem || '').trim().toUpperCase();
+        let khoa = tuanSo + '_' + lopNorm;
+        let banGhiCu = (window.duLieuKySoSDB && window.duLieuKySoSDB[khoa]) || null;
+        let fileIdCu = (banGhiCu && banGhiCu.fileId) ? banGhiCu.fileId : '';
+        let tenFilePdf = `SDB_Tuan${tuanSo}_${lopNorm}.pdf`;
 
-    try {
-        // Bước 2: Nếu BGH ký nối tiếp trên tệp GVCN đã ký -> tải PDF cũ về để giữ chữ ký GVCN
-        if (loai === 'BGH' && fileIdCu) {
-            const resCu = await fetchVoiCoCheThuLai(
-                `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layPdfKySoSDB&fileId=${encodeURIComponent(fileIdCu)}`
-            );
-            const jsonCu = await resCu.json();
-            if (jsonCu && jsonCu.trangThai === 'thanh_cong' && jsonCu.pdfBase64) {
-                pdfBase64 = jsonCu.pdfBase64;
-            }
-        }
-
-        // Bước 3: Nếu chưa có PDF (GVCN ký lần đầu hoặc chưa có tệp) -> render HTML Sổ đầu bài ra PDF
-        if (!pdfBase64) {
-            let htmlIn = window.taoHtmlInSoDauBaiChoKySo_(tuanSo, lopHienTai);
-            pdfBase64 = await window.KySoTichHop.taoPdfBase64TuHtml(htmlIn, {
-                tenFile: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
-                orientation: 'landscape'
-            });
-        }
-    } catch (ePdf) {
-        return alert('⚠️ Không thể chuẩn bị tệp PDF để ký số: ' + ePdf.message);
-    }
-
-    // Bước 4: Mở Modal chọn 4 phương thức ký số
-    window.KySoTichHop.moModalKySo([
-        {
+        return {
             id: khoa,
-            tenFile: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
-            nhanHienThi: `SDB_Tuan${tuanSo}_${lopHienTai}.pdf`,
-            pdfBase64: pdfBase64,
+            tenFile: tenFilePdf,
+            nhanHienThi: tenFilePdf + (loai === 'BGH' && banGhiCu && banGhiCu.gvcnKy ? ' (GVCN đã ký)' : ''),
             fileIdCu: fileIdCu,
             tuan: tuanSo,
-            lop: lopHienTai,
-            vaiTro: loai
-        }
-    ], {
+            lop: lopNorm,
+            vaiTro: loai,
+            taiPdfTruocKhiKy: async function () {
+                let b64 = '';
+                if (loai === 'BGH' && fileIdCu) {
+                    const resCu = await fetchVoiCoCheThuLai(
+                        `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layPdfKySoSDB&fileId=${encodeURIComponent(fileIdCu)}`
+                    );
+                    const jsonCu = await resCu.json();
+                    if (jsonCu && jsonCu.trangThai === 'thanh_cong' && jsonCu.pdfBase64) {
+                        b64 = jsonCu.pdfBase64;
+                    }
+                }
+                if (!b64) {
+                    let htmlIn = window.taoHtmlInSoDauBaiChoLop_(tuanSo, lopNorm, lopHienTai);
+                    b64 = await window.KySoTichHop.taoPdfBase64TuHtml(htmlIn, {
+                        tenFile: tenFilePdf,
+                        khoGiay: 'landscape'
+                    });
+                }
+                return { pdfBase64: b64 };
+            }
+        };
+    });
+
+    let soLopDaKy = 0;
+
+    // Bước 3: Mở Modal ký số hỗ trợ cả ký lẻ từng lớp và ký hàng loạt nhiều lớp
+    window.KySoTichHop.moModalKySo(danhSachTaiLieu, {
         apiUrl: CAU_HINH_FRONTEND.URL_API_MAY_CHU,
         vgcaUploadHandlerUrl: (typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.VGCA_UPLOAD_HANDLER_URL) || window.VGCA_UPLOAD_HANDLER_URL || '',
         onSigned: async function (ketQuaKy) {
-            try {
-                const resLuu = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        thaoTac: 'luuKetQuaKySoSDB',
-                        namHoc: (typeof namHocHienTai !== 'undefined' && namHocHienTai) ? namHocHienTai : '',
-                        tuan: tuanSo,
-                        lop: lopHienTai,
-                        vaiTro: loai,
-                        nguoiKy: tenDayDu || (typeof maGvDangNhapHeThong !== 'undefined' ? maGvDangNhapHeThong : ''),
-                        phuongThuc: ketQuaKy.phuongThuc || 'VGCA_USB',
-                        fileIdCu: fileIdCu,
-                        pdfBase64: ketQuaKy.pdfBase64
-                    })
-                });
-                const jsonLuu = await resLuu.json();
-                if (jsonLuu && jsonLuu.trangThai === 'thanh_cong' && jsonLuu.banGhi) {
-                    if (!window.duLieuKySoSDB) window.duLieuKySoSDB = {};
-                    window.duLieuKySoSDB[khoa] = jsonLuu.banGhi;
-                    if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
-                        thucThiKetXuatSoDauBaiLenLuoi();
-                    } else if (typeof ketXuatSoDauBaiLenLuoi === 'function') {
-                        ketXuatSoDauBaiLenLuoi();
-                    }
-                    alert(`✅ Ký số thành công (${loai}) cho Sổ đầu bài Tuần ${tuanSo} - Lớp ${lopHienTai}!`);
-                } else {
-                    throw new Error((jsonLuu && jsonLuu.thongBao) || 'Lưu PDF đã ký thất bại.');
-                }
-            } catch (eSave) {
-                alert('⚠️ Đã ký số nhưng lưu tệp lên Drive thất bại: ' + eSave.message);
+            const tl = ketQuaKy.taiLieu || {};
+            const lopKy = tl.lop || lopHienTai;
+            const khoaKy = tuanSo + '_' + lopKy;
+            const resLuu = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
+                method: 'POST',
+                body: JSON.stringify({
+                    thaoTac: 'luuKetQuaKySoSDB',
+                    namHoc: (typeof namHocHienTai !== 'undefined' && namHocHienTai) ? namHocHienTai : '',
+                    tuan: tuanSo,
+                    lop: lopKy,
+                    vaiTro: loai,
+                    nguoiKy: tenDayDu || (typeof maGvDangNhapHeThong !== 'undefined' ? maGvDangNhapHeThong : ''),
+                    phuongThuc: ketQuaKy.phuongThuc || 'VGCA_USB',
+                    fileIdCu: tl.fileIdCu || '',
+                    pdfBase64: ketQuaKy.pdfBase64
+                })
+            });
+            const jsonLuu = await resLuu.json();
+            if (jsonLuu && jsonLuu.trangThai === 'thanh_cong' && jsonLuu.banGhi) {
+                if (!window.duLieuKySoSDB) window.duLieuKySoSDB = {};
+                window.duLieuKySoSDB[khoaKy] = jsonLuu.banGhi;
+                soLopDaKy++;
+            } else {
+                throw new Error((jsonLuu && jsonLuu.thongBao) || `Lưu PDF đã ký lớp ${lopKy} thất bại.`);
+            }
+        },
+        onAllFinished: async function () {
+            if (typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
+                thucThiKetXuatSoDauBaiLenLuoi();
+            } else if (typeof ketXuatSoDauBaiLenLuoi === 'function') {
+                ketXuatSoDauBaiLenLuoi();
+            }
+            if (soLopDaKy > 0) {
+                alert(`✅ Đã ký số thành công (${loai}) cho ${soLopDaKy} lớp (Tuần ${tuanSo})!`);
             }
         }
     });
