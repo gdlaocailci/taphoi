@@ -1407,7 +1407,6 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         <div class="mt-3 pt-3 border-t border-slate-200 flex flex-wrap gap-2">
             ${nutSuaOnline}
             ${nutDaDieuChinh}
-            <button type="button" onclick="kichHoatDungChoTuanKhacGA('${String(ga.fileId || '').replace(/'/g, "\\'")}', '${String(ga.tenFile || '').replace(/'/g, "\\'")}', ${ga.tuan}, '${String(ga.maGV).replace(/'/g, "\\'")}', '${String(ga.tenGV || ga.maGV).replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition" title="Áp dụng giáo án này cho các tuần khác mà không cần tải lại file">📋 Dùng tuần khác</button>
             <button type="button" onclick="kichHoatTaiGiaoAn1Cham(${ga.tuan}, '${String(ga.maGV).replace(/'/g, "\\'")}', '${String(ga.fileId).replace(/'/g, "\\'")}')" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Thay file</button>
             <button type="button" onclick="xoaGiaoAn1Cham('${ga.id.replace(/'/g, "\\'")}')" class="py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Xóa</button>
         </div>` : '';
@@ -1686,13 +1685,36 @@ window.moSuaOnlineGiaoAnGA = async function(fileId, tenFile) {
 
 window.kichHoatDungChoTuanKhacGA = function(fileIdGoc, tenFileGoc, tuanGoc, maGV, tenGV) {
     let goiY = String((parseInt(tuanGoc, 10) || 1) + 1);
-    let nhap = prompt(`Nhập số tuần muốn dùng chung giáo án "${tenFileGoc}"\n(Có thể nhập nhiều tuần cách nhau dấu phẩy, VD: 14, 15):`, goiY);
+    let nhap = prompt(`Nhập số tuần muốn dùng chung giáo án "${tenFileGoc}"\n(VD: 14, 15 hoặc 14-16, tối đa tuần 52):`, goiY);
     if (!nhap) return;
-    let dsTuan = nhap.split(/[,;\s]+/)
-        .map(s => parseInt(s.replace(/\D/g, ''), 10))
-        .filter(n => n > 0 && n !== parseInt(tuanGoc, 10));
-    dsTuan = Array.from(new Set(dsTuan));
-    if (dsTuan.length === 0) return alert('⚠️ Vui lòng nhập số tuần hợp lệ khác tuần hiện tại.');
+    let tuanGocSo = parseInt(tuanGoc, 10) || 0;
+    let dsTuan = [];
+    let loiNhap = false;
+    nhap.split(/[,;./\s]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
+        let mRange = part.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+        if (mRange) {
+            let a = parseInt(mRange[1], 10);
+            let b = parseInt(mRange[2], 10);
+            if (a >= 1 && b <= 52 && a <= b && (b - a) <= 20) {
+                for (let k = a; k <= b; k++) {
+                    if (k !== tuanGocSo) dsTuan.push(k);
+                }
+            } else {
+                loiNhap = true;
+            }
+        } else {
+            let n = parseInt(part.replace(/\D/g, ''), 10);
+            if (n >= 1 && n <= 52) {
+                if (n !== tuanGocSo) dsTuan.push(n);
+            } else if (!isNaN(n)) {
+                loiNhap = true;
+            }
+        }
+    });
+    dsTuan = Array.from(new Set(dsTuan)).sort((a, b) => a - b);
+    if (loiNhap || dsTuan.length === 0) {
+        return alert('⚠️ Số tuần không hợp lệ (chỉ chấp nhận từ 1 đến 52, cách nhau dấu phẩy hoặc gạch nối như 14, 15 hoặc 14-16).');
+    }
     window.dungLaiGiaoAnChoTuanGA(fileIdGoc, tenFileGoc, dsTuan, maGV, tenGV);
 };
 
