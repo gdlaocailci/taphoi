@@ -3549,11 +3549,11 @@ window.chuyenVaChayAiDuyetGA = async function(giaoAnId, epChayLai = false) {
     if (typeof window.chuyenCheDoXemGiaoAnGA === 'function') {
         window.chuyenCheDoXemGiaoAnGA('bai_hoc');
     }
-    for (let t = 0; t < 40; t++) {
-        await new Promise(r => setTimeout(r, 300));
+    for (let t = 0; t < 60; t++) {
+        await new Promise(r => setTimeout(r, 250));
         if (window.trichXuatTextGiaoAnChoAIGA(ga.fileId)) break;
     }
-    window.chayAiDuyetGiaoAnGA(giaoAnId, epChayLai, true);
+    await window.chayAiDuyetGiaoAnGA(giaoAnId, epChayLai, true);
 };
 
 window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCanhBao = false) {
@@ -3576,6 +3576,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
         await window.chuyenVaChayAiDuyetGA(giaoAnId, epChayLai);
         return;
     }
+    const txtGoc = '<span>✨ AI duyệt giáo án</span>';
     let cachedKq = !epChayLai ? window.docCacheAiDuyetLocalGA(cacheKey) : null;
     if (cachedKq) {
         let kqCached = (cachedKq && cachedKq.ketQua) ? cachedKq.ketQua : cachedKq;
@@ -3584,10 +3585,9 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
             window.luuNeoLichSuLoiGA(ga, kqCached, window.trichXuatTextGiaoAnChoAIGA(ga.fileId));
         }
         window.hienThiKetQuaAiDuyetGA(kqCached, bcCached);
+        if (btn) { btn.disabled = false; btn.innerHTML = txtGoc; }
         return;
     }
-
-    let txtGoc = btn ? btn.innerHTML : '✨ AI duyệt giáo án';
     if (btn) {
         btn.disabled = true;
         btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang kiểm tra...</span>`;
