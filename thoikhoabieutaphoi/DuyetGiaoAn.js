@@ -3343,7 +3343,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V18');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V19');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3357,7 +3357,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V18');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V19');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3365,7 +3365,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V18', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V19', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3905,8 +3905,9 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
             if (d && typeof d === 'object') {
                 let vtD = d.vi_tri ? `<b>${d.vi_tri}:</b> ` : '';
                 let ndD = d.noi_dung || d.mo_ta || '';
-                let btnD = window.taoNutGhimViTriTuVanBanGA(ndD, d.vi_tri || '', d.tu_khoa_tim || '', bangChuan, 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
-                return `<li>${vtD}${ndD || JSON.stringify(d)}${btnD}</li>`;
+                let laSaiMon = /^soạn sai môn/i.test(ndD);
+                let btnD = window.taoNutGhimViTriTuVanBanGA(ndD, d.vi_tri || '', d.tu_khoa_tim || '', bangChuan, laSaiMon ? 'bg-rose-200 hover:bg-rose-300 text-rose-950' : 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
+                return laSaiMon ? `<li class="text-rose-800 font-bold">${vtD}${ndD}${btnD}</li>` : `<li>${vtD}${ndD || JSON.stringify(d)}${btnD}</li>`;
             }
             let btnDStr = window.taoNutGhimViTriTuVanBanGA(String(d || ''), '', '', bangChuan, 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
             return `<li>${d}${btnDStr}</li>`;
@@ -4198,7 +4199,7 @@ window.apDungKetQuaAiVaoGopYGA = function() {
         if (tomTatTenBai || dsLechBaiApply.length > 0) {
             let dong = `${sttMuc++}. Tên bài (SĐB / PPCT): ${tomTatTenBai || ''}`.trim();
             if (dsLechBaiApply.length > 0) {
-                dong += '\n' + dsLechBaiApply.map(x => `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`).join('\n');
+                dong += '\n' + dsLechBaiApply.map(x => /^SOẠN SAI MÔN/i.test(x.ket_luan || '') ? `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): ${x.ket_luan}` : `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`).join('\n');
             }
             cacMuc.push(dong);
         }
