@@ -360,6 +360,13 @@
             </div>
         `;
         document.body.appendChild(wrapper);
+        // Chỉ hiện Trợ lý AI cho Quản trị và người có quyền xếp TKB (theo Ma trận phân quyền / dòng Công khai)
+        window.capNhatHienThiTroLyAI = function () {
+            const duoc = window.coQuyenTroLyAI();
+            wrapper.style.display = duoc ? '' : 'none';
+        };
+        window.capNhatHienThiTroLyAI();
+        setInterval(window.capNhatHienThiTroLyAI, 2000);
 
         const btnMo = document.getElementById('btnMoTroLyAI');
         const btnDong = document.getElementById('btnDongTroLyAI');
@@ -930,6 +937,16 @@
             }
         });
     }
+
+    // Quyền dùng Trợ lý AI: Quản trị, hoặc có 1 trong các nút xếp TKB (đồng bộ với kiểm tra phía máy chủ)
+    const NUT_QUYEN_XEP_TKB_AI = ['btnLuuCoDinh', 'btnLuuTuan', 'btnNhapExcelTKB', 'btnXepTuDong', 'btnKhoiPhuc'];
+    window.coQuyenTroLyAI = function () {
+        if (typeof quyenSuaChua !== 'undefined' && quyenSuaChua) return true;
+        const nutRieng = (typeof quyenChiTiet !== 'undefined' && quyenChiTiet && Array.isArray(quyenChiTiet.nut)) ? quyenChiTiet.nut : [];
+        const qCK = (typeof window.layQuyenCongKhaiHienTai === 'function') ? (window.layQuyenCongKhaiHienTai() || {}) : {};
+        const nutCK = Array.isArray(qCK.nut) ? qCK.nut : [];
+        return NUT_QUYEN_XEP_TKB_AI.some(n => nutRieng.includes(n) || nutCK.includes(n));
+    };
 
     document.addEventListener('DOMContentLoaded', taoGiaoDienTroLyAI);
 })();
