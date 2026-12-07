@@ -3161,6 +3161,12 @@ async function luuDuLieu(event, loaiLuu, tuDongLuu = false) {
                         window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_LE`] = dsTietLuoi;
                         if (loaiCD === 'chung') window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_CHAN`] = dsTietLuoi;
                     }
+                    // Đồng bộ trang Phân phối chương trình: bỏ mẫu TKB cố định cũ theo lớp (sẽ nạp lại đúng mẫu chẵn/lẻ)
+                    if (window.khoTkbCoDinhLopPPCT) Object.keys(window.khoTkbCoDinhLopPPCT).forEach(k => delete window.khoTkbCoDinhLopPPCT[k]);
+                    if (window.khoTkbTuanLopPPCT) {
+                        let tuanHTXoa = parseInt(thongSoHocVu && thongSoHocVu.TUAN_HIEN_TAI, 10) || 0;
+                        Object.keys(window.khoTkbTuanLopPPCT).forEach(k => { if ((parseInt(k, 10) || 0) > tuanHTXoa) delete window.khoTkbTuanLopPPCT[k]; });
+                    }
                     window._loaiCoDinhDangLuu = null;
                     try {
                         let kCacheCD = window.layKhoaCachLy('SmartTKB_CacheDaTuan_V2');
