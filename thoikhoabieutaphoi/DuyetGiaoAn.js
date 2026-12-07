@@ -3060,6 +3060,9 @@ window.chuanMonSoKhopGA = function(ten) {
     s = s.replace(/\s*&\s*/g, ' và ').replace(/\s*[-–]\s*/g, ' và ').replace(/\s+/g, ' ').trim();
     s = s.replace(/địa lý/g, 'địa lí').replace(/mỹ thuật/g, 'mĩ thuật');
     const vietTat = { 'tv': 'tiếng việt', 'toan': 'toán', 'ta': 'tiếng anh', 'tnxh': 'tự nhiên và xã hội', 'ls và đl': 'lịch sử và địa lí', 'lsđl': 'lịch sử và địa lí', 'ls đl': 'lịch sử và địa lí', 'lịch sử địa lí': 'lịch sử và địa lí', 'hđtn': 'hoạt động trải nghiệm', 'gdtc': 'giáo dục thể chất', 'đđ': 'đạo đức', 'ân': 'âm nhạc', 'mt': 'mĩ thuật', 'cn': 'công nghệ', 'kh': 'khoa học', 'tin': 'tin học' };
+    // Môn tăng cường là môn riêng (TC Toán ≠ Toán)
+    let mTc = s.match(/^(?:tc|tăng cường)\s+(.+)$/);
+    if (mTc) return 'tăng cường ' + (vietTat[mTc[1]] || mTc[1]);
     return vietTat[s] || s;
 };
 
@@ -3814,7 +3817,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
             const daCoTH = th.chi_tiet.filter(Boolean).map(x => ({ mon: window.chuanMonSoKhopGA(x.mon), tiet: soTietTH(x.tiet_ppct) }));
             let dsThieuTH = dsTichHopChuan.filter(x => {
                 let m = window.chuanMonSoKhopGA(x.mon), t = soTietTH(x.tietPPCT);
-                return !daCoTH.some(d => (d.mon === m || (d.mon && m && (d.mon.includes(m) || m.includes(d.mon)))) && (!d.tiet || !t || d.tiet === t));
+                return !daCoTH.some(d => d.mon === m && (!d.tiet || !t || d.tiet === t));
             });
             if (dsThieuTH.length > 0) {
                 thChiTiet += `<ul class="mt-1 space-y-1 text-[11px]">${dsThieuTH.map(x => {
@@ -3905,6 +3908,19 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `<div class="p-2 rounded border bg-blue-50 border-blue-200 text-blue-950"><div class="font-extrabold">🔎 Yêu cầu khác:</div><div class="mt-0.5 text-[11px] whitespace-pre-wrap">${kq.yeu_cau_khac}</div></div>`
         : '';
 
+    // Bảng dữ liệu chuẩn hệ thống đã dùng (TKB -> SĐB -> PPCT) để người duyệt kiểm chứng trước khi tin kết quả AI
+    const escBC = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let dsBC = (bangChuan && Array.isArray(bangChuan.danhSachTietChuan)) ? bangChuan.danhSachTietChuan.filter(Boolean) : [];
+    let htmlBangChuan = dsBC.length > 0
+        ? `<details class="p-2 rounded border bg-slate-50 border-slate-200 text-slate-800"><summary class="font-extrabold text-[11px] cursor-pointer">🗂️ Dữ liệu chuẩn đã dùng (${dsBC.length} tiết: TKB → Sổ đầu bài → PPCT)</summary>
+            <div class="mt-1 overflow-x-auto"><table class="w-full text-[10px] border-collapse">
+            <thead><tr class="bg-slate-200"><th class="border px-1">Lớp</th><th class="border px-1">Thứ/Buổi/Tiết</th><th class="border px-1">Môn</th><th class="border px-1">Tiết PPCT</th><th class="border px-1">Tên bài</th><th class="border px-1">Tích hợp (sheet PPCT)</th></tr></thead>
+            <tbody>${dsBC.map(x => `<tr><td class="border px-1">${escBC(x.lop)}</td><td class="border px-1 whitespace-nowrap">${escBC(x.thu)} ${escBC(x.buoi)} T${escBC(x.tietTkb)}</td><td class="border px-1">${escBC(x.mon)}</td>` +
+                `<td class="border px-1 text-center font-bold">${escBC(x.tietPPCT)}<div class="font-normal ${String(x.nguonTiet || '').indexOf('Tự tính') === 0 ? 'text-amber-700' : 'text-slate-500'}">${escBC(x.nguonTiet || '')}</div></td>` +
+                `<td class="border px-1">${escBC(x.tenBaiChuan)}${x.canhBaoSdb ? `<div class="text-rose-700">${escBC(x.canhBaoSdb)}</div>` : ''}${x.khopPPCT === false ? '<div class="text-rose-700">Không tìm thấy dòng PPCT</div>' : ''}</td>` +
+                `<td class="border px-1 italic">${escBC(x.tichHopPPCT)}</td></tr>`).join('')}</tbody></table></div></details>`
+        : '';
+
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML =
         renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : (dt.tong_phan_cong ?? '?')})`, dtDat, dtTomTat, dtChiTiet) +
@@ -3913,6 +3929,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         htmlMuc4 +
         htmlLoiNho +
         htmlYeuCauKhac +
+        htmlBangChuan +
         `<div id="thanhChonLoiAiGA" class="hidden flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-100 border border-slate-200 text-[11px]">
             <span id="demLoiAiDaChonGA" class="font-bold text-slate-700"></span>
             <div class="flex items-center gap-1.5">
