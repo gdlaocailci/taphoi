@@ -3054,6 +3054,18 @@ window.xoaFileGiaoAnMauAIGA = function() {
     if (vung) { vung.classList.add('hidden'); vung.classList.remove('flex'); }
 };
 
+// Chuẩn hóa tên môn giống máy chủ (chuanHoaTenMonPpctChoAI_) để "TV" == "Tiếng Việt", "Địa lý" == "Địa lí"...
+window.chuanMonSoKhopGA = function(ten) {
+    let s = String(ten || '').replace(/[0-9\(\)]/g, '').trim().toLowerCase().normalize('NFC');
+    s = s.replace(/\s*&\s*/g, ' và ').replace(/\s*[-–]\s*/g, ' và ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/địa lý/g, 'địa lí').replace(/mỹ thuật/g, 'mĩ thuật');
+    const vietTat = { 'tv': 'tiếng việt', 'toan': 'toán', 'ta': 'tiếng anh', 'tnxh': 'tự nhiên và xã hội', 'ls và đl': 'lịch sử và địa lí', 'lsđl': 'lịch sử và địa lí', 'ls đl': 'lịch sử và địa lí', 'lịch sử địa lí': 'lịch sử và địa lí', 'hđtn': 'hoạt động trải nghiệm', 'gdtc': 'giáo dục thể chất', 'đđ': 'đạo đức', 'ân': 'âm nhạc', 'mt': 'mĩ thuật', 'cn': 'công nghệ', 'kh': 'khoa học', 'tin': 'tin học' };
+    // Môn tăng cường là môn riêng (TC Toán ≠ Toán)
+    let mTc = s.match(/^(?:tc|tăng cường)\s+(.+)$/);
+    if (mTc) return 'tăng cường ' + (vietTat[mTc[1]] || mTc[1]);
+    return vietTat[s] || s;
+};
+
 window.taoBangChuanDuyetGiaoAnGA = function(ga) {
     let tuanGa = parseInt(String(ga.tuan || '').replace(/\D/g, ''), 10) || 0;
     let tuanHT = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TUAN_HIEN_TAI)
@@ -3118,6 +3130,7 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
 
     let dsTietTkbGv = [];
     let tapSlot = new Set();
+    let monTkbTheoSlot = {};   // môn TKB tuần ở từng slot (mọi GV) để biết slot SĐB có bị TKB ghi môn khác không
 
     nguonChuan.forEach(d => {
         if (!d) return;
@@ -3129,6 +3142,11 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         let gvStr = String(d['Mã GV'] || d.maGv || '').trim();
         if (!mon || mon === '--' || mon === '---' || !gvStr || gvStr === '--' || gvStr === '---' || !lop) return;
 
+        {
+            let tlAll = tinhKeyThoiGian(d['Thứ'] || d.thu || '', d['Buổi'] || d.buoi || '', d['Tiết'] || d.tiet || '');
+            let kAll = `${lop}_${tlAll}`;
+            (monTkbTheoSlot[kAll] = monTkbTheoSlot[kAll] || []).push(mon);
+        }
         if (!window.khopDinhDanhGvChinhXacGA(gvStr, ga.maGV)) return;
 
         let thuVal = d['Thứ'] || d.thu || '';
@@ -3166,18 +3184,54 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         });
     }
 
+    // 2b. Sổ đầu bài là chuẩn: tiết SĐB ghi môn của GV (cùng lớp, môn GV dạy trong tuần) mà TKB tuần ghi môn khác/GV khác
+    //     -> vẫn tính là tiết phải soạn (VD SĐB: TC Toán, TKB tuần: AI do GV chuyên biệt) để phát hiện giáo án soạn sai môn
+    {
+        const chuanMonBS = window.chuanMonSoKhopGA || (m => String(m || '').trim().toLowerCase());
+        let monTheoLopGv = {};
+        dsTietTkbGv.forEach(it => { monTheoLopGv[`${it.lop}|${chuanMonBS(it.mon)}`] = it.mon; });
+        let ungVienSdb = {};
+        Object.keys(mapSdbTheoSlot).forEach(k => {
+            if (tapSlot.has(k)) return;
+            let s = mapSdbTheoSlot[k];
+            let lopS = String(s['Mã Lớp'] || '').trim().toUpperCase();
+            let monS = String(s['Môn Học'] || '').trim();
+            if (!lopS || !monS || monS === '--' || monS === '---') return;
+            let monGv = monTheoLopGv[`${lopS}|${chuanMonBS(monS)}`];
+            if (!monGv) return;
+            // TKB tuần ở slot này ghi CÙNG môn (do GV khác dạy, VD 2 GV cùng dạy Tiếng Việt) -> không phải tiết của GV này
+            let dsMonTkb = monTkbTheoSlot[k] || [];
+            const chuanDayDu = (m) => String(m || '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
+            if (dsMonTkb.some(m => chuanMonBS(m) === chuanMonBS(monS) || chuanDayDu(m) === chuanDayDu(monS))) return;
+            let buoiS = String(s['Buổi'] || '').trim().toLowerCase().normalize('NFC');
+            let tlS = k.slice(lopS.length + 1);
+            let kMon = `${lopS}|${chuanMonBS(monS)}`;
+            (ungVienSdb[kMon] = ungVienSdb[kMon] || []).push({ k: k,
+                item: { lop: lopS, mon: monGv, thu: s['Thứ'] || '',
+                    buoi: (buoiS === 'sáng' || buoiS === 'sang' || buoiS === 's') ? 'Sáng' : 'Chiều',
+                    tiet: String(s['Tiết'] || '').trim(), tlKey: tlS, tuSdb: true } });
+        });
+        // Đổi tiết trong tuần (SĐB ghi môn ở slot khác, slot TKB cũ SĐB ghi môn khác) -> số tiết không đổi, không cộng thêm.
+        // Chỉ bổ sung phần SĐB nhiều hơn: số slot SĐB mới - số slot TKB của GV mà SĐB đã ghi môn khác.
+        Object.keys(ungVienSdb).forEach(kMon => {
+            let lopM = kMon.split('|')[0];
+            let nDi = dsTietTkbGv.filter(it => !it.tuSdb && it.lop === lopM && `${it.lop}|${chuanMonBS(it.mon)}` === kMon && (() => {
+                let sCu = mapSdbTheoSlot[`${it.lop}_${it.tlKey}`];
+                return sCu && String(sCu['Môn Học'] || '').trim() && chuanMonBS(sCu['Môn Học']) !== chuanMonBS(it.mon);
+            })()).length;
+            ungVienSdb[kMon].slice(0, Math.max(0, ungVienSdb[kMon].length - nDi)).forEach(u => {
+                tapSlot.add(u.k);
+                dsTietTkbGv.push(u.item);
+            });
+        });
+        dsTietTkbGv.sort((a, b) => a.lop.localeCompare(b.lop, 'vi') || (Number(a.tlKey) - Number(b.tlKey)));
+    }
+
     let boDemTheoLop = {};
     let demTrongTuan = {};
     let tongHopMon = {};
     let danhSachTietChuan = [];
-    // Chuẩn hóa tên môn giống máy chủ (chuanHoaTenMonPpctChoAI_) để "TV" == "Tiếng Việt", "Địa lý" == "Địa lí"...
-    const chuanMonSoKhopGA = (ten) => {
-        let s = String(ten || '').replace(/[0-9\(\)]/g, '').trim().toLowerCase().normalize('NFC');
-        s = s.replace(/\s*&\s*/g, ' và ').replace(/\s*[-–]\s*/g, ' và ').replace(/\s+/g, ' ').trim();
-        s = s.replace(/địa lý/g, 'địa lí').replace(/mỹ thuật/g, 'mĩ thuật');
-        const vietTat = { 'tv': 'tiếng việt', 'toan': 'toán', 'ta': 'tiếng anh', 'tnxh': 'tự nhiên và xã hội', 'ls và đl': 'lịch sử và địa lí', 'lsđl': 'lịch sử và địa lí', 'ls đl': 'lịch sử và địa lí', 'lịch sử địa lí': 'lịch sử và địa lí', 'hđtn': 'hoạt động trải nghiệm', 'gdtc': 'giáo dục thể chất', 'đđ': 'đạo đức', 'ân': 'âm nhạc', 'mt': 'mĩ thuật', 'cn': 'công nghệ', 'kh': 'khoa học', 'tin': 'tin học' };
-        return vietTat[s] || s;
-    };
+    const chuanMonSoKhopGA = window.chuanMonSoKhopGA;
     const soTietDauGA = (v) => { let m = String(v || '').match(/\d+/); return m ? String(Number(m[0])) : ''; };
 
     dsTietTkbGv.forEach(item => {
@@ -3223,7 +3277,8 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
             tenBaiPPCT: tenBaiPpct,
             tenBaiSDB: tenBaiSdb,
             nguonBai: tenBaiSdb ? 'Sổ đầu bài' : 'PPCT',
-            tichHopPPCT: tichHopPpct
+            tichHopPPCT: tichHopPpct,
+            tuSdb: !!item.tuSdb
         });
     });
 
@@ -3338,7 +3393,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V13');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V20');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3352,7 +3407,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V13');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V20');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3360,7 +3415,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V13', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V20', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3642,7 +3697,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
                 yeuCauThem: yeuCauThem,
                 tepGiaoAnMau: window._tepGiaoAnMauAIGA || null
             })
-        }, 1, 150000);
+        }, 1, 200000);   // máy chủ tự dừng sau ~130 giây (gói Gemini miễn phí hay quá tải) nên luôn trả lời trước mốc này
 
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
@@ -3700,16 +3755,22 @@ window.taoNutGhimViTriTuVanBanGA = function(vanBan, viTriOpt, tuKhoaOpt, bangChu
     let mon = String(monOpt || '').trim();
     let tiet = String(tietOpt || '').replace(/\D/g, '');
 
+    // Nhãn tiết chuẩn kiểu mới: "Thứ 2 - Chiều - Tiết 2 - TC Toán (Tiết PPCT 23)"
+    let mNhanTiet = textAll.match(/Tiết\s*\d+(?:\s*\+\s*\d+)?\s*[-–]\s*([^()\-–]+?)\s*\(\s*Tiết\s*PPCT\s*(\d{1,3})\s*\)/i);
+    if (mNhanTiet) {
+        if (!mon || /^thứ\s/i.test(mon)) mon = mNhanTiet[1].trim();
+        if (!tiet) tiet = mNhanTiet[2];
+    }
     if (!mon && viTriOpt) {
         let mMon = String(viTriOpt).split(/[-–:(]/)[0].trim();
-        if (mMon && mMon.length <= 40) mon = mMon;
+        if (mMon && mMon.length <= 40 && !/^thứ\s/i.test(mMon)) mon = mMon;
     }
     if (!mon && textAll) {
         let mMonTxt = textAll.match(/\b(Tiếng Việt|Toán|Khoa học|Lịch sử và Địa lí|LS&ĐL|Tự nhiên và Xã hội|TNXH|Hoạt động trải nghiệm|HĐTN\d*|Đạo đức|Công nghệ|Tin học|Tiếng Anh|Âm nhạc|Mĩ thuật|Mỹ thuật|GDTC)\b/i);
         if (mMonTxt) mon = mMonTxt[1];
     }
     if (!tiet && textAll) {
-        let mTiet = textAll.match(/(?:Tiết\s*(?:PPCT)?|PPCT|\bT)\s*(\d{1,3})\b/i);
+        let mTiet = textAll.match(/Tiết\s*PPCT\s*(\d{1,3})\b/i) || textAll.match(/(?:Tiết\s*(?:PPCT)?|PPCT|\bT)\s*(\d{1,3})\b/i);
         if (mTiet) tiet = mTiet[1];
     }
     let trang = '';
@@ -3771,7 +3832,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `<ul class="mt-1 space-y-1 text-[11px]">${dsLechBaiShow.map((x, idx) => {
             let tkRawTb = x.tu_khoa_tim || x.ten_bai_giao_an || x.ten_bai_ppct || x.mon || '';
             let btn = window.taoNutGhimViTriTuVanBanGA(x.ket_luan || '', `${x.mon || ''} (T${x.tiet_ppct || ''})`, tkRawTb, bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950', x.mon || '', x.tiet_ppct || '');
-            return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="lech_bai" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt"><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"</span>${btn}</div></li>`;
+            return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="lech_bai" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt"><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"${x.ket_luan ? ` — <span class="text-rose-800">${x.ket_luan}</span>` : ''}</span>${btn}</div></li>`;
         }).join('')}</ul>`
         : '';
 
@@ -3807,6 +3868,23 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
                 }
                 return `<li class="pl-4 list-disc list-inside">${noiDungHtml}${btn}</li>`;
             }).join('')}</ul>`;
+            // Bổ sung các tiết tích hợp có trong PPCT nhưng AI không trả chi tiết -> vẫn hiện đủ kèm nút Tới vị trí
+            const soTietTH = (v) => { let m = String(v || '').match(/\d+/); return m ? String(Number(m[0])) : ''; };
+            const daCoTH = th.chi_tiet.filter(Boolean).map(x => ({ mon: window.chuanMonSoKhopGA(x.mon), tiet: soTietTH(x.tiet_ppct) }));
+            let dsThieuTH = dsTichHopChuan.filter(x => {
+                let m = window.chuanMonSoKhopGA(x.mon), t = soTietTH(x.tietPPCT);
+                return !daCoTH.some(d => d.mon === m && (!d.tiet || !t || d.tiet === t));
+            });
+            if (dsThieuTH.length > 0) {
+                thChiTiet += `<ul class="mt-1 space-y-1 text-[11px]">${dsThieuTH.map(x => {
+                    let tkRaw = window.timTuKhoaThucTeChoMucGA(x.mon, x.tietPPCT, x.tenBaiChuan || x.tenBaiPPCT || '', x.tichHopPPCT || '', bangChuan);
+                    let tk = String(tkRaw || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    let monArg = String(x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    let tietArg = String(x.tietPPCT || '').replace(/\D/g, '');
+                    let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 bg-amber-200 hover:bg-amber-300 text-amber-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí tiết này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
+                    return `<li class="pl-4 list-disc list-inside"><b>${x.mon} (T${x.tietPPCT})</b> — PPCT: "<i>${x.tichHopPPCT}</i>" → <span class="text-amber-700 font-bold">AI chưa trả chi tiết, vui lòng kiểm tra trực tiếp</span>${btn}</li>`;
+                }).join('')}</ul>`;
+            }
         } else if (dsTichHopChuan.length > 0) {
             thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsTichHopChuan.map(x => {
                 let tkRaw = window.timTuKhoaThucTeChoMucGA(x.mon, x.tietPPCT, x.tenBaiChuan || x.tenBaiPPCT || '', x.tichHopPPCT || '', bangChuan);
@@ -3846,6 +3924,29 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     if (sp.muc_tieu_va_hoat_dong) {
         spChiTietParts.push(`<div><b>• Mục tiêu ↔ Hoạt động (Phù hợp – Rõ ràng – Đáp ứng mục tiêu):</b> ${sp.muc_tieu_va_hoat_dong}</div>`);
     }
+    // Đánh giá từng tiết: mục tiêu (I) có hoạt động (III) tương ứng hay chưa
+    const escDG = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let dsDGTiet = Array.isArray(kq.danh_gia_tung_tiet) ? kq.danh_gia_tung_tiet.filter(Boolean) : [];
+    if (dsDGTiet.length > 0) {
+        let soDat = dsDGTiet.filter(x => x.dat !== false && !x.chua_danh_gia).length;
+        let soChuaDG = dsDGTiet.filter(x => x.chua_danh_gia && x.dat !== false).length;
+        let dongDG = dsDGTiet.map(x => {
+            let ok = x.dat !== false;
+            let ghiChu = [];
+            if (Array.isArray(x.thieu_muc) && x.thieu_muc.length) ghiChu.push(`<span class="text-rose-700">Thiếu mục: ${escDG(x.thieu_muc.join(', '))}</span>`);
+            if (Array.isArray(x.y_chua_co_hoat_dong) && x.y_chua_co_hoat_dong.length) ghiChu.push(`<span class="text-rose-700">Mục tiêu chưa có hoạt động: ${escDG(x.y_chua_co_hoat_dong.join('; '))}</span>`);
+            if (x.nhan_xet) ghiChu.push(escDG(x.nhan_xet));
+            let btn = (!ok && x.tu_khoa_tim) ? window.taoNutGhimViTriTuVanBanGA(x.nhan_xet || '', x.vi_tri || '', x.tu_khoa_tim, bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950') : '';
+            if (ok && x.chua_danh_gia) ghiChu.push('<span class="text-slate-400">AI chưa đánh giá tiết này (bấm ↻ Chạy lại nếu cần)</span>');
+            return `<tr class="${ok ? '' : 'bg-rose-50'}"><td class="border px-1 text-center">${!ok ? '❌' : (x.chua_danh_gia ? '⚪' : '✅')}</td><td class="border px-1 whitespace-nowrap">${escDG(x.vi_tri || x.ma)}</td><td class="border px-1">${ghiChu.join('<br>')}${btn}</td></tr>`;
+        }).join('');
+        spChiTietParts.push(`<details ${soDat < dsDGTiet.length ? 'open' : ''}><summary class="cursor-pointer"><b>• Mục tiêu → Hoạt động từng tiết:</b> đạt ${soDat}/${dsDGTiet.length} tiết${soChuaDG ? ` (${soChuaDG} tiết AI chưa đánh giá)` : ''}</summary>
+            <div class="mt-1 overflow-x-auto"><table class="w-full text-[10px] border-collapse"><tbody>${dongDG}</tbody></table></div></details>`);
+    }
+    if (sp.van_phong && (sp.van_phong.nhan_xet || sp.van_phong.so_loi)) {
+        let vpDat = sp.van_phong.dat !== false;
+        spChiTietParts.push(`<div><b>• Văn phong sư phạm:</b> <span class="${vpDat ? 'text-emerald-700' : 'text-rose-700'} font-bold">${vpDat ? 'Đạt' : 'Cần chỉnh sửa'}</span> — ${escDG(sp.van_phong.nhan_xet || '')}${sp.van_phong.so_loi ? ` <i>(${sp.van_phong.so_loi} câu cần viết lại, xem mục Nhắc nhở có nhãn [Văn phong])</i>` : ''}</div>`);
+    }
     if (sp.doi_chieu_giao_an_mau) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
@@ -3854,8 +3955,9 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
             if (d && typeof d === 'object') {
                 let vtD = d.vi_tri ? `<b>${d.vi_tri}:</b> ` : '';
                 let ndD = d.noi_dung || d.mo_ta || '';
-                let btnD = window.taoNutGhimViTriTuVanBanGA(ndD, d.vi_tri || '', d.tu_khoa_tim || '', bangChuan, 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
-                return `<li>${vtD}${ndD || JSON.stringify(d)}${btnD}</li>`;
+                let laSaiMon = /^soạn sai môn/i.test(ndD);
+                let btnD = window.taoNutGhimViTriTuVanBanGA(ndD, d.vi_tri || '', d.tu_khoa_tim || '', bangChuan, laSaiMon ? 'bg-rose-200 hover:bg-rose-300 text-rose-950' : 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
+                return laSaiMon ? `<li class="text-rose-800 font-bold">${vtD}${ndD}${btnD}</li>` : `<li>${vtD}${ndD || JSON.stringify(d)}${btnD}</li>`;
             }
             let btnDStr = window.taoNutGhimViTriTuVanBanGA(String(d || ''), '', '', bangChuan, 'bg-emerald-200 hover:bg-emerald-300 text-emerald-950');
             return `<li>${d}${btnDStr}</li>`;
@@ -3886,14 +3988,35 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `<div class="p-2 rounded border bg-blue-50 border-blue-200 text-blue-950"><div class="font-extrabold">🔎 Yêu cầu khác:</div><div class="mt-0.5 text-[11px] whitespace-pre-wrap">${kq.yeu_cau_khac}</div></div>`
         : '';
 
+    // Bảng dữ liệu chuẩn hệ thống đã dùng (TKB -> SĐB -> PPCT) để người duyệt kiểm chứng trước khi tin kết quả AI
+    const escBC = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let dsBC = (bangChuan && Array.isArray(bangChuan.danhSachTietChuan)) ? bangChuan.danhSachTietChuan.filter(Boolean) : [];
+    let htmlBangChuan = dsBC.length > 0
+        ? `<details class="p-2 rounded border bg-slate-50 border-slate-200 text-slate-800"><summary class="font-extrabold text-[11px] cursor-pointer">🗂️ Dữ liệu chuẩn đã dùng (${dsBC.length} tiết: TKB → Sổ đầu bài → PPCT)</summary>
+            <div class="mt-1 overflow-x-auto"><table class="w-full text-[10px] border-collapse">
+            <thead><tr class="bg-slate-200"><th class="border px-1">Lớp</th><th class="border px-1">Thứ/Buổi/Tiết</th><th class="border px-1">Môn</th><th class="border px-1">Tiết PPCT</th><th class="border px-1">Tên bài</th><th class="border px-1">Tích hợp (sheet PPCT)</th><th class="border px-1">Trong giáo án (máy đối chiếu)</th></tr></thead>
+            <tbody>${dsBC.map(x => `<tr><td class="border px-1">${escBC(x.lop)}</td><td class="border px-1 whitespace-nowrap">${escBC(x.thu)} ${escBC(x.buoi)} T${escBC(x.tietTkb)}${x.tuSdb ? '<div class="text-rose-700 whitespace-normal">Theo Sổ đầu bài (TKB tuần ghi môn/GV khác)</div>' : ''}</td><td class="border px-1">${escBC(x.mon)}</td>` +
+                `<td class="border px-1 text-center font-bold">${escBC(x.tietPPCT)}<div class="font-normal ${String(x.nguonTiet || '').indexOf('Tự tính') === 0 ? 'text-amber-700' : 'text-slate-500'}">${escBC(x.nguonTiet || '')}</div></td>` +
+                `<td class="border px-1">${escBC(x.tenBaiChuan)}${x.canhBaoSdb ? `<div class="text-rose-700">${escBC(x.canhBaoSdb)}</div>` : ''}${x.khopPPCT === false ? '<div class="text-rose-700">Không tìm thấy dòng PPCT</div>' : ''}</td>` +
+                `<td class="border px-1 italic">${escBC(x.tichHopPPCT)}</td>` +
+                `<td class="border px-1">${!x.ga ? '<span class="text-slate-400">—</span>' : (!x.ga.timThay && x.ga.doiMon
+                    ? `<b class="text-rose-700">Soạn sai môn: giáo án ghi ${escBC(x.ga.doiMon)} (GV khác soạn)</b><div class="text-rose-700">Thiếu bài soạn ${escBC(x.mon || '')} theo Sổ đầu bài</div>`
+                    : !x.ga.timThay
+                    ? `<b class="text-rose-700">Không có bài soạn</b>${x.ga.monKhacTaiViTri ? `<div class="text-rose-700">Vị trí này ghi: ${escBC(x.ga.monKhacTaiViTri)}</div>` : ''}`
+                    : `<b class="${x.ga.lech ? 'text-rose-700' : 'text-emerald-700'}">${x.ga.lech ? 'Lệch tên bài/tiết' : 'Có bài soạn'}</b>${x.ga.soPPCT ? ` · TIẾT ${escBC(x.ga.soPPCT)}` : ''}${x.ga.tiLeTen !== null && x.ga.tiLeTen !== undefined ? ` · khớp tên ${Math.round(x.ga.tiLeTen * 100)}%` : ''}` +
+                      `<div class="text-slate-600">${escBC(x.ga.dauBai)}</div>` +
+                      (x.ga.tichHop ? `<div class="${x.ga.tichHop.mucTieu >= 0.5 && x.ga.tichHop.hoatDong >= 0.5 ? 'text-emerald-700' : 'text-amber-700'}">Tích hợp: mục tiêu ${Math.round(x.ga.tichHop.mucTieu * 100)}%, hoạt động ${Math.round(x.ga.tichHop.hoatDong * 100)}%</div>` : ''))}</td></tr>`).join('')}</tbody></table></div></details>`
+        : '';
+
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML =
-        renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : (dt.tong_phan_cong ?? '?')})`, dtDat, dtTomTat, dtChiTiet) +
+        renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(() => { const tg = (bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : dt.tong_phan_cong; const dm = Number(dt.tong_sai_mon) || 0; return tg === undefined ? '?' : (dm ? tg + `, ${dm} tiết soạn sai môn` : tg); })()})`, dtDat, dtTomTat, dtChiTiet) +
         renderThe('2. Tên bài theo SĐB / PPCT', tbDat, tbTomTat, tbChiTiet) +
         renderThe('3. Nội dung tích hợp', thDat, thTomTat, thChiTiet) +
         htmlMuc4 +
         htmlLoiNho +
         htmlYeuCauKhac +
+        htmlBangChuan +
         `<div id="thanhChonLoiAiGA" class="hidden flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-100 border border-slate-200 text-[11px]">
             <span id="demLoiAiDaChonGA" class="font-bold text-slate-700"></span>
             <div class="flex items-center gap-1.5">
@@ -4126,7 +4249,7 @@ window.apDungKetQuaAiVaoGopYGA = function() {
         if (tomTatTenBai || dsLechBaiApply.length > 0) {
             let dong = `${sttMuc++}. Tên bài (SĐB / PPCT): ${tomTatTenBai || ''}`.trim();
             if (dsLechBaiApply.length > 0) {
-                dong += '\n' + dsLechBaiApply.map(x => `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`).join('\n');
+                dong += '\n' + dsLechBaiApply.map(x => /^SOẠN SAI MÔN/i.test(x.ket_luan || '') ? `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): ${x.ket_luan}` : `   - ${x.mon || ''} (T${x.tiet_ppct || ''}): "${x.ten_bai_giao_an || ''}" ≠ "${x.ten_bai_ppct || ''}"`).join('\n');
             }
             cacMuc.push(dong);
         }
@@ -4149,6 +4272,17 @@ window.apDungKetQuaAiVaoGopYGA = function() {
         }
         if (kq.danh_gia_su_pham?.muc_tieu_va_hoat_dong) {
             spLines.push(`   - Mục tiêu – Hoạt động: ${kq.danh_gia_su_pham.muc_tieu_va_hoat_dong}`);
+        }
+        let dsTietChuaDatApply = Array.isArray(kq.danh_gia_tung_tiet) ? kq.danh_gia_tung_tiet.filter(x => x && x.dat === false) : [];
+        dsTietChuaDatApply.forEach(x => {
+            let ly = [];
+            if (Array.isArray(x.thieu_muc) && x.thieu_muc.length) ly.push('thiếu mục ' + x.thieu_muc.join(', '));
+            if (Array.isArray(x.y_chua_co_hoat_dong) && x.y_chua_co_hoat_dong.length) ly.push('mục tiêu chưa có hoạt động: ' + x.y_chua_co_hoat_dong.join('; '));
+            if (x.nhan_xet) ly.push(x.nhan_xet);
+            spLines.push(`     + ${x.vi_tri || x.ma}: ${ly.join('; ')}`);
+        });
+        if (kq.danh_gia_su_pham?.van_phong?.nhan_xet) {
+            spLines.push(`   - Văn phong: ${kq.danh_gia_su_pham.van_phong.nhan_xet}`);
         }
         if (kq.danh_gia_su_pham?.doi_chieu_giao_an_mau) {
             spLines.push(`   - Đối chiếu giáo án mẫu: ${kq.danh_gia_su_pham.doi_chieu_giao_an_mau}`);
@@ -4297,6 +4431,15 @@ window.timViTriNeoThongMinhGA = function(noiDungMoi, anchor) {
     return { trangThai: 'khong_tim_thay', tuKhoaNhay: tk };
 };
 
+// Tách môn + Tiết PPCT từ nhãn vị trí của mốc lỗi (VD "TC Toán (Tiết 23)") để nút nhảy kiểm tra được tiết có trong giáo án không
+window.thamSoMonTietTuViTriGA = function(viTri) {
+    let m = String(viTri || '').match(/^\s*(.+?)\s*\(\s*(?:Tiết|T)\s*(?:PPCT\s*)?(\d{1,3})\s*\)/i);
+    if (!m) return ['', ''];
+    let monTach = m[1].split(/\s+[-–]\s+/).pop().trim();   // "Thứ 2 - Chiều - Tiết 2 - TC Toán" -> "TC Toán"
+    if (/^(thứ|tiết)\s/i.test(monTach)) return ['', ''];
+    return [monTach.replace(/'/g, "\\'").replace(/"/g, '&quot;'), m[2]];
+};
+
 window._neoLoiVuaTaoTheoIdGA = window._neoLoiVuaTaoTheoIdGA || {};
 window.luuNeoLichSuLoiGA = function(ga, kq, noiDungGiaoAn) {
     if (!ga || !kq) return;
@@ -4389,7 +4532,7 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
             </div>
             <div class="mt-0.5 text-[11px] text-slate-700">${anchor.noi_dung}</div>
             ${doanMoiHtml}
-            ${tkNhay ? `<button type="button" onclick="nhayToiViTriAiChiRaGA('${tkNhay}')" class="mt-1 px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded font-bold text-[10px] cursor-pointer">📍 Tới vị trí kiểm tra</button>` : ''}
+            ${tkNhay ? `<button type="button" onclick="nhayToiViTriAiChiRaGA('${tkNhay}', '${window.thamSoMonTietTuViTriGA(anchor.vi_tri)[0]}', '${window.thamSoMonTietTuViTriGA(anchor.vi_tri)[1]}')" class="mt-1 px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded font-bold text-[10px] cursor-pointer">📍 Tới vị trí kiểm tra</button>` : ''}
         </li>`;
     }).join('');
 
@@ -4407,7 +4550,8 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
                 ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
                 : 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300');
         if (tk) {
-            chipsPdf.push(`<button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}')" class="px-2 py-0.5 rounded border font-bold text-[10.5px] cursor-pointer ${clsChip}">${icon} ${anchor.vi_tri || ('Lỗi ' + (i + 1))}</button>`);
+            let [monChip, tietChip] = window.thamSoMonTietTuViTriGA(anchor.vi_tri);
+            chipsPdf.push(`<button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monChip}', '${tietChip}')" class="px-2 py-0.5 rounded border font-bold text-[10.5px] cursor-pointer ${clsChip}">${icon} ${anchor.vi_tri || ('Lỗi ' + (i + 1))}</button>`);
         }
     });
 
@@ -4428,8 +4572,91 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
         </div>`;
 };
 
+// Kiểm tra một tiết (môn + Tiết PPCT) có trong văn bản giáo án hay không.
+// Giáo án thường trình bày: "Tiết N <Môn>" (tiết trong buổi) -> dòng "TIẾT <số PPCT>: <tên bài>".
+// Trả về: { trangThai: 'co', tuKhoa } | { trangThai: 'khong' } | { trangThai: 'khong_ro' } (không đủ dấu hiệu để kết luận)
+window.kiemTraTietCoTrongGiaoAnGA = function(vanBan, mon, tiet) {
+    let tietSo = String(tiet || '').match(/\d+/);
+    tietSo = tietSo ? String(Number(tietSo[0])) : '';
+    let monKey = window.chuanMonSoKhopGA ? window.chuanMonSoKhopGA(mon) : String(mon || '').toLowerCase();
+    if (!vanBan || !tietSo || !monKey) return { trangThai: 'khong_ro' };
+    const DS_MON = ['tiếng việt', 'toán', 'hoạt động trải nghiệm', 'đạo đức', 'tự nhiên và xã hội', 'khoa học', 'lịch sử và địa lí', 'công nghệ', 'tin học', 'tiếng anh', 'âm nhạc', 'mĩ thuật', 'giáo dục thể chất', 'ai', 'trí tuệ nhân tạo'];
+    const chuanMonDong = (txt) => {
+        let t = String(txt || '').normalize('NFC').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[:\-–.\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+        let mSau = t.match(/^(.+?)\s+tăng cường$/);           // "Tiếng Việt Tăng cường" -> "tăng cường tiếng việt"
+        if (mSau) t = 'tăng cường ' + mSau[1];
+        let k = window.chuanMonSoKhopGA ? window.chuanMonSoKhopGA(t) : t;
+        if (/^trí tuệ nhân tạo/.test(k)) k = 'ai';
+        let goc = k.replace(/^tăng cường /, '');
+        return DS_MON.indexOf(goc) !== -1 ? k : '';
+    };
+    let lines = String(vanBan).split(/\r?\n/);
+    let monHienTai = '';
+    let soTieuDe = 0, coKhoiMon = false;
+    let soKhoiMon = 0, soKhoiMonCoSo = 0, khoiHienTaiCoSo = false;
+    let soTheoMon = new Set();
+    let dongTimThay = '';
+    for (let i = 0; i < lines.length; i++) {
+        let ln = lines[i].trim();
+        if (!ln) continue;
+        let mTd = ln.match(/^tiết\s*(\d{1,2})(?:\s*\+\s*\d{1,2})*\s*[:.\-–\t ]\s*(.+)$/i);
+        let monTd = mTd ? chuanMonDong(mTd[2]) : '';
+        if (mTd && monTd) {                                    // Dòng tiêu đề tiết trong buổi: "Tiết 2: TOÁN"
+            soTieuDe++;
+            monHienTai = monTd;
+            khoiHienTaiCoSo = false;
+            if (monTd === monKey) { coKhoiMon = true; soKhoiMon++; }
+            continue;
+        }
+        let mPpct = ln.match(/^tiết\s*(\d{1,3}(?:\s*[+,&\-–]\s*\d{1,3})*)\s*[:.\-–]/i);
+        if (mPpct && monHienTai === monKey) {                  // Dòng "TIẾT 24: <tên bài>" ngay trong khối của môn
+            let dsSo = (mPpct[1].match(/\d+/g) || []).map(n => Number(n));
+            if (dsSo.length === 2 && /[-–]/.test(mPpct[1]) && dsSo[1] > dsSo[0] && dsSo[1] - dsSo[0] < 10) {
+                for (let n = dsSo[0] + 1; n < dsSo[1]; n++) dsSo.push(n);
+            }
+            dsSo.forEach(n => soTheoMon.add(String(n)));
+            if (!khoiHienTaiCoSo) { khoiHienTaiCoSo = true; soKhoiMonCoSo++; }
+            if (!dongTimThay && dsSo.map(String).indexOf(tietSo) !== -1) dongTimThay = ln;
+        }
+    }
+    if (dongTimThay) return { trangThai: 'co', tuKhoa: dongTimThay.split(/\s+/).slice(0, 7).join(' ') };
+    // Chỉ kết luận "không có" khi: có khung tiết rõ ràng và (không có khối nào của môn, hoặc MỌI khối của môn đều ghi số Tiết PPCT)
+    if (soTieuDe >= 3 && (!coKhoiMon || (soKhoiMon > 0 && soKhoiMonCoSo === soKhoiMon))) return { trangThai: 'khong' };
+    return { trangThai: 'khong_ro' };
+};
+
+window.hienThongBaoNhanhGA = function(noiDung) {
+    let el = document.getElementById('thongBaoNhanhGA');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'thongBaoNhanhGA';
+        el.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-[9999] max-w-md px-4 py-2.5 rounded-lg shadow-lg bg-amber-100 border border-amber-400 text-amber-950 text-sm font-bold transition-opacity';
+        document.body.appendChild(el);
+    }
+    el.textContent = noiDung;
+    el.style.opacity = '1';
+    clearTimeout(window._hetGioThongBaoNhanhGA);
+    window._hetGioThongBaoNhanhGA = setTimeout(() => { el.style.opacity = '0'; }, 4000);
+};
+
 window.nhayToiViTriAiChiRaGA = async function(tuKhoa, monOpt = '', tietOpt = '', trangOpt = '') {
     if (!tuKhoa && !monOpt && !tietOpt && !trangOpt) return;
+    // Tiết cần tìm không có trong giáo án -> báo rõ, không nhảy tới tiết khác cùng môn
+    if (monOpt && tietOpt) {
+        try {
+            let gaDangXem = (window.duLieuGiaoAnToanCuc || []).find(x => x.id === window._giaoAnDangDuyetIdGA);
+            let vanBanGA = gaDangXem ? window.trichXuatTextGiaoAnChoAIGA(gaDangXem.fileId) : '';
+            // Từ khóa AI/máy chủ đưa ra có thật trong giáo án -> nhảy thẳng tới đúng chỗ đó (VD đúng từ sai chính tả), không thay bằng tiêu đề tiết
+            const chuanTK = (t) => String(t || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+            if (tuKhoa && chuanTK(tuKhoa).length >= 4 && chuanTK(vanBanGA).indexOf(chuanTK(tuKhoa)) !== -1) throw 'giu_tu_khoa';
+            let kqKiem = window.kiemTraTietCoTrongGiaoAnGA(vanBanGA, monOpt, tietOpt);
+            if (kqKiem.trangThai === 'khong') {
+                window.hienThongBaoNhanhGA(`Không tìm thấy ${monOpt} (Tiết PPCT ${String(tietOpt).replace(/\D/g, '')}) trong giáo án`);
+                return;
+            }
+            if (kqKiem.trangThai === 'co' && kqKiem.tuKhoa) tuKhoa = kqKiem.tuKhoa;
+        } catch (eKiem) {}
+    }
     window._nguCanhNhayViTriGA = {
         mon: monOpt || '',
         tiet: String(tietOpt || '').replace(/\D/g, ''),

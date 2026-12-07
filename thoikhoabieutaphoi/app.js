@@ -219,6 +219,20 @@ window.luuCacheDaTuanTKB = function(tuan, nguonTruyXuat, dsTiet, daXacThucMayChu
     } catch (e) {}
 };
 
+// TKB cố định luân phiên: tuần chẵn dùng sheet TKB_CoDinh_Chan (nếu có), tuần lẻ dùng TKB_CoDinh.
+// Mẫu TKB cố định trong bộ nhớ đệm được tách theo chẵn/lẻ để tuần tương lai hiển thị đúng khung của tuần đó.
+window.laTuanChanTKB = function(tuan) {
+    let t = parseInt(String(tuan || '').replace(/\D/g, ''), 10) || 0;
+    return t > 0 && t % 2 === 0;
+};
+window.khoaMauCoDinhTKB = function(namHoc, tuan) {
+    return `${namHoc}_TKB_CoDinh_TEMPLATE_${window.laTuanChanTKB(tuan) ? 'CHAN' : 'LE'}`;
+};
+window.nhanTkbCoDinhTheoTuan = function(tuan) {
+    let coChanLe = typeof thongSoHocVu !== 'undefined' && thongSoHocVu && thongSoHocVu.TKB_CHAN_LE === true;
+    return coChanLe ? (window.laTuanChanTKB(tuan) ? 'TKB cố định tuần chẵn' : 'TKB cố định tuần lẻ') : 'TKB cố định';
+};
+
 // Sàng lọc dữ liệu TKB của một tuần từ tất cả các nguồn đã có sẵn trong RAM & Storage (Bao gồm cả kho DATA_TKB của Sổ đầu bài)
 window.sangLocTkbTuanDaCo = function(tuanMucTieu, nguonTruyXuat) {
     window.khoiPhucCacheDaTuanTKB();
@@ -359,7 +373,7 @@ window.sangLocTkbTuanDaCo = function(tuanMucTieu, nguonTruyXuat) {
 
     // 4. Nếu là tuần tương lai (TKB_CoDinh), kiểm tra xem đã có mẫu TKB_CoDinh trong bộ nhớ chưa
     if (nguon === 'TKB_CoDinh') {
-        let khoaMauCoDinh = `${namHoc}_TKB_CoDinh_TEMPLATE`;
+        let khoaMauCoDinh = window.khoaMauCoDinhTKB(namHoc, tuanSo);
         if (window.boNhoTkbTheoTuan[khoaMauCoDinh] && Array.isArray(window.boNhoTkbTheoTuan[khoaMauCoDinh]) && window.boNhoTkbTheoTuan[khoaMauCoDinh].length > 0) {
             let dsClone = window.boNhoTkbTheoTuan[khoaMauCoDinh].map(t => ({
                 ...t,
@@ -1099,7 +1113,7 @@ async function taiDuLieuTKB(coCache = false, nguonTruyXuat = 'TKB_HIEN_TAI', epD
     }
 
     khoaTaiTKB = true;
-    let nhanNguon = nguonTruyXuat === 'DATA_TKB' ? 'Dữ liệu quá khứ' : (nguonTruyXuat === 'TKB_CoDinh' ? 'Dự kiến cố định' : 'Hệ thống hiện tại');
+    let nhanNguon = nguonTruyXuat === 'DATA_TKB' ? 'Dữ liệu quá khứ' : (nguonTruyXuat === 'TKB_CoDinh' ? ('Dự kiến – ' + window.nhanTkbCoDinhTheoTuan(tuanMucTieu)) : 'Hệ thống hiện tại');
 
     if (!coCache) {
         vungHienThi.innerHTML = `<tr><td class="text-center text-blue-600 font-bold py-10 reactbits-fade-in text-lg" style="font-family:'Times New Roman',Times,serif;"><div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>Đang tải TKB Tuần ${tuanMucTieu} từ [${nhanNguon}]...</td></tr>`;
@@ -1131,7 +1145,7 @@ async function taiDuLieuTKB(coCache = false, nguonTruyXuat = 'TKB_HIEN_TAI', epD
                 window.luuCacheDaTuanTKB(tuanMucTieu, nguonTruyXuat, duLieu, true);
                 if (nguonTruyXuat === 'TKB_CoDinh') {
                     let namHoc = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.NAM_HOC) ? String(thongSoHocVu.NAM_HOC).trim() : '';
-                    let khoaMau = `${namHoc}_TKB_CoDinh_TEMPLATE`;
+                    let khoaMau = window.khoaMauCoDinhTKB(namHoc, tuanMucTieu);
                     window.boNhoTkbTheoTuan[khoaMau] = duLieu;
                     window.tapTuanTkbDaXacThucPhien.add(khoaMau);
                 }
@@ -2976,7 +2990,22 @@ async function luuDuLieu(event, loaiLuu, tuDongLuu = false) {
     }
     
     if (!tuDongLuu) {
-        if (loaiLuu === 'codinh') { if (!confirm("CẢNH BÁO: Thao tác này sẽ ghi đè toàn bộ TKB hiện tại làm TKB Gốc Cố Định cho toàn trường. Bấm OK để tiếp tục.")) return; }
+        if (loaiLuu === 'codinh') {
+            let goiY = window.laTuanChanTKB(tuanDangXem) ? '2' : '1';
+            let chon = prompt(
+                `LƯU TKB ĐANG HIỂN THỊ (Tuần ${tuanDangXem}) LÀM TKB CỐ ĐỊNH CHO TOÀN TRƯỜNG.\n\n` +
+                `Chọn loại TKB cố định (nhập số):\n` +
+                `  1 = TKB TUẦN LẺ (Tuần 1, 3, 5, ...)\n` +
+                `  2 = TKB TUẦN CHẴN (Tuần 2, 4, 6, ...)\n` +
+                `  3 = DÙNG CHUNG mọi tuần (tắt luân phiên chẵn/lẻ)\n\n` +
+                `Khi đã có TKB tuần chẵn, bấm [Tuần mới] sẽ tự lấy đúng TKB theo tuần chẵn/lẻ. Tiết PPCT và tên bài vẫn tịnh tiến như cũ.`, goiY);
+            if (chon === null) return;
+            chon = String(chon).trim();
+            if (!['1', '2', '3'].includes(chon)) { alert('Chỉ nhập 1, 2 hoặc 3.'); return; }
+            window._loaiCoDinhDangLuu = chon === '2' ? 'chan' : (chon === '3' ? 'chung' : 'le');
+            let tenLoai = chon === '2' ? 'TUẦN CHẴN' : (chon === '3' ? 'DÙNG CHUNG (tắt luân phiên)' : 'TUẦN LẺ');
+            if (!confirm(`CẢNH BÁO: Ghi đè TKB cố định ${tenLoai} của toàn trường bằng TKB đang hiển thị. Bấm OK để tiếp tục.`)) return;
+        }
         if (loaiLuu === 'tuan') { if (!confirm(`Xác nhận: Gán và lưu toàn bộ dữ liệu trên lưới (Tuần ${tuanDangXem} kèm thời gian) vào Thời khóa biểu hiện tại trên máy chủ?`)) return; }
     }
     if (loaiLuu === 'tuan' || loaiLuu === 'khoiphuc') {
@@ -3082,7 +3111,7 @@ async function luuDuLieu(event, loaiLuu, tuDongLuu = false) {
 
         const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { 
             method: 'POST', 
-            body: JSON.stringify({ thaoTac: 'luuDuLieu', loaiLuu: loaiLuu, tuan: tuanDangXem, ngayDauTuan: ngayDauTuanUI, duLieu: dsTietLuoi }) 
+            body: JSON.stringify({ thaoTac: 'luuDuLieu', loaiLuu: loaiLuu, loaiCoDinh: (loaiLuu === 'codinh' ? (window._loaiCoDinhDangLuu || 'le') : undefined), tuan: tuanDangXem, ngayDauTuan: ngayDauTuanUI, duLieu: dsTietLuoi }) 
         });
         const ketQua = await phanHoi.json();
         
@@ -3121,10 +3150,24 @@ async function luuDuLieu(event, loaiLuu, tuDongLuu = false) {
                     window.luuCacheDaTuanTKB(tuanDangXem, 'DATA_TKB', dsTietLuoi, true);
                 } else if (loaiLuu === 'codinh') {
                     let namHoc = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.NAM_HOC) ? String(thongSoHocVu.NAM_HOC).trim() : '';
-                    let khoaMau = `${namHoc}_TKB_CoDinh_TEMPLATE`;
-                    window.boNhoTkbTheoTuan[khoaMau] = dsTietLuoi;
-                    window.tapTuanTkbDaXacThucPhien.add(khoaMau);
-                    window.luuCacheDaTuanTKB(tuanDangXem, 'TKB_CoDinh', dsTietLuoi, true);
+                    let loaiCD = window._loaiCoDinhDangLuu || 'le';
+                    if (typeof thongSoHocVu !== 'undefined') thongSoHocVu.TKB_CHAN_LE = (ketQua.tkbChanLe === true);
+                    // Xóa mẫu cũ + cache các tuần tương lai đã dựng từ mẫu cũ, rồi gán mẫu mới đúng loại
+                    Object.keys(window.boNhoTkbTheoTuan || {}).forEach(k => {
+                        if (k.indexOf('_TKB_CoDinh_') !== -1) { delete window.boNhoTkbTheoTuan[k]; window.tapTuanTkbDaXacThucPhien.delete(k); }
+                    });
+                    if (loaiCD === 'chan') window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_CHAN`] = dsTietLuoi;
+                    else {
+                        window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_LE`] = dsTietLuoi;
+                        if (loaiCD === 'chung') window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_CHAN`] = dsTietLuoi;
+                    }
+                    window._loaiCoDinhDangLuu = null;
+                    try {
+                        let kCacheCD = window.layKhoaCachLy('SmartTKB_CacheDaTuan_V2');
+                        let strCD = JSON.stringify(window.boNhoTkbTheoTuan);
+                        try { sessionStorage.setItem(kCacheCD, strCD); } catch (e1) {}
+                        try { localStorage.setItem(kCacheCD, strCD); } catch (e2) {}
+                    } catch (eCD) {}
                 }
 
                 document.querySelectorAll('td[data-thaydoi="true"]').forEach(td => {
@@ -4449,10 +4492,23 @@ async function thucThiChuyenTuanTiepTheo(event) {
     let canhBao = `⛔ XÁC NHẬN CHUYỂN TUẦN ${tuanMoi}:\n\n` +
                   `Hệ thống sẽ thực hiện:\n` +
                   `1. Lưu trữ an toàn toàn bộ dữ liệu Tuần ${tuanHeThong} vào lịch sử (DATA_TKB).\n` +
-                  `2. Chép toàn bộ TKB chuẩn từ TKB Cố Định sang Tuần ${tuanMoi} (TKB_HIEN_TAI).\n` +
+                  `2. Chép toàn bộ TKB chuẩn từ ${window.nhanTkbCoDinhTheoTuan(tuanMoi).replace('TKB cố định', 'TKB Cố Định')} sang Tuần ${tuanMoi} (TKB_HIEN_TAI).\n` +
                   `3. Tự động chuyển tiết AI về TC Toán / TC TV đối với các lớp đã học đủ 12 tiết AI/năm.\n` +
                   `4. Tịnh tiến tuần và thời gian (+7 ngày) từ Tuần ${tuanHeThong} lên Tuần ${tuanMoi}.\n\n` +
                   `Đồng chí có chắc chắn muốn thực hiện?`;
+
+    // Chọn TKB cố định cho tuần mới (gợi ý sẵn theo tuần chẵn/lẻ, người chuyển tuần có thể đổi)
+    let goiYTkbMoi = window.laTuanChanTKB(tuanMoi) ? '2' : '1';
+    let chonTkbMoi = prompt(
+        `CHỌN TKB CỐ ĐỊNH CHO TUẦN ${tuanMoi} (Tuần ${tuanMoi} là tuần ${window.laTuanChanTKB(tuanMoi) ? 'CHẴN' : 'LẺ'}):\n\n` +
+        `  1 = TKB TUẦN LẺ (sheet TKB_CoDinh)\n` +
+        `  2 = TKB TUẦN CHẴN (sheet TKB_CoDinh_Chan; nếu chưa lưu TKB tuần chẵn sẽ dùng TKB tuần lẻ)\n\n` +
+        `Nhập 1 hoặc 2 (đã gợi ý sẵn theo tuần chẵn/lẻ):`, goiYTkbMoi);
+    if (chonTkbMoi === null) return;
+    chonTkbMoi = String(chonTkbMoi).trim();
+    if (chonTkbMoi !== '1' && chonTkbMoi !== '2') { alert('Chỉ nhập 1 (TKB tuần lẻ) hoặc 2 (TKB tuần chẵn).'); return; }
+    let loaiTkbMoi = chonTkbMoi === '2' ? 'chan' : 'le';
+    canhBao = canhBao.replace(/2\. Chép toàn bộ TKB chuẩn từ [^\n]* sang/, `2. Chép toàn bộ TKB chuẩn từ TKB Cố Định ${loaiTkbMoi === 'chan' ? 'TUẦN CHẴN' : 'TUẦN LẺ'} sang`);
 
     if (!confirm(canhBao)) return;
 
@@ -4474,7 +4530,8 @@ async function thucThiChuyenTuanTiepTheo(event) {
             thaoTac: 'chuyenTuanTiepTheoDongBo', 
             tuanCu: tuanHeThong,
             tuanMoi: tuanMoi,
-            ngayDauTuanUI: ngayDauTuanUI
+            ngayDauTuanUI: ngayDauTuanUI,
+            loaiCoDinh: loaiTkbMoi
         };
         
         const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
@@ -4530,7 +4587,10 @@ async function thucThiChuyenTuanTiepTheo(event) {
                 thongBaoChuyenAI = `\n\n🔄 ĐÃ TỰ ĐỘNG HOÀN TRẢ TIẾT AI VỀ TĂNG CƯỜNG (Do lớp đã học đủ 12/12 tiết AI/năm):\n- ` + ketQua.dsLopDaChuyenAI.join('\n- ');
             }
 
-            alert(`✅ Đã chuyển sang Tuần ${tuanDangXem} (từ ngày ${ketQua.ngayThu2Moi || ngayDauTuanUI}) thành công!${thongBaoChuyenAI}`);
+            let thongBaoChanLe = ketQua.sheetCoDinh === 'TKB_CoDinh_Chan'
+                ? '\n\n📅 Đã áp dụng TKB cố định TUẦN CHẴN.'
+                : (loaiTkbMoi === 'chan' ? '\n\n⚠️ Chưa có TKB cố định tuần chẵn nên đã dùng TKB cố định TUẦN LẺ.' : '\n\n📅 Đã áp dụng TKB cố định TUẦN LẺ.');
+            alert(`✅ Đã chuyển sang Tuần ${tuanDangXem} (từ ngày ${ketQua.ngayThu2Moi || ngayDauTuanUI}) thành công!${thongBaoChanLe}${thongBaoChuyenAI}`);
         } else {
             throw new Error(ketQua.thongBao);
         }
