@@ -679,6 +679,7 @@ function kiemTraQuyenTruyCap() {
 
 function khoiTaoDropdownGiaoVien(danhSachGiaoVien) {
     var selectGv = document.getElementById("hopChonGv"); if (!selectGv) return;
+    var giuChon = selectGv.value || ""; // [ỔN ĐỊNH] giữ lựa chọn khi danh sách nạp lại
     selectGv.innerHTML = '<option value="">-- Lựa chọn hồ sơ --</option>';
     
     var ds = danhSachGiaoVien;
@@ -718,6 +719,7 @@ function khoiTaoDropdownGiaoVien(danhSachGiaoVien) {
         if (nhomNV.children.length > 0) selectGv.appendChild(nhomNV);
         if (nhomKhac.children.length > 0) selectGv.appendChild(nhomKhac);
 
+        if (giuChon && Array.prototype.some.call(selectGv.options, function(o) { return o.value === giuChon; })) selectGv.value = giuChon;
         selectGv.style.setProperty('display', 'inline-block', 'important');
         selectGv.disabled = false; 
     } 
@@ -975,6 +977,13 @@ function xulyLuuTam(ath = false, xltc = null) {
                 return; 
             } 
             maTrangDich = selectGv.value;
+            // [ỔN ĐỊNH] Chốt chặn: hồ sơ đang hiện trên màn hình phải đúng hồ sơ đang chọn thì mới lưu
+            var ttrgDangHien = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? String(canbHientai.canb.ttrg || "") : "";
+            if (ttrgDangHien && ttrgDangHien !== maTrangDich) {
+                if (typeof hienThongb === 'function') hienThongb('cbh', "⚠️ Hồ sơ đang được tải, đồng chí vui lòng đợi giây lát rồi bấm Lưu lại.");
+                if (ath && typeof moKhoaSauLoiNop === 'function') moKhoaSauLoiNop();
+                return;
+            }
         } else if (isBGH || isGS) {
             if (!maTrangDich || maTrangDich.trim() === "") {
                 if (typeof hienThongb === 'function') hienThongb('cbh', "⚠️ Đồng chí vui lòng chọn một nhân sự từ danh sách trước khi lưu.");

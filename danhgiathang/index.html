@@ -858,6 +858,9 @@ async function chbiHt() {
                 localStorage.setItem("PGV_SWR_VER", verHienTai);
             }
             // Cập nhật giao diện mượt mà theo dữ liệu mới nhất từ máy chủ
+            // [ỔN ĐỊNH] Người dùng đã chọn hồ sơ khác trong lúc chờ (chỉ có thể khi giao diện đã vẽ từ bộ nhớ đệm) -> không vẽ đè hồ sơ của mình
+            var dangChonKhac = $('#hopChonGv').val();
+            if (daCoCache && dangChonKhac) return;
             khiTaiDlXong(kqDlMoi);
         }).catch(err => {
             if (!daCoCache) khiLoiMayChu(err);
@@ -1203,7 +1206,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
 function taiDsTrang() { 
     // Dùng API gvLaydsCanb để lấy danh sách FULL toàn trường
     window.khachApi.gvLaydsCanb(function(dlt) { 
-        const hs = $('#hopChonGv'); hs.empty(); 
+        const hs = $('#hopChonGv'); const giuChon = hs.val() || ''; hs.empty(); // [ỔN ĐỊNH] giữ lựa chọn khi danh sách nạp lại
         let danhSachBo = Array.isArray(dlt) ? dlt : (dlt && dlt.dliu ? dlt.dliu : []);
         if (danhSachBo.length === 0) { hs.append('<option value="">Không có dữ liệu</option>'); return; } 
         hs.append('<option value="">-- Lựa chọn Giáo viên --</option>'); 
@@ -1226,6 +1229,8 @@ function taiDsTrang() {
             dsIdTainNgam.push(pt.ttrg); 
         }); 
         
+        if (giuChon && hs.find('option').filter(function() { return this.value === giuChon; }).length) hs.val(giuChon);
+
         // Ép bảng vẽ lại ngay khi có ID
         if (typeof veBangThop === 'function') veBangThop();
         if (typeof veBangNghi === 'function') veBangNghi();
@@ -1252,6 +1257,11 @@ function taiDsTrang() {
                 }
             } 
         }); 
+
+        // [ỔN ĐỊNH] Đã chọn hồ sơ trước khi bộ xử lý "change" được gắn -> nạp ngay hồ sơ đang chọn,
+        // tránh ô chọn ghi người này nhưng màn hình hiện dữ liệu người khác
+        var dangChon = hs.val();
+        if (dangChon && !(canbHientai && canbHientai.canb && canbHientai.canb.ttrg === dangChon)) hs.trigger('change');
 
         let indexTai = 0;
         function taiNgamTiepTheo() {
