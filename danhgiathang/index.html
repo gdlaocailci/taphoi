@@ -68,13 +68,101 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
   
   <script>
+    /* [AN TOÀN] Chuyển ký tự đặc biệt trước khi chèn chữ người dùng nhập vào HTML (chống chèn mã, chống mất chữ có dấu ") */
+    window.pgvEsc = function(v) {
+        if (v === null || v === undefined) return "";
+        return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    };
+
+    /* [BẢO MẬT] Phiên đăng nhập: mã phiên do máy chủ cấp (24 giờ) thay cho mã Google (1 giờ) */
+    window.pgvLaMaJwt = function(tk) { return !!tk && String(tk).split('.').length === 3 && String(tk).indexOf('PGVS.') !== 0; };
+    window.pgvMaConHan = function(tk) {
+        if (!tk) return false;
+        tk = String(tk);
+        if (tk.indexOf('PGVS.') === 0) {
+            var hh = parseInt(sessionStorage.getItem("PGV_PHIEN_HET_HAN") || "0", 10);
+            return hh > Date.now() + 60000;
+        }
+        try {
+            var p = JSON.parse(decodeURIComponent(atob(tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')).split('').map(function(c) { return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2); }).join('')));
+            return !!p.exp && p.exp * 1000 > Date.now() + 60000;
+        } catch (e) { return false; }
+    };
+    window.pgvTaoPhien = function(maGoogle) {
+        if (!window.pgvLaMaJwt(maGoogle) || typeof ddungApi === 'undefined' || !ddungApi) return Promise.resolve(false);
+        return fetch(ddungApi + (ddungApi.includes('?') ? '&' : '?') + 'hdong=taophien', {
+            method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ hdong: 'taophien', token: maGoogle }), redirect: 'follow'
+        }).then(function(ph) { return ph.ok ? ph.json() : null; }).then(function(kq) {
+            // Máy chủ chưa nâng cấp hoặc từ chối: giữ nguyên mã Google như trước, không ảnh hưởng hoạt động
+            if (!kq || kq.ttai !== 'tcong' || !kq.phien) return false;
+            if (window.PGV_TOKEN !== maGoogle) return false; // Người dùng đã đổi tài khoản trong lúc chờ
+            window.PGV_TOKEN = kq.phien;
+            sessionStorage.setItem("PGV_TOKEN", kq.phien);
+            sessionStorage.setItem("PGV_PHIEN_HET_HAN", String(kq.hetHan || 0));
+            return true;
+        }).catch(function() { return false; });
+    };
+
+    /* [BẢO MẬT] Khi máy chủ báo hết phiên: mở hộp đăng nhập lại ngay tại chỗ (giữ nguyên dữ liệu đang nhập), rồi tự gửi lại yêu cầu */
+    var pgvHangChoHetPhien = [];
+    window.pgvXuLyHetPhien = function(guiLai, khiLoi) {
+        pgvHangChoHetPhien.push({ guiLai: guiLai, khiLoi: khiLoi });
+        if (document.getElementById('pgvHopDangNhapLai')) return;
+        var hop = document.createElement('div');
+        hop.id = 'pgvHopDangNhapLai';
+        hop.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+        hop.innerHTML = '<div style="background:#fff;border-radius:10px;max-width:420px;width:100%;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:Times New Roman,serif;">'
+            + '<div style="font-size:18px;font-weight:bold;color:#0b5394;margin-bottom:8px;">🔒 Phiên đăng nhập đã hết hạn</div>'
+            + '<div style="font-size:15px;color:#333;margin-bottom:14px;">Đồng chí đăng nhập lại bằng <b>đúng tài khoản đang dùng</b> để tiếp tục. Dữ liệu đang nhập trên màn hình được giữ nguyên.</div>'
+            + '<div id="pgvNutDangNhapLai" style="display:flex;justify-content:center;min-height:44px;"></div>'
+            + '<div id="pgvTbDangNhapLai" style="color:#dc3545;font-size:14px;margin-top:10px;"></div>'
+            + '<button type="button" id="pgvNutTaiLaiTrang" style="margin-top:12px;border:1px solid #ccc;background:#f8f9fa;border-radius:6px;padding:6px 14px;cursor:pointer;">Tải lại trang</button></div>';
+        document.body.appendChild(hop);
+        document.getElementById('pgvNutTaiLaiTrang').onclick = function() { location.reload(); };
+
+        var veNut = function() {
+            try {
+                google.accounts.id.initialize({ client_id: PGV_GOOGLE_CLIENT_ID, callback: pgvKhiDangNhapLai, auto_prompt: false, use_fedcm_for_prompt: true });
+                google.accounts.id.renderButton(document.getElementById('pgvNutDangNhapLai'), { theme: "outline", size: "large", type: "standard", text: "continue_with", shape: "rectangular" });
+            } catch (e) { document.getElementById('pgvTbDangNhapLai').innerText = 'Không mở được nút đăng nhập Google. Vui lòng bấm "Tải lại trang".'; }
+        };
+        if (window.google && google.accounts && google.accounts.id) veNut();
+        else {
+            var s = document.createElement('script');
+            s.src = "https://accounts.google.com/gsi/client";
+            s.onload = veNut;
+            s.onerror = function() { document.getElementById('pgvTbDangNhapLai').innerText = 'Lỗi kết nối tới máy chủ Google. Vui lòng bấm "Tải lại trang".'; };
+            document.body.appendChild(s);
+        }
+    };
+    function pgvKhiDangNhapLai(phanho) {
+        var tb = document.getElementById('pgvTbDangNhapLai');
+        var email = "";
+        try { email = String(giaimaJwt(phanho.credential)["email"] || "").trim().toLowerCase(); } catch (e) {}
+        if (!email || email !== String(window.PGV_ID_TC || "").trim().toLowerCase()) {
+            if (tb) tb.innerText = "Tài khoản vừa chọn khác tài khoản đang làm việc (" + (window.PGV_ID_TC || "") + "). Vui lòng chọn đúng tài khoản.";
+            return;
+        }
+        window.PGV_TOKEN = phanho.credential;
+        sessionStorage.setItem("PGV_TOKEN", phanho.credential);
+        sessionStorage.removeItem("PGV_PHIEN_HET_HAN");
+        window.pgvTaoPhien(phanho.credential).then(function() {
+            var hop = document.getElementById('pgvHopDangNhapLai');
+            if (hop) hop.remove();
+            var ds = pgvHangChoHetPhien.splice(0);
+            ds.forEach(function(x) { try { x.guiLai(); } catch (e) { if (x.khiLoi) x.khiLoi(e); } });
+        });
+    }
+
     window.khachApi = {
        yeucauApi: function(hdong, tdtai, khiTcong, khiLoi) {
             if (typeof ddungApi === 'undefined' || !ddungApi) {
                 if (khiLoi) khiLoi(new Error("Liên kết API hệ thống chưa sẵn sàng. Vui lòng tải lại trang."));
                 return;
             }
-            var dlieu = { hdong: hdong, token: window.PGV_TOKEN || "", ...tdtai };
+            var banThan = this;
+            var dlieu = { hdong: hdong, token: window.PGV_TOKEN || "", tkdn: window.PGV_ID_TC || "", ...tdtai };
             
             // NÂNG CẤP: Đính kèm hdong vào URL để chống lỗi mất payload khi GAS redirect 302 sang GET
             var urlFetch = ddungApi + (ddungApi.includes('?') ? '&' : '?') + 'hdong=' + encodeURIComponent(hdong);
@@ -92,6 +180,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             .then(function(txt) {
                 try {
                     var kq = JSON.parse(txt);
+                    if (kq.ttai === 'loi' && kq.ma_loi === 'HET_PHIEN' && typeof window.pgvXuLyHetPhien === 'function') {
+                        window.pgvXuLyHetPhien(function() { banThan.yeucauApi(hdong, tdtai, khiTcong, khiLoi); }, khiLoi);
+                        return;
+                    }
                     if (kq.ttai === 'loi') {
                         if (khiLoi) khiLoi(new Error(kq.tbao));
                     } else {
@@ -258,9 +350,21 @@ function kiemTraPhienLamViec() {
         }
     }
 
-    if (tkluuhd && tokenluu) { 
-        window.PGV_ID_TC = tkluuhd; 
+    // [BẢO MẬT] Mã đã lưu hết hạn mà SSO còn mã mới của cùng tài khoản -> dùng mã mới
+    if (tkluuhd && tokenluu && !window.pgvMaConHan(tokenluu)) {
+        const ssoMoi = layNguoiDungSSO();
+        if (ssoMoi && ssoMoi.token && String(ssoMoi.email || "").trim().toLowerCase() === String(tkluuhd).trim().toLowerCase() && window.pgvMaConHan(ssoMoi.token)) {
+            tokenluu = ssoMoi.token;
+            sessionStorage.setItem("PGV_TOKEN", tokenluu);
+            sessionStorage.removeItem("PGV_PHIEN_HET_HAN");
+        }
+    }
+
+    if (tkluuhd && tokenluu) {
+        window.PGV_ID_TC = tkluuhd;
         window.PGV_TOKEN = tokenluu;
+        // Đổi mã Google (1 giờ) lấy mã phiên của máy chủ (24 giờ), chạy ngầm không chặn giao diện
+        if (window.pgvLaMaJwt(tokenluu) && window.pgvMaConHan(tokenluu)) window.pgvTaoPhien(tokenluu);
         document.getElementById('manhChao').style.display = 'none'; 
         
         // TỐI ƯU HÓA: Ghi nhật ký ngầm (Non-blocking), không bắt người dùng phải chờ đợi
@@ -335,8 +439,16 @@ function xulyPhienDn(phanho) {
 
     function thoatTaik() { 
         if (window.PGV_ID_TC) sessionStorage.setItem("PGV_BO_QUA_SSO_EMAIL", String(window.PGV_ID_TC).trim().toLowerCase());
-        sessionStorage.removeItem("MA_PBAN_HT"); 
-        sessionStorage.removeItem("PGV_TOKEN"); 
+        // [BẢO MẬT] Hủy mã phiên trên máy chủ và xóa hồ sơ lưu tạm trên máy (máy tính dùng chung)
+        try {
+            if (window.PGV_TOKEN && String(window.PGV_TOKEN).indexOf('PGVS.') === 0 && typeof ddungApi !== 'undefined' && ddungApi) {
+                fetch(ddungApi + (ddungApi.includes('?') ? '&' : '?') + 'hdong=huyphien', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ hdong: 'huyphien', token: window.PGV_TOKEN }) }).catch(function() {});
+            }
+            if (window.PGV_ID_TC) localStorage.removeItem("PGV_SWR_CANB_" + window.PGV_ID_TC);
+        } catch (e) {}
+        sessionStorage.removeItem("MA_PBAN_HT");
+        sessionStorage.removeItem("PGV_TOKEN");
+        sessionStorage.removeItem("PGV_PHIEN_HET_HAN");
         sessionStorage.removeItem("DA_GHI_LS"); 
         window.PGV_ID_TC = null; 
         window.PGV_TOKEN = null;
@@ -838,6 +950,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
     }
 
     function thietLapSuKienTienNhiem() {
+        $(document).off('input.pgvSua change.pgvSua').on('input.pgvSua change.pgvSua', '#khuNhiemVu input, #khuNhiemVu textarea, #khuNhiemVu select:not(#hopChonGv)', function() { window.PGV_DA_SUA = true; });
         $(document).on('keyup', '.nhapNgay', function(e) {
           if (e.which === 8 || e.which === 46) return;
           let v = $(this).val().replace(/\D/g, '');
@@ -883,6 +996,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
     function taiDlBdau() { window.khachApi.layDlCanb(null, window.PGV_ID_TC, khiTaiDlXong, khiLoiMayChu); }
 
    function khiTaiDlXong(kq) {
+      window.PGV_DA_SUA = false; // Đánh dấu: màn hình vừa vẽ lại, người dùng chưa sửa gì
       // 3. Tắt chặn màn hình ngay khi lấy được thông tin cơ bản
       datTaiDl(false); 
       $('#manhChao').hide(); 
@@ -1043,7 +1157,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
         
        $('#chuTrangThai').text(kq.tde?.tthai || 'CHƯA NỘP BÁO CÁO'); 
         let ketQuaC2 = kq.tde?.kq || '';
-        $('#chuKqHthi, .ketQuaMenuDoc, #oKetQuaMenuDoc').html(ketQuaC2.replace(/\n/g, '<br>'));
+        $('#chuKqHthi, .ketQuaMenuDoc, #oKetQuaMenuDoc').html(window.pgvEsc(ketQuaC2).replace(/\n/g, '<br>'));
         
         if(typeof khoiTaoBoDemDiem === 'function') khoiTaoBoDemDiem(kq.tde?.kq, kq.tde?.dthuong);
         
@@ -1107,7 +1221,7 @@ function taiDsTrang() {
           }
             let qy = String(pt.quyen || "").trim().toLowerCase();
             if (qy === "" || qy === "gs" || qy === "xx" || qy === "xxx") {
-                hs.append(`<option value="${pt.ttrg}">${pt.tenn}</option>`);
+                hs.append(`<option value="${window.pgvEsc(pt.ttrg)}">${window.pgvEsc(pt.tenn)}</option>`);
             }
             dsIdTainNgam.push(pt.ttrg); 
         }); 
@@ -1123,7 +1237,12 @@ function taiDsTrang() {
             if (tcd) { 
                 if (cacheCanb[tcd]) {
                     khiTaiDlXong(cacheCanb[tcd]);
-                    window.khachApi.layDlCanb(tcd, window.PGV_ID_TC, function(kq) { if (!kq.koxd) cacheCanb[tcd] = kq; }, function(){});
+                    window.khachApi.layDlCanb(tcd, window.PGV_ID_TC, function(kq) {
+                        if (!kq || kq.koxd) return;
+                        var khacTruoc = JSON.stringify(kq) !== JSON.stringify(cacheCanb[tcd]);
+                        cacheCanb[tcd] = kq;
+                        if (khacTruoc && $('#hopChonGv').val() === tcd && !window.PGV_DA_SUA) khiTaiDlXong(kq);
+                    }, function(){});
                 } else {
                     datTaiDl(true, "Đang truy xuất hồ sơ..."); 
                     window.khachApi.layDlCanb(tcd, window.PGV_ID_TC, function(kq) {
@@ -1145,7 +1264,7 @@ function taiDsTrang() {
                 }, function() { indexTai++; setTimeout(taiNgamTiepTheo, 1500); });
             } else { indexTai++; taiNgamTiepTheo(); }
         }
-        setTimeout(taiNgamTiepTheo, 3000);
+        if (typeof window.pgvCoQuyen === 'function' && window.pgvCoQuyen('nv_chon_gv_khac', false)) setTimeout(taiNgamTiepTheo, 3000);
     }, khiLoiMayChu); 
 }
     
@@ -1160,7 +1279,7 @@ function taiDsTrang() {
             const nams = [...new Set(dlt.map(r => r[2]).filter(y => y))]; 
             const lchon = $('#locNamThop').empty(); 
             nams.sort().reverse();
-            nams.forEach(y => lchon.append(`<option value="${y}">${y}</option>`)); 
+            nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
             if(nams.length > 0) lchon.val(nams[0]);
             if(typeof veBangThop === 'function') veBangThop(); 
         }, function(l) { if(!amtham) khiLoiMayChu(l); }); 
@@ -1177,7 +1296,7 @@ function taiDsTrang() {
             const nams = [...new Set(dlt.map(r => r.nam).filter(y => y))]; 
             const lchon = $('#locNamNghi').empty(); 
             nams.sort().reverse();
-            nams.forEach(y => lchon.append(`<option value="${y}">${y}</option>`)); 
+            nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
             if(nams.length > 0) lchon.val(nams[0]);
             if(typeof veBangNghi === 'function') veBangNghi(); 
         }, function(l) { if(!amtham) khiLoiMayChu(l); }); 
@@ -1194,7 +1313,7 @@ function taiDsTrang() {
             const nams = [...new Set(dlt.map(r => r.nam).filter(y => y))]; 
             const lchon = $('#locNamYkien').empty(); 
             nams.sort().reverse();
-            nams.forEach(y => lchon.append(`<option value="${y}">${y}</option>`)); 
+            nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
             if(nams.length > 0) lchon.val(nams[0]);
             if(typeof veBangYkien === 'function') veBangYkien(); 
         }, function(l) { if(!amtham) khiLoiMayChu(l); }); 
@@ -1300,9 +1419,9 @@ function taiDsTrang() {
             let dr = `<tr>
                 <td class="text-center align-middle fw-bold">${stth++}</td>
                 <td class="ps-3 align-middle">
-                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${gr.tenn}</div>
+                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
                     <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic; font-weight: normal;">
-                        <i class="bi bi-person-vcard me-1"></i>ID: ${maId}
+                        <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
                     </div>
                 </td>
                 <td class="align-middle"><input type="text" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-danger" disabled placeholder="..."></td>`; 
@@ -1310,7 +1429,7 @@ function taiDsTrang() {
             tho.forEach(m => {
                 let val = gr.thangs[m];
                 let clsThang = (m === thangHt) ? 'cot-thang-hien-tai' : (val ? 'bg-light' : '');
-                dr += `<td class="text-center small align-middle ${clsThang}">${val || '-'}</td>`;
+                dr += `<td class="text-center small align-middle ${clsThang}">${val ? window.pgvEsc(val) : '-'}</td>`;
             }); 
             chuoi_html += dr + '</tr>'; 
         }); 
@@ -1341,14 +1460,14 @@ function taiDsTrang() {
             let dr = `<tr>
                 <td class="text-center align-middle">${stth++}</td>
                 <td class="ps-3 align-middle">
-                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${gr.tenn}</div>
+                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
                     <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic;">
-                        <i class="bi bi-person-vcard me-1"></i>ID: ${maId}
+                        <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
                     </div>
                 </td>`; 
             tho.forEach(m => { 
                 let v = gr.thangs[m], chuh = '-'; 
-                if (v && String(v).trim() !== "") chuh = `<div class="voBocYk"><div class="ndYk">${v}</div></div>`; 
+                if (v && String(v).trim() !== "") chuh = `<div class="voBocYk"><div class="ndYk">${window.pgvEsc(v)}</div></div>`; 
                 dr += `<td class="p-2 align-middle">${chuh}</td>`; 
             }); 
             tb.append(dr + '</tr>'); 
@@ -1383,17 +1502,17 @@ function taiDsTrang() {
             let dr = `<tr>
                 <td class="text-center align-middle">${stth++}</td>
                 <td class="ps-3 align-middle">
-                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${gr.tenn}</div>
+                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
                     <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic; font-weight: normal;">
-                        <i class="bi bi-person-vcard me-1"></i>ID: ${maId}
+                        <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
                     </div>
                 </td>`; 
                 
             tho.forEach(m => { 
                 let dtb = gr.thangs[m], chuh = '-'; 
                 if (dtb && (dtb.gtri > 0 || (dtb.gtri !== "" && dtb.gtri != null))) { 
-                    let gc = (dtb.gchu) ? ` <span class="text-muted small fst-italic">(${dtb.gchu})</span>` : ""; 
-                    chuh = `<div class="voBocYk"><div class="ndYk text-center"><span class="fw-bold text-danger">${dtb.gtri}</span>${gc}</div></div>`; 
+                    let gc = (dtb.gchu) ? ` <span class="text-muted small fst-italic">(${window.pgvEsc(dtb.gchu)})</span>` : ""; 
+                    chuh = `<div class="voBocYk"><div class="ndYk text-center"><span class="fw-bold text-danger">${window.pgvEsc(dtb.gtri)}</span>${gc}</div></div>`; 
                 } 
                 dr += `<td class="p-1 align-middle">${chuh}</td>`; 
             }); 
@@ -1687,7 +1806,7 @@ function taiTepDangXem() {
       selNam.find('option:not([value="hientai"])').remove();
       dsNam.forEach(nam => {
           if (nam && String(nam).trim() !== "") {
-              selNam.append(`<option value="${nam}">Năm học ${nam}</option>`);
+              selNam.append(`<option value="${window.pgvEsc(nam)}">Năm học ${window.pgvEsc(nam)}</option>`);
           }
       });
       if (valNamHienTai && selNam.find(`option[value="${valNamHienTai}"]`).length > 0) {
@@ -1698,7 +1817,7 @@ function taiTepDangXem() {
       selThang.find('option:not([value="hientai"])').remove();
       dsThang.forEach(thang => {
           if (thang && String(thang).trim() !== "") {
-              selThang.append(`<option value="${thang}">${thang}</option>`);
+              selThang.append(`<option value="${window.pgvEsc(thang)}">${window.pgvEsc(thang)}</option>`);
           }
       });
       if (valThangHienTai && selThang.find(`option[value="${valThangHienTai}"]`).length > 0) {
@@ -1815,7 +1934,7 @@ function taiTepDangXem() {
           arrYkien.forEach(dong => {
               let strDong = dong.trim();
               if (strDong !== "") {
-                  strDong = strDong.replace(/^[-*•+]\s*/, '');
+                  strDong = window.pgvEsc(strDong.replace(/^[-*•+]\s*/, ''));
                   // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID (chỉ có dữ liệu khi tài khoản dòng 1-4 đăng nhập)
                   strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
                       let key = String(p1 || "").trim().toLowerCase();
@@ -1842,14 +1961,14 @@ function taiTepDangXem() {
               <tr>
                   <td class="text-center align-middle fw-bold">${stt++}</td>
                   <td class="ps-3 align-middle">
-                      <div class="fw-bold text-primary text-uppercase" style="font-size: 14px;">${item.tenn}</div>
+                      <div class="fw-bold text-primary text-uppercase" style="font-size: 14px;">${window.pgvEsc(item.tenn)}</div>
                       <div class="text-secondary mt-1" style="font-size: 13.5px; font-style: italic; font-weight: normal;">
-                          <i class="bi bi-person-vcard me-1"></i>ID: ${maIdChuan || "Chưa xác định"}
+                          <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maIdChuan || "Chưa xác định")}
                       </div>
                   </td>
                   <td class="text-center align-middle">
-                      <div class="fw-bold text-secondary text-uppercase" style="font-size: 13.5px; margin-bottom: 4px;">${thangHienThi}</div>
-                      <div class="fw-bold text-danger" style="font-size: 14.5px;">${diemHienThi}</div>
+                      <div class="fw-bold text-secondary text-uppercase" style="font-size: 13.5px; margin-bottom: 4px;">${window.pgvEsc(thangHienThi)}</div>
+                      <div class="fw-bold text-danger" style="font-size: 14.5px;">${window.pgvEsc(diemHienThi)}</div>
                   </td>
                   <td class="align-middle p-3">
                       <div style="background-color: #f8f9fa; border-left: 4px solid #dc3545; padding: 12px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">

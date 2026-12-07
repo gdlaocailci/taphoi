@@ -364,6 +364,10 @@
 </div>
 
 <script>
+if (typeof window.pgvEsc !== 'function') {
+    window.pgvEsc = function(v) { if (v === null || v === undefined) return ""; return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); };
+}
+
 /* ==========================================================================
    BỔ SUNG API CỤC BỘ
    ========================================================================== */
@@ -558,9 +562,9 @@ function veBangThop() {
         let dr = `<tr>
             <td class="text-center align-middle fw-bold">${stth++}</td>
             <td class="ps-3 align-middle">
-                <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${gr.tenn}</div>
+                <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
                 <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic; font-weight: normal;">
-                    <i class="bi bi-person-vcard me-1"></i>ID: ${maId}
+                    <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
                 </div>
             </td>
             <td class="align-middle"><input type="text" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-danger" disabled placeholder="..."></td>`; 
@@ -568,7 +572,7 @@ function veBangThop() {
         tho.forEach(m => {
             let val = gr.thangs[m];
             let clsThang = (m === thangMucTieu) ? 'cot-thang-hien-tai' : (val ? 'bg-light' : '');
-            dr += `<td class="text-center small align-middle ${clsThang}">${val || '-'}</td>`;
+            dr += `<td class="text-center small align-middle ${clsThang}">${val ? window.pgvEsc(val) : '-'}</td>`;
         }); 
         chuoi_html += dr + '</tr>'; 
     }); 

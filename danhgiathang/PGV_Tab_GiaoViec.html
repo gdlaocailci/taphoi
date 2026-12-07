@@ -491,7 +491,7 @@
             const laUuTienCao = (hdong === "gvxulynviec" || hdong === "gvlaydlbdau" || hdong === "gvlaydscanb" || hdong === "luutam" || hdong === "nopbcao");
 
             const thucThiFetch = () => new Promise((resolve) => {
-                const dlieu = { hdong: hdong, token: window.PGV_TOKEN || "", ...tdtai };
+                const dlieu = { hdong: hdong, token: window.PGV_TOKEN || "", tkdn: window.PGV_ID_TC || "", ...tdtai };
                 const urlFetch = ddungApi + (ddungApi.includes('?') ? '&' : '?') + 'hdong=' + encodeURIComponent(hdong);
 
                 const goiThu = (lanThu) => {
@@ -519,7 +519,9 @@
                             hopLoi.style.display = 'none';
                         }
 
-                        if (kq.ttai === 'loi') {
+                        if (kq.ttai === 'loi' && kq.ma_loi === 'HET_PHIEN' && typeof window.pgvXuLyHetPhien === 'function') {
+                            window.pgvXuLyHetPhien(function() { window.khachApi.yeucauApi(hdong, tdtai, khiTcong, khiLoi); }, khiLoi);
+                        } else if (kq.ttai === 'loi') {
                             if (khiLoi) khiLoi(new Error(kq.tbao));
                         } else {
                             const dcuoi = (kq.dliu !== undefined) ? kq.dliu : kq;

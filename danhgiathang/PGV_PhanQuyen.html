@@ -667,8 +667,8 @@
         var API_URL = null;
         var getToken = function() { 
             try {
-                var token = sessionStorage.getItem('PGV_TOKEN_SECURE');
-                if (token) return token;
+                // Ưu tiên mã đang dùng của trang chính (mã có thể được làm mới khi đăng nhập lại / cấp mã phiên)
+                var token = '';
                 if (window.parent && window.parent.PGV_TOKEN) {
                     token = window.parent.PGV_TOKEN;
                     if (token) sessionStorage.setItem('PGV_TOKEN_SECURE', token);
@@ -679,7 +679,7 @@
                     if (token) sessionStorage.setItem('PGV_TOKEN_SECURE', token);
                     return token;
                 }
-                return '';
+                return sessionStorage.getItem('PGV_TOKEN_SECURE') || '';
             } catch(e) {
                 console.error('Lỗi lấy token:', e);
                 return '';
@@ -694,7 +694,7 @@
                 if (onError) onError(new Error("Không tìm thấy API"));
                 return;
             }
-            var payload = { hdong: action, token: getToken() };
+            var payload = { hdong: action, token: getToken(), tkdn: (window.PGV_ID_TC || '') };
             for (var k in data) payload[k] = data[k];
             
             fetch(API_URL, {
@@ -708,6 +708,10 @@
             })
             .then(function(txt) {
                 var json = JSON.parse(txt);
+                if (json.ttai === 'loi' && json.ma_loi === 'HET_PHIEN' && typeof window.pgvXuLyHetPhien === 'function') {
+                    window.pgvXuLyHetPhien(function() { callApi(action, data, onSuccess, onError); }, onError);
+                    return;
+                }
                 if (json.ttai === 'loi') throw new Error(json.tbao || 'Lỗi không xác định');
                 if (onSuccess) onSuccess(json);
             })
