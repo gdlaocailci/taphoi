@@ -2302,6 +2302,17 @@ window.dinhViVaCuonDenBaiGA = function(monTxt, baiTxt, tietTxt, chiTimTieuDe = t
                         diem -= 45;
                     }
                 }
+                let ctxNhayH = window._nguCanhNhayViTriGA;
+                if (ctxNhayH && ctxNhayH.tiet) {
+                    let reTietNhayH = new RegExp('\\b(?:tiet|ppct)\\s*(?:\\d+\\s*[+\\-&,]\\s*)*' + ctxNhayH.tiet + '\\b');
+                    for (let kTH = i; kTH >= Math.max(0, i - 65); kTH--) {
+                        if (/^(?:tiet|ppct)\s*\d+/i.test(normBlocks[kTH].kd)) {
+                            if (reTietNhayH.test(normBlocks[kTH].kd)) diem += 140;
+                            else diem -= 100;
+                            break;
+                        }
+                    }
+                }
                 ds.push({ el: b.el, diem: diem, idx: i });
             }
         }
@@ -2587,6 +2598,23 @@ window.tinhDiemCacDongPdfGA = function(allPageLines, monTxt, baiTxt, tietTxt, ch
                     let rePPCT = new RegExp('\\b(?:tiet|ppct)\\s*' + tietSo + '\\b');
                     if (rePPCT.test(vungDau)) diem += 55;
                     else if (/\btiet\s*\d{2,3}\b/.test(b.kd)) diem -= 50;
+                }
+                let ctxNhay = window._nguCanhNhayViTriGA;
+                if (ctxNhay) {
+                    if (ctxNhay.trang > 0) {
+                        if (b.pageNum === ctxNhay.trang) diem += 150;
+                        else diem -= 60;
+                    }
+                    if (ctxNhay.tiet) {
+                        let reTietNhay = new RegExp('\\b(?:tiet|ppct)\\s*(?:\\d+\\s*[+\\-&,]\\s*)*' + ctxNhay.tiet + '\\b');
+                        for (let kT = i; kT >= Math.max(0, i - 65); kT--) {
+                            if (/^(?:tiet|ppct)\s*\d+/i.test(flat[kT].kd)) {
+                                if (reTietNhay.test(flat[kT].kd)) diem += 140;
+                                else diem -= 100;
+                                break;
+                            }
+                        }
+                    }
                 }
 
                 // Tính vùng bôi vàng (nếu tên bài xuống dòng thì gộp chiều cao tới dòng thứ 2)
@@ -3662,6 +3690,11 @@ window.taoNutGhimViTriTuVanBanGA = function(vanBan, viTriOpt, tuKhoaOpt, bangChu
         let mTiet = textAll.match(/(?:Tiết\s*(?:PPCT)?|PPCT|\bT)\s*(\d{1,3})\b/i);
         if (mTiet) tiet = mTiet[1];
     }
+    let trang = '';
+    if (textAll) {
+        let mTrang = textAll.match(/(?:Trang|Tr\.?)\s*(\d{1,3})\b/i);
+        if (mTrang) trang = mTrang[1];
+    }
     if (!tk) {
         let mQuote = textAll.match(/["“']([^"”']{5,80})["”']/);
         if (mQuote && mQuote[1]) tk = mQuote[1].trim();
@@ -3669,10 +3702,10 @@ window.taoNutGhimViTriTuVanBanGA = function(vanBan, viTriOpt, tuKhoaOpt, bangChu
             tk = window.timTuKhoaThucTeChoMucGA(mon, tiet, '', textAll, bangChuan);
         }
     }
-    if (!tk && !mon && !tiet) return '';
+    if (!tk && !mon && !tiet && !trang) return '';
     let tkEsc = String(tk || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     let monEsc = String(mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-    return ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tkEsc}', '${monEsc}', '${tiet}')" class="ml-1 px-1.5 py-0.5 ${mauCls} rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí này trong giáo án để kiểm chứng">📍 Tới vị trí</button>`;
+    return ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tkEsc}', '${monEsc}', '${tiet}', '${trang}')" class="ml-1 px-1.5 py-0.5 ${mauCls} rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí này trong giáo án để kiểm chứng">📍 Tới vị trí</button>`;
 };
 
 window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
@@ -3795,7 +3828,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
     if (Array.isArray(sp.diem_can_khac_phuc) && sp.diem_can_khac_phuc.filter(Boolean).length > 0) {
-        spChiTietParts.push(`<div><b>• Gợi ý tham khảo:</b><ul class="list-disc pl-4 mt-0.5 space-y-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => {
+        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5 space-y-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => {
             if (d && typeof d === 'object') {
                 let vtD = d.vi_tri ? `<b>${d.vi_tri}:</b> ` : '';
                 let ndD = d.noi_dung || d.mo_ta || '';
@@ -3811,7 +3844,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         dsLoiNho = dsLoiNho.concat(kq.loi_nho_nhac_nho.filter(Boolean));
     }
     let htmlLoiNho = dsLoiNho.length > 0
-        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ:</div><ul class="mt-1 text-[11px] space-y-1.5">${dsLoiNho.map((x, idx) => {
+        ? `<div class="p-2 rounded border bg-amber-50 border-amber-300 text-amber-950"><div class="font-extrabold">📌 Nhắc nhở lỗi nhỏ (không bắt buộc sửa, rút kinh nghiệm lần sau):</div><ul class="mt-1 text-[11px] space-y-1.5">${dsLoiNho.map((x, idx) => {
             if (x && typeof x === 'object') {
                 let viTri = x.vi_tri ? `<b>${x.vi_tri}:</b> ` : '';
                 let nd = x.noi_dung || '';
@@ -4373,27 +4406,36 @@ window.hienThiTheoDoiLoiCuTheoFileGA = function(fileId) {
         </div>`;
 };
 
-window.nhayToiViTriAiChiRaGA = async function(tuKhoa, monOpt = '', tietOpt = '') {
-    if (!tuKhoa && !monOpt && !tietOpt) return;
-    if (_trangThaiTimKiemGA && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
-        window.chuyenCheDoXemGiaoAnGA('bai_hoc');
-        await new Promise(r => setTimeout(r, 400));
-    }
-    let inp = document.getElementById('inpTimTrongGiaoAnGA');
-    if (inp && tuKhoa) inp.value = tuKhoa;
-    if (typeof window.timKiemThuCongTrongGiaoAnGA === 'function' && tuKhoa) {
-        window.timKiemThuCongTrongGiaoAnGA(false);
-    }
-    if ((!_trangThaiTimKiemGA || !_trangThaiTimKiemGA.ketQua || _trangThaiTimKiemGA.ketQua.length === 0) && (monOpt || tietOpt || tuKhoa)) {
-        let monChuan = String(monOpt || '').replace(/\d+$/, '').trim();
-        if (/^hđtn$/i.test(monChuan)) monChuan = 'Hoạt động trải nghiệm';
-        else if (/^ls&đl$/i.test(monChuan)) monChuan = 'Lịch sử và Địa lí';
-        else if (/^tnxh$/i.test(monChuan)) monChuan = 'Tự nhiên và Xã hội';
-        let wrap = document.getElementById('noiDungBaiHocZoomGA');
-        if (wrap && wrap.getAttribute('data-loai') === 'pdf' && typeof window.dinhViTrangPdfDaTaiGA === 'function') {
-            window.dinhViTrangPdfDaTaiGA(monChuan, tuKhoa || '', tietOpt || '', true);
-        } else if (typeof window.dinhViVaCuonDenBaiGA === 'function') {
-            window.dinhViVaCuonDenBaiGA(monChuan, tuKhoa || '', tietOpt || '', true);
+window.nhayToiViTriAiChiRaGA = async function(tuKhoa, monOpt = '', tietOpt = '', trangOpt = '') {
+    if (!tuKhoa && !monOpt && !tietOpt && !trangOpt) return;
+    window._nguCanhNhayViTriGA = {
+        mon: monOpt || '',
+        tiet: String(tietOpt || '').replace(/\D/g, ''),
+        trang: parseInt(trangOpt, 10) || 0
+    };
+    try {
+        if (_trangThaiTimKiemGA && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
+            window.chuyenCheDoXemGiaoAnGA('bai_hoc');
+            await new Promise(r => setTimeout(r, 400));
         }
+        let inp = document.getElementById('inpTimTrongGiaoAnGA');
+        if (inp && tuKhoa) inp.value = tuKhoa;
+        if (typeof window.timKiemThuCongTrongGiaoAnGA === 'function' && tuKhoa) {
+            window.timKiemThuCongTrongGiaoAnGA(false);
+        }
+        if ((!_trangThaiTimKiemGA || !_trangThaiTimKiemGA.ketQua || _trangThaiTimKiemGA.ketQua.length === 0) && (monOpt || tietOpt || tuKhoa)) {
+            let monChuan = String(monOpt || '').replace(/\d+$/, '').trim();
+            if (/^hđtn$/i.test(monChuan)) monChuan = 'Hoạt động trải nghiệm';
+            else if (/^ls&đl$/i.test(monChuan)) monChuan = 'Lịch sử và Địa lí';
+            else if (/^tnxh$/i.test(monChuan)) monChuan = 'Tự nhiên và Xã hội';
+            let wrap = document.getElementById('noiDungBaiHocZoomGA');
+            if (wrap && wrap.getAttribute('data-loai') === 'pdf' && typeof window.dinhViTrangPdfDaTaiGA === 'function') {
+                window.dinhViTrangPdfDaTaiGA(monChuan, tuKhoa || '', tietOpt || '', true);
+            } else if (typeof window.dinhViVaCuonDenBaiGA === 'function') {
+                window.dinhViVaCuonDenBaiGA(monChuan, tuKhoa || '', tietOpt || '', true);
+            }
+        }
+    } finally {
+        window._nguCanhNhayViTriGA = null;
     }
 };
