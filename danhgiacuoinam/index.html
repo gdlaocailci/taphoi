@@ -12,6 +12,9 @@ document.addEventListener('focusin',function(e){var t=e.target;if(!t||!/^(INPUT|
 if(!cam||t.tagName==='SELECT'||/^(checkbox|radio|button|submit|reset|file|range|color|hidden)$/i.test(t.type||''))return;
 setTimeout(function(){try{if(document.activeElement!==t)return;var vv=window.visualViewport,h=vv?vv.height:window.innerHeight,r=t.getBoundingClientRect();if(r.top<56||r.bottom>h-8)t.scrollIntoView({block:'center',behavior:'smooth'});}catch(x){}},350);},true);
 })();</script>
+<style id="chongPhongToDienThoaiCss">/* Chrome/Safari điện thoại chỉ tự phóng to khi chữ trong ô < 16px: nâng lên 16px lúc đang nhập/chọn */
+@media (pointer: coarse){input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]):focus,textarea:focus,select:focus{font-size:16px !important;}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <title>Hệ thống Đánh giá viên chức</title>
     
     <style>
