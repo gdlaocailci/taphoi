@@ -4497,6 +4497,19 @@ async function thucThiChuyenTuanTiepTheo(event) {
                   `4. Tịnh tiến tuần và thời gian (+7 ngày) từ Tuần ${tuanHeThong} lên Tuần ${tuanMoi}.\n\n` +
                   `Đồng chí có chắc chắn muốn thực hiện?`;
 
+    // Chọn TKB cố định cho tuần mới (gợi ý sẵn theo tuần chẵn/lẻ, người chuyển tuần có thể đổi)
+    let goiYTkbMoi = window.laTuanChanTKB(tuanMoi) ? '2' : '1';
+    let chonTkbMoi = prompt(
+        `CHỌN TKB CỐ ĐỊNH CHO TUẦN ${tuanMoi} (Tuần ${tuanMoi} là tuần ${window.laTuanChanTKB(tuanMoi) ? 'CHẴN' : 'LẺ'}):\n\n` +
+        `  1 = TKB TUẦN LẺ (sheet TKB_CoDinh)\n` +
+        `  2 = TKB TUẦN CHẴN (sheet TKB_CoDinh_Chan; nếu chưa lưu TKB tuần chẵn sẽ dùng TKB tuần lẻ)\n\n` +
+        `Nhập 1 hoặc 2 (đã gợi ý sẵn theo tuần chẵn/lẻ):`, goiYTkbMoi);
+    if (chonTkbMoi === null) return;
+    chonTkbMoi = String(chonTkbMoi).trim();
+    if (chonTkbMoi !== '1' && chonTkbMoi !== '2') { alert('Chỉ nhập 1 (TKB tuần lẻ) hoặc 2 (TKB tuần chẵn).'); return; }
+    let loaiTkbMoi = chonTkbMoi === '2' ? 'chan' : 'le';
+    canhBao = canhBao.replace(/2\. Chép toàn bộ TKB chuẩn từ [^\n]* sang/, `2. Chép toàn bộ TKB chuẩn từ TKB Cố Định ${loaiTkbMoi === 'chan' ? 'TUẦN CHẴN' : 'TUẦN LẺ'} sang`);
+
     if (!confirm(canhBao)) return;
 
     if (typeof window.khoaNutThaoTacTKB === 'function') window.khoaNutThaoTacTKB(true, 'Đang chuyển tuần');
@@ -4517,7 +4530,8 @@ async function thucThiChuyenTuanTiepTheo(event) {
             thaoTac: 'chuyenTuanTiepTheoDongBo', 
             tuanCu: tuanHeThong,
             tuanMoi: tuanMoi,
-            ngayDauTuanUI: ngayDauTuanUI
+            ngayDauTuanUI: ngayDauTuanUI,
+            loaiCoDinh: loaiTkbMoi
         };
         
         const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, {
@@ -4573,7 +4587,9 @@ async function thucThiChuyenTuanTiepTheo(event) {
                 thongBaoChuyenAI = `\n\n🔄 ĐÃ TỰ ĐỘNG HOÀN TRẢ TIẾT AI VỀ TĂNG CƯỜNG (Do lớp đã học đủ 12/12 tiết AI/năm):\n- ` + ketQua.dsLopDaChuyenAI.join('\n- ');
             }
 
-            let thongBaoChanLe = ketQua.sheetCoDinh === 'TKB_CoDinh_Chan' ? '\n\n📅 Đã áp dụng TKB cố định TUẦN CHẴN.' : ((typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TKB_CHAN_LE) ? '\n\n📅 Đã áp dụng TKB cố định TUẦN LẺ.' : '');
+            let thongBaoChanLe = ketQua.sheetCoDinh === 'TKB_CoDinh_Chan'
+                ? '\n\n📅 Đã áp dụng TKB cố định TUẦN CHẴN.'
+                : (loaiTkbMoi === 'chan' ? '\n\n⚠️ Chưa có TKB cố định tuần chẵn nên đã dùng TKB cố định TUẦN LẺ.' : '\n\n📅 Đã áp dụng TKB cố định TUẦN LẺ.');
             alert(`✅ Đã chuyển sang Tuần ${tuanDangXem} (từ ngày ${ketQua.ngayThu2Moi || ngayDauTuanUI}) thành công!${thongBaoChanLe}${thongBaoChuyenAI}`);
         } else {
             throw new Error(ketQua.thongBao);
