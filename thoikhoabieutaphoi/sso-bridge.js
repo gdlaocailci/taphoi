@@ -7,6 +7,10 @@
         const emailChuan = String(email || '').trim().toLowerCase();
         if (!emailChuan) return false;
 
+        // Máy chủ đã che Ma trận phân quyền của người khác -> để máy chủ tự kiểm tra khi đăng nhập
+        if (typeof thongSoHocVu !== 'undefined' && thongSoHocVu && thongSoHocVu.LOC_THEO_EMAIL !== undefined &&
+            String(thongSoHocVu.LOC_THEO_EMAIL || '') !== emailChuan) return true;
+
         // 1. Tài khoản gốc hoặc Admin trong Cài đặt
         if (emailChuan === 'tulieuhopthanh@gmail.com') return true;
         const dsQT = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.DANH_SACH_QUAN_TRI) || [];

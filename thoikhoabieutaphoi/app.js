@@ -3309,8 +3309,26 @@ window.xoaPhienDangNhap = function() {
     } catch (e) {}
 };
 
+// Máy chủ chỉ gửi dòng phân quyền của chính người đang đăng nhập (che email người khác).
+// Khi cấu hình đang có chưa phải bản lọc cho tài khoản này -> bổ sung quyền riêng nhận được lúc đăng nhập.
+window.ganQuyenTuPhienVaoCauHinh = function(email) {
+    const e = String(email || '').trim().toLowerCase();
+    const p = (typeof window.layPhienMayChu === 'function') ? window.layPhienMayChu() : null;
+    if (!e || !p || String(p.email || '').toLowerCase() !== e) return;
+    if (typeof thongSoHocVu === 'undefined' || !thongSoHocVu) return;
+    if (thongSoHocVu.LOC_THEO_EMAIL === e) return; // Cấu hình đã lọc đúng cho tài khoản này -> dùng nguyên
+    if (!thongSoHocVu.MA_TRAN_PHAN_QUYEN) thongSoHocVu.MA_TRAN_PHAN_QUYEN = {};
+    const coDong = Object.keys(thongSoHocVu.MA_TRAN_PHAN_QUYEN).some(k => String(k).trim().toLowerCase() === e);
+    if (!coDong && p.coDongRieng && p.quyenRieng) thongSoHocVu.MA_TRAN_PHAN_QUYEN[e] = p.quyenRieng;
+    if (p.laQuanTri) {
+        if (!Array.isArray(thongSoHocVu.DANH_SACH_QUAN_TRI)) thongSoHocVu.DANH_SACH_QUAN_TRI = [];
+        if (!thongSoHocVu.DANH_SACH_QUAN_TRI.some(x => String(x).trim().toLowerCase() === e)) thongSoHocVu.DANH_SACH_QUAN_TRI.push(e);
+    }
+};
+
 window.apDungPhienDangNhap = function(thongTin) {
     if (!thongTin || !thongTin.email) return false;
+    window.ganQuyenTuPhienVaoCauHinh(thongTin.email);
     const dinhDanhHeThong = thongTin.email;
     const tenHienThi = thongTin.name || dinhDanhHeThong;
     const anhDaiDien = thongTin.picture || '';
@@ -3444,8 +3462,17 @@ async function xuLyLayThongTin(maTokenTruyCap) {
         if (!kqPhien || kqPhien.trangThai !== 'thanh_cong' || !kqPhien.phien) {
             throw new Error((kqPhien && kqPhien.thongBao) || 'Máy chủ không xác nhận được đăng nhập.');
         }
+        // Tự đăng nhập từ cổng chung (SSO): chỉ áp dụng cho Quản trị / người có trong Ma trận phân quyền (như trước)
+        if (maTokenTruyCap === '__HT_SSO_BRIDGE__' && !kqPhien.laQuanTri && !kqPhien.coDongRieng) {
+            fetch(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', body: JSON.stringify({ thaoTac: 'dangXuatPhien', phien: kqPhien.phien }) }).catch(() => {});
+            if (nutDangNhap && nutDangNhap.dataset && nutDangNhap.dataset.htmlGocDN) nutDangNhap.innerHTML = nutDangNhap.dataset.htmlGocDN;
+            return;
+        }
         if (typeof window.luuPhienMayChu === 'function') {
-            window.luuPhienMayChu({ phien: kqPhien.phien, hetHan: kqPhien.hetHan, email: String(kqPhien.email || '').toLowerCase() });
+            window.luuPhienMayChu({
+                phien: kqPhien.phien, hetHan: kqPhien.hetHan, email: String(kqPhien.email || '').toLowerCase(),
+                laQuanTri: !!kqPhien.laQuanTri, coDongRieng: !!kqPhien.coDongRieng, quyenRieng: kqPhien.quyenRieng || null
+            });
         }
 
         const tuKhoaDinhDanh = 'em' + 'ail'; 
