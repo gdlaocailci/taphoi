@@ -3705,16 +3705,22 @@ window.taoNutGhimViTriTuVanBanGA = function(vanBan, viTriOpt, tuKhoaOpt, bangChu
     let mon = String(monOpt || '').trim();
     let tiet = String(tietOpt || '').replace(/\D/g, '');
 
+    // Nhãn tiết chuẩn kiểu mới: "Thứ 2 - Chiều - Tiết 2 - TC Toán (Tiết PPCT 23)"
+    let mNhanTiet = textAll.match(/Tiết\s*\d+(?:\s*\+\s*\d+)?\s*[-–]\s*([^()\-–]+?)\s*\(\s*Tiết\s*PPCT\s*(\d{1,3})\s*\)/i);
+    if (mNhanTiet) {
+        if (!mon || /^thứ\s/i.test(mon)) mon = mNhanTiet[1].trim();
+        if (!tiet) tiet = mNhanTiet[2];
+    }
     if (!mon && viTriOpt) {
         let mMon = String(viTriOpt).split(/[-–:(]/)[0].trim();
-        if (mMon && mMon.length <= 40) mon = mMon;
+        if (mMon && mMon.length <= 40 && !/^thứ\s/i.test(mMon)) mon = mMon;
     }
     if (!mon && textAll) {
         let mMonTxt = textAll.match(/\b(Tiếng Việt|Toán|Khoa học|Lịch sử và Địa lí|LS&ĐL|Tự nhiên và Xã hội|TNXH|Hoạt động trải nghiệm|HĐTN\d*|Đạo đức|Công nghệ|Tin học|Tiếng Anh|Âm nhạc|Mĩ thuật|Mỹ thuật|GDTC)\b/i);
         if (mMonTxt) mon = mMonTxt[1];
     }
     if (!tiet && textAll) {
-        let mTiet = textAll.match(/(?:Tiết\s*(?:PPCT)?|PPCT|\bT)\s*(\d{1,3})\b/i);
+        let mTiet = textAll.match(/Tiết\s*PPCT\s*(\d{1,3})\b/i) || textAll.match(/(?:Tiết\s*(?:PPCT)?|PPCT|\bT)\s*(\d{1,3})\b/i);
         if (mTiet) tiet = mTiet[1];
     }
     let trang = '';
@@ -4337,7 +4343,9 @@ window.timViTriNeoThongMinhGA = function(noiDungMoi, anchor) {
 window.thamSoMonTietTuViTriGA = function(viTri) {
     let m = String(viTri || '').match(/^\s*(.+?)\s*\(\s*(?:Tiết|T)\s*(?:PPCT\s*)?(\d{1,3})\s*\)/i);
     if (!m) return ['', ''];
-    return [m[1].trim().replace(/'/g, "\\'").replace(/"/g, '&quot;'), m[2]];
+    let monTach = m[1].split(/\s+[-–]\s+/).pop().trim();   // "Thứ 2 - Chiều - Tiết 2 - TC Toán" -> "TC Toán"
+    if (/^(thứ|tiết)\s/i.test(monTach)) return ['', ''];
+    return [monTach.replace(/'/g, "\\'").replace(/"/g, '&quot;'), m[2]];
 };
 
 window._neoLoiVuaTaoTheoIdGA = window._neoLoiVuaTaoTheoIdGA || {};
@@ -4546,6 +4554,9 @@ window.nhayToiViTriAiChiRaGA = async function(tuKhoa, monOpt = '', tietOpt = '',
         try {
             let gaDangXem = (window.duLieuGiaoAnToanCuc || []).find(x => x.id === window._giaoAnDangDuyetIdGA);
             let vanBanGA = gaDangXem ? window.trichXuatTextGiaoAnChoAIGA(gaDangXem.fileId) : '';
+            // Từ khóa AI/máy chủ đưa ra có thật trong giáo án -> nhảy thẳng tới đúng chỗ đó (VD đúng từ sai chính tả), không thay bằng tiêu đề tiết
+            const chuanTK = (t) => String(t || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+            if (tuKhoa && chuanTK(tuKhoa).length >= 4 && chuanTK(vanBanGA).indexOf(chuanTK(tuKhoa)) !== -1) throw 'giu_tu_khoa';
             let kqKiem = window.kiemTraTietCoTrongGiaoAnGA(vanBanGA, monOpt, tietOpt);
             if (kqKiem.trangThai === 'khong') {
                 window.hienThongBaoNhanhGA(`Không tìm thấy ${monOpt} (Tiết PPCT ${String(tietOpt).replace(/\D/g, '')}) trong giáo án`);
