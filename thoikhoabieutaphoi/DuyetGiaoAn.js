@@ -3054,6 +3054,15 @@ window.xoaFileGiaoAnMauAIGA = function() {
     if (vung) { vung.classList.add('hidden'); vung.classList.remove('flex'); }
 };
 
+// Chuẩn hóa tên môn giống máy chủ (chuanHoaTenMonPpctChoAI_) để "TV" == "Tiếng Việt", "Địa lý" == "Địa lí"...
+window.chuanMonSoKhopGA = function(ten) {
+    let s = String(ten || '').replace(/[0-9\(\)]/g, '').trim().toLowerCase().normalize('NFC');
+    s = s.replace(/\s*&\s*/g, ' và ').replace(/\s*[-–]\s*/g, ' và ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/địa lý/g, 'địa lí').replace(/mỹ thuật/g, 'mĩ thuật');
+    const vietTat = { 'tv': 'tiếng việt', 'toan': 'toán', 'ta': 'tiếng anh', 'tnxh': 'tự nhiên và xã hội', 'ls và đl': 'lịch sử và địa lí', 'lsđl': 'lịch sử và địa lí', 'ls đl': 'lịch sử và địa lí', 'lịch sử địa lí': 'lịch sử và địa lí', 'hđtn': 'hoạt động trải nghiệm', 'gdtc': 'giáo dục thể chất', 'đđ': 'đạo đức', 'ân': 'âm nhạc', 'mt': 'mĩ thuật', 'cn': 'công nghệ', 'kh': 'khoa học', 'tin': 'tin học' };
+    return vietTat[s] || s;
+};
+
 window.taoBangChuanDuyetGiaoAnGA = function(ga) {
     let tuanGa = parseInt(String(ga.tuan || '').replace(/\D/g, ''), 10) || 0;
     let tuanHT = (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TUAN_HIEN_TAI)
@@ -3170,14 +3179,7 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
     let demTrongTuan = {};
     let tongHopMon = {};
     let danhSachTietChuan = [];
-    // Chuẩn hóa tên môn giống máy chủ (chuanHoaTenMonPpctChoAI_) để "TV" == "Tiếng Việt", "Địa lý" == "Địa lí"...
-    const chuanMonSoKhopGA = (ten) => {
-        let s = String(ten || '').replace(/[0-9\(\)]/g, '').trim().toLowerCase().normalize('NFC');
-        s = s.replace(/\s*&\s*/g, ' và ').replace(/\s*[-–]\s*/g, ' và ').replace(/\s+/g, ' ').trim();
-        s = s.replace(/địa lý/g, 'địa lí').replace(/mỹ thuật/g, 'mĩ thuật');
-        const vietTat = { 'tv': 'tiếng việt', 'toan': 'toán', 'ta': 'tiếng anh', 'tnxh': 'tự nhiên và xã hội', 'ls và đl': 'lịch sử và địa lí', 'lsđl': 'lịch sử và địa lí', 'ls đl': 'lịch sử và địa lí', 'lịch sử địa lí': 'lịch sử và địa lí', 'hđtn': 'hoạt động trải nghiệm', 'gdtc': 'giáo dục thể chất', 'đđ': 'đạo đức', 'ân': 'âm nhạc', 'mt': 'mĩ thuật', 'cn': 'công nghệ', 'kh': 'khoa học', 'tin': 'tin học' };
-        return vietTat[s] || s;
-    };
+    const chuanMonSoKhopGA = window.chuanMonSoKhopGA;
     const soTietDauGA = (v) => { let m = String(v || '').match(/\d+/); return m ? String(Number(m[0])) : ''; };
 
     dsTietTkbGv.forEach(item => {
@@ -3807,6 +3809,23 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
                 }
                 return `<li class="pl-4 list-disc list-inside">${noiDungHtml}${btn}</li>`;
             }).join('')}</ul>`;
+            // Bổ sung các tiết tích hợp có trong PPCT nhưng AI không trả chi tiết -> vẫn hiện đủ kèm nút Tới vị trí
+            const soTietTH = (v) => { let m = String(v || '').match(/\d+/); return m ? String(Number(m[0])) : ''; };
+            const daCoTH = th.chi_tiet.filter(Boolean).map(x => ({ mon: window.chuanMonSoKhopGA(x.mon), tiet: soTietTH(x.tiet_ppct) }));
+            let dsThieuTH = dsTichHopChuan.filter(x => {
+                let m = window.chuanMonSoKhopGA(x.mon), t = soTietTH(x.tietPPCT);
+                return !daCoTH.some(d => (d.mon === m || (d.mon && m && (d.mon.includes(m) || m.includes(d.mon)))) && (!d.tiet || !t || d.tiet === t));
+            });
+            if (dsThieuTH.length > 0) {
+                thChiTiet += `<ul class="mt-1 space-y-1 text-[11px]">${dsThieuTH.map(x => {
+                    let tkRaw = window.timTuKhoaThucTeChoMucGA(x.mon, x.tietPPCT, x.tenBaiChuan || x.tenBaiPPCT || '', x.tichHopPPCT || '', bangChuan);
+                    let tk = String(tkRaw || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    let monArg = String(x.mon || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    let tietArg = String(x.tietPPCT || '').replace(/\D/g, '');
+                    let btn = tk ? ` <button type="button" onclick="nhayToiViTriAiChiRaGA('${tk}', '${monArg}', '${tietArg}')" class="ml-1 px-1.5 py-0.5 bg-amber-200 hover:bg-amber-300 text-amber-950 rounded text-[10px] font-bold cursor-pointer inline-flex items-center" title="Cuộn thẳng tới vị trí tiết này trong giáo án để kiểm chứng">📍 Tới vị trí</button>` : '';
+                    return `<li class="pl-4 list-disc list-inside"><b>${x.mon} (T${x.tietPPCT})</b> — PPCT: "<i>${x.tichHopPPCT}</i>" → <span class="text-amber-700 font-bold">AI chưa trả chi tiết, vui lòng kiểm tra trực tiếp</span>${btn}</li>`;
+                }).join('')}</ul>`;
+            }
         } else if (dsTichHopChuan.length > 0) {
             thChiTiet = `<ul class="mt-1 list-disc pl-4 text-[11px] space-y-0.5">${dsTichHopChuan.map(x => {
                 let tkRaw = window.timTuKhoaThucTeChoMucGA(x.mon, x.tietPPCT, x.tenBaiChuan || x.tenBaiPPCT || '', x.tichHopPPCT || '', bangChuan);
