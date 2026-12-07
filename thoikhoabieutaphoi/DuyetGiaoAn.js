@@ -3343,7 +3343,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V13');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V14');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3357,7 +3357,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V13');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V14');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3365,7 +3365,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V13', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V14', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3874,6 +3874,29 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     if (sp.muc_tieu_va_hoat_dong) {
         spChiTietParts.push(`<div><b>• Mục tiêu ↔ Hoạt động (Phù hợp – Rõ ràng – Đáp ứng mục tiêu):</b> ${sp.muc_tieu_va_hoat_dong}</div>`);
     }
+    // Đánh giá từng tiết: mục tiêu (I) có hoạt động (III) tương ứng hay chưa
+    const escDG = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let dsDGTiet = Array.isArray(kq.danh_gia_tung_tiet) ? kq.danh_gia_tung_tiet.filter(Boolean) : [];
+    if (dsDGTiet.length > 0) {
+        let soDat = dsDGTiet.filter(x => x.dat !== false && !x.chua_danh_gia).length;
+        let soChuaDG = dsDGTiet.filter(x => x.chua_danh_gia && x.dat !== false).length;
+        let dongDG = dsDGTiet.map(x => {
+            let ok = x.dat !== false;
+            let ghiChu = [];
+            if (Array.isArray(x.thieu_muc) && x.thieu_muc.length) ghiChu.push(`<span class="text-rose-700">Thiếu mục: ${escDG(x.thieu_muc.join(', '))}</span>`);
+            if (Array.isArray(x.y_chua_co_hoat_dong) && x.y_chua_co_hoat_dong.length) ghiChu.push(`<span class="text-rose-700">Mục tiêu chưa có hoạt động: ${escDG(x.y_chua_co_hoat_dong.join('; '))}</span>`);
+            if (x.nhan_xet) ghiChu.push(escDG(x.nhan_xet));
+            let btn = (!ok && x.tu_khoa_tim) ? window.taoNutGhimViTriTuVanBanGA(x.nhan_xet || '', x.vi_tri || '', x.tu_khoa_tim, bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950') : '';
+            if (ok && x.chua_danh_gia) ghiChu.push('<span class="text-slate-400">AI chưa đánh giá tiết này (bấm ↻ Chạy lại nếu cần)</span>');
+            return `<tr class="${ok ? '' : 'bg-rose-50'}"><td class="border px-1 text-center">${!ok ? '❌' : (x.chua_danh_gia ? '⚪' : '✅')}</td><td class="border px-1 whitespace-nowrap">${escDG(x.vi_tri || x.ma)}</td><td class="border px-1">${ghiChu.join('<br>')}${btn}</td></tr>`;
+        }).join('');
+        spChiTietParts.push(`<details ${soDat < dsDGTiet.length ? 'open' : ''}><summary class="cursor-pointer"><b>• Mục tiêu → Hoạt động từng tiết:</b> đạt ${soDat}/${dsDGTiet.length} tiết${soChuaDG ? ` (${soChuaDG} tiết AI chưa đánh giá)` : ''}</summary>
+            <div class="mt-1 overflow-x-auto"><table class="w-full text-[10px] border-collapse"><tbody>${dongDG}</tbody></table></div></details>`);
+    }
+    if (sp.van_phong && (sp.van_phong.nhan_xet || sp.van_phong.so_loi)) {
+        let vpDat = sp.van_phong.dat !== false;
+        spChiTietParts.push(`<div><b>• Văn phong sư phạm:</b> <span class="${vpDat ? 'text-emerald-700' : 'text-rose-700'} font-bold">${vpDat ? 'Đạt' : 'Cần chỉnh sửa'}</span> — ${escDG(sp.van_phong.nhan_xet || '')}${sp.van_phong.so_loi ? ` <i>(${sp.van_phong.so_loi} câu cần viết lại, xem mục Nhắc nhở có nhãn [Văn phong])</i>` : ''}</div>`);
+    }
     if (sp.doi_chieu_giao_an_mau) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
@@ -3920,11 +3943,16 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
     let htmlBangChuan = dsBC.length > 0
         ? `<details class="p-2 rounded border bg-slate-50 border-slate-200 text-slate-800"><summary class="font-extrabold text-[11px] cursor-pointer">🗂️ Dữ liệu chuẩn đã dùng (${dsBC.length} tiết: TKB → Sổ đầu bài → PPCT)</summary>
             <div class="mt-1 overflow-x-auto"><table class="w-full text-[10px] border-collapse">
-            <thead><tr class="bg-slate-200"><th class="border px-1">Lớp</th><th class="border px-1">Thứ/Buổi/Tiết</th><th class="border px-1">Môn</th><th class="border px-1">Tiết PPCT</th><th class="border px-1">Tên bài</th><th class="border px-1">Tích hợp (sheet PPCT)</th></tr></thead>
+            <thead><tr class="bg-slate-200"><th class="border px-1">Lớp</th><th class="border px-1">Thứ/Buổi/Tiết</th><th class="border px-1">Môn</th><th class="border px-1">Tiết PPCT</th><th class="border px-1">Tên bài</th><th class="border px-1">Tích hợp (sheet PPCT)</th><th class="border px-1">Trong giáo án (máy đối chiếu)</th></tr></thead>
             <tbody>${dsBC.map(x => `<tr><td class="border px-1">${escBC(x.lop)}</td><td class="border px-1 whitespace-nowrap">${escBC(x.thu)} ${escBC(x.buoi)} T${escBC(x.tietTkb)}</td><td class="border px-1">${escBC(x.mon)}</td>` +
                 `<td class="border px-1 text-center font-bold">${escBC(x.tietPPCT)}<div class="font-normal ${String(x.nguonTiet || '').indexOf('Tự tính') === 0 ? 'text-amber-700' : 'text-slate-500'}">${escBC(x.nguonTiet || '')}</div></td>` +
                 `<td class="border px-1">${escBC(x.tenBaiChuan)}${x.canhBaoSdb ? `<div class="text-rose-700">${escBC(x.canhBaoSdb)}</div>` : ''}${x.khopPPCT === false ? '<div class="text-rose-700">Không tìm thấy dòng PPCT</div>' : ''}</td>` +
-                `<td class="border px-1 italic">${escBC(x.tichHopPPCT)}</td></tr>`).join('')}</tbody></table></div></details>`
+                `<td class="border px-1 italic">${escBC(x.tichHopPPCT)}</td>` +
+                `<td class="border px-1">${!x.ga ? '<span class="text-slate-400">—</span>' : (!x.ga.timThay
+                    ? `<b class="text-rose-700">Không có bài soạn</b>${x.ga.monKhacTaiViTri ? `<div class="text-rose-700">Vị trí này ghi: ${escBC(x.ga.monKhacTaiViTri)}</div>` : ''}`
+                    : `<b class="${x.ga.lech ? 'text-rose-700' : 'text-emerald-700'}">${x.ga.lech ? 'Lệch tên bài/tiết' : 'Có bài soạn'}</b>${x.ga.soPPCT ? ` · TIẾT ${escBC(x.ga.soPPCT)}` : ''}${x.ga.tiLeTen !== null && x.ga.tiLeTen !== undefined ? ` · khớp tên ${Math.round(x.ga.tiLeTen * 100)}%` : ''}` +
+                      `<div class="text-slate-600">${escBC(x.ga.dauBai)}</div>` +
+                      (x.ga.tichHop ? `<div class="${x.ga.tichHop.mucTieu >= 0.5 && x.ga.tichHop.hoatDong >= 0.5 ? 'text-emerald-700' : 'text-amber-700'}">Tích hợp: mục tiêu ${Math.round(x.ga.tichHop.mucTieu * 100)}%, hoạt động ${Math.round(x.ga.tichHop.hoatDong * 100)}%</div>` : ''))}</td></tr>`).join('')}</tbody></table></div></details>`
         : '';
 
     vungKQ.classList.remove('hidden');
@@ -4191,6 +4219,17 @@ window.apDungKetQuaAiVaoGopYGA = function() {
         }
         if (kq.danh_gia_su_pham?.muc_tieu_va_hoat_dong) {
             spLines.push(`   - Mục tiêu – Hoạt động: ${kq.danh_gia_su_pham.muc_tieu_va_hoat_dong}`);
+        }
+        let dsTietChuaDatApply = Array.isArray(kq.danh_gia_tung_tiet) ? kq.danh_gia_tung_tiet.filter(x => x && x.dat === false) : [];
+        dsTietChuaDatApply.forEach(x => {
+            let ly = [];
+            if (Array.isArray(x.thieu_muc) && x.thieu_muc.length) ly.push('thiếu mục ' + x.thieu_muc.join(', '));
+            if (Array.isArray(x.y_chua_co_hoat_dong) && x.y_chua_co_hoat_dong.length) ly.push('mục tiêu chưa có hoạt động: ' + x.y_chua_co_hoat_dong.join('; '));
+            if (x.nhan_xet) ly.push(x.nhan_xet);
+            spLines.push(`     + ${x.vi_tri || x.ma}: ${ly.join('; ')}`);
+        });
+        if (kq.danh_gia_su_pham?.van_phong?.nhan_xet) {
+            spLines.push(`   - Văn phong: ${kq.danh_gia_su_pham.van_phong.nhan_xet}`);
         }
         if (kq.danh_gia_su_pham?.doi_chieu_giao_an_mau) {
             spLines.push(`   - Đối chiếu giáo án mẫu: ${kq.danh_gia_su_pham.doi_chieu_giao_an_mau}`);
