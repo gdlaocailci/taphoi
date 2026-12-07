@@ -3130,6 +3130,7 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
 
     let dsTietTkbGv = [];
     let tapSlot = new Set();
+    let monTkbTheoSlot = {};   // môn TKB tuần ở từng slot (mọi GV) để biết slot SĐB có bị TKB ghi môn khác không
 
     nguonChuan.forEach(d => {
         if (!d) return;
@@ -3141,6 +3142,11 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
         let gvStr = String(d['Mã GV'] || d.maGv || '').trim();
         if (!mon || mon === '--' || mon === '---' || !gvStr || gvStr === '--' || gvStr === '---' || !lop) return;
 
+        {
+            let tlAll = tinhKeyThoiGian(d['Thứ'] || d.thu || '', d['Buổi'] || d.buoi || '', d['Tiết'] || d.tiet || '');
+            let kAll = `${lop}_${tlAll}`;
+            (monTkbTheoSlot[kAll] = monTkbTheoSlot[kAll] || []).push(mon);
+        }
         if (!window.khopDinhDanhGvChinhXacGA(gvStr, ga.maGV)) return;
 
         let thuVal = d['Thứ'] || d.thu || '';
@@ -3176,6 +3182,49 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
                 mapSdbTheoSlot[`${lopS}_${tlS}`] = s;
             }
         });
+    }
+
+    // 2b. Sổ đầu bài là chuẩn: tiết SĐB ghi môn của GV (cùng lớp, môn GV dạy trong tuần) mà TKB tuần ghi môn khác/GV khác
+    //     -> vẫn tính là tiết phải soạn (VD SĐB: TC Toán, TKB tuần: AI do GV chuyên biệt) để phát hiện giáo án soạn sai môn
+    {
+        const chuanMonBS = window.chuanMonSoKhopGA || (m => String(m || '').trim().toLowerCase());
+        let monTheoLopGv = {};
+        dsTietTkbGv.forEach(it => { monTheoLopGv[`${it.lop}|${chuanMonBS(it.mon)}`] = it.mon; });
+        let ungVienSdb = {};
+        Object.keys(mapSdbTheoSlot).forEach(k => {
+            if (tapSlot.has(k)) return;
+            let s = mapSdbTheoSlot[k];
+            let lopS = String(s['Mã Lớp'] || '').trim().toUpperCase();
+            let monS = String(s['Môn Học'] || '').trim();
+            if (!lopS || !monS || monS === '--' || monS === '---') return;
+            let monGv = monTheoLopGv[`${lopS}|${chuanMonBS(monS)}`];
+            if (!monGv) return;
+            // TKB tuần ở slot này ghi CÙNG môn (do GV khác dạy, VD 2 GV cùng dạy Tiếng Việt) -> không phải tiết của GV này
+            let dsMonTkb = monTkbTheoSlot[k] || [];
+            const chuanDayDu = (m) => String(m || '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
+            if (dsMonTkb.some(m => chuanMonBS(m) === chuanMonBS(monS) || chuanDayDu(m) === chuanDayDu(monS))) return;
+            let buoiS = String(s['Buổi'] || '').trim().toLowerCase().normalize('NFC');
+            let tlS = k.slice(lopS.length + 1);
+            let kMon = `${lopS}|${chuanMonBS(monS)}`;
+            (ungVienSdb[kMon] = ungVienSdb[kMon] || []).push({ k: k,
+                item: { lop: lopS, mon: monGv, thu: s['Thứ'] || '',
+                    buoi: (buoiS === 'sáng' || buoiS === 'sang' || buoiS === 's') ? 'Sáng' : 'Chiều',
+                    tiet: String(s['Tiết'] || '').trim(), tlKey: tlS, tuSdb: true } });
+        });
+        // Đổi tiết trong tuần (SĐB ghi môn ở slot khác, slot TKB cũ SĐB ghi môn khác) -> số tiết không đổi, không cộng thêm.
+        // Chỉ bổ sung phần SĐB nhiều hơn: số slot SĐB mới - số slot TKB của GV mà SĐB đã ghi môn khác.
+        Object.keys(ungVienSdb).forEach(kMon => {
+            let lopM = kMon.split('|')[0];
+            let nDi = dsTietTkbGv.filter(it => !it.tuSdb && it.lop === lopM && `${it.lop}|${chuanMonBS(it.mon)}` === kMon && (() => {
+                let sCu = mapSdbTheoSlot[`${it.lop}_${it.tlKey}`];
+                return sCu && String(sCu['Môn Học'] || '').trim() && chuanMonBS(sCu['Môn Học']) !== chuanMonBS(it.mon);
+            })()).length;
+            ungVienSdb[kMon].slice(0, Math.max(0, ungVienSdb[kMon].length - nDi)).forEach(u => {
+                tapSlot.add(u.k);
+                dsTietTkbGv.push(u.item);
+            });
+        });
+        dsTietTkbGv.sort((a, b) => a.lop.localeCompare(b.lop, 'vi') || (Number(a.tlKey) - Number(b.tlKey)));
     }
 
     let boDemTheoLop = {};
@@ -3228,7 +3277,8 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
             tenBaiPPCT: tenBaiPpct,
             tenBaiSDB: tenBaiSdb,
             nguonBai: tenBaiSdb ? 'Sổ đầu bài' : 'PPCT',
-            tichHopPPCT: tichHopPpct
+            tichHopPPCT: tichHopPpct,
+            tuSdb: !!item.tuSdb
         });
     });
 
@@ -3343,7 +3393,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V19');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V20');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3357,7 +3407,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V19');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V20');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3365,7 +3415,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V19', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V20', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3945,7 +3995,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `<details class="p-2 rounded border bg-slate-50 border-slate-200 text-slate-800"><summary class="font-extrabold text-[11px] cursor-pointer">🗂️ Dữ liệu chuẩn đã dùng (${dsBC.length} tiết: TKB → Sổ đầu bài → PPCT)</summary>
             <div class="mt-1 overflow-x-auto"><table class="w-full text-[10px] border-collapse">
             <thead><tr class="bg-slate-200"><th class="border px-1">Lớp</th><th class="border px-1">Thứ/Buổi/Tiết</th><th class="border px-1">Môn</th><th class="border px-1">Tiết PPCT</th><th class="border px-1">Tên bài</th><th class="border px-1">Tích hợp (sheet PPCT)</th><th class="border px-1">Trong giáo án (máy đối chiếu)</th></tr></thead>
-            <tbody>${dsBC.map(x => `<tr><td class="border px-1">${escBC(x.lop)}</td><td class="border px-1 whitespace-nowrap">${escBC(x.thu)} ${escBC(x.buoi)} T${escBC(x.tietTkb)}</td><td class="border px-1">${escBC(x.mon)}</td>` +
+            <tbody>${dsBC.map(x => `<tr><td class="border px-1">${escBC(x.lop)}</td><td class="border px-1 whitespace-nowrap">${escBC(x.thu)} ${escBC(x.buoi)} T${escBC(x.tietTkb)}${x.tuSdb ? '<div class="text-rose-700 whitespace-normal">Theo Sổ đầu bài (TKB tuần ghi môn/GV khác)</div>' : ''}</td><td class="border px-1">${escBC(x.mon)}</td>` +
                 `<td class="border px-1 text-center font-bold">${escBC(x.tietPPCT)}<div class="font-normal ${String(x.nguonTiet || '').indexOf('Tự tính') === 0 ? 'text-amber-700' : 'text-slate-500'}">${escBC(x.nguonTiet || '')}</div></td>` +
                 `<td class="border px-1">${escBC(x.tenBaiChuan)}${x.canhBaoSdb ? `<div class="text-rose-700">${escBC(x.canhBaoSdb)}</div>` : ''}${x.khopPPCT === false ? '<div class="text-rose-700">Không tìm thấy dòng PPCT</div>' : ''}</td>` +
                 `<td class="border px-1 italic">${escBC(x.tichHopPPCT)}</td>` +
