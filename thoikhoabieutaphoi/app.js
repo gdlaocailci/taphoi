@@ -3328,6 +3328,11 @@ window.apDungPhienDangNhap = function(thongTin) {
         nutDangNhap.classList.replace('border-slate-500', 'border-red-500');
         nutDangNhap.onclick = function() {
             if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?')) {
+                try {
+                    let pCu = (typeof window.layPhienMayChu === 'function') ? window.layPhienMayChu() : null;
+                    if (pCu) fetch(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', keepalive: true, body: JSON.stringify({ thaoTac: 'dangXuatPhien', phien: pCu.phien }) }).catch(() => {});
+                } catch (eDX) {}
+                if (typeof window.xoaPhienMayChu === 'function') window.xoaPhienMayChu();
                 window.xoaPhienDangNhap();
                 try { sessionStorage.setItem('SDB_BO_QUA_SSO', '1'); } catch (e) {}
                 window.location.reload();
@@ -3366,6 +3371,13 @@ window.khoiPhucPhienDangNhap = function() {
         if (!raw) return false;
         const phien = JSON.parse(raw);
         if (!phien || !phien.email) return false;
+        // Bảo mật: chỉ khôi phục khi còn mã phiên máy chủ hợp lệ của đúng tài khoản này; nếu không -> yêu cầu đăng nhập lại
+        const phienMC = (typeof window.layPhienMayChu === 'function') ? window.layPhienMayChu() : null;
+        if (!phienMC || String(phienMC.email || '').toLowerCase() !== String(phien.email).trim().toLowerCase()) {
+            window.xoaPhienDangNhap();
+            if (typeof window.xoaPhienMayChu === 'function') window.xoaPhienMayChu();
+            return false;
+        }
         return window.apDungPhienDangNhap(phien);
     } catch (e) {
         return false;
@@ -3420,8 +3432,24 @@ async function xuLyLayThongTin(maTokenTruyCap) {
         const phanHoi = await fetchVoiCoCheThuLai('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${maTokenTruyCap}` } });
         const duLieuXacThuc = await phanHoi.json();
         
+        // Xin máy chủ xác minh với Google và cấp mã phiên đăng nhập (bắt buộc để được lưu/sửa dữ liệu)
+        let goiDangNhap = { thaoTac: 'dangNhapPhien' };
+        if (maTokenTruyCap === '__HT_SSO_BRIDGE__') {
+            goiDangNhap.idToken = (window.HT_SSO && typeof HT_SSO.getValidToken === 'function') ? HT_SSO.getValidToken() : '';
+        } else {
+            goiDangNhap.accessToken = maTokenTruyCap;
+        }
+        const phanHoiPhien = await fetch(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', body: JSON.stringify(goiDangNhap) });
+        const kqPhien = await phanHoiPhien.json();
+        if (!kqPhien || kqPhien.trangThai !== 'thanh_cong' || !kqPhien.phien) {
+            throw new Error((kqPhien && kqPhien.thongBao) || 'Máy chủ không xác nhận được đăng nhập.');
+        }
+        if (typeof window.luuPhienMayChu === 'function') {
+            window.luuPhienMayChu({ phien: kqPhien.phien, hetHan: kqPhien.hetHan, email: String(kqPhien.email || '').toLowerCase() });
+        }
+
         const tuKhoaDinhDanh = 'em' + 'ail'; 
-        const dinhDanhHeThong = duLieuXacThuc[tuKhoaDinhDanh]; 
+        const dinhDanhHeThong = kqPhien.email || duLieuXacThuc[tuKhoaDinhDanh]; 
         const tenHienThi = duLieuXacThuc.name; 
         const anhDaiDien = duLieuXacThuc.picture;
 
@@ -3449,6 +3477,7 @@ async function xuLyLayThongTin(maTokenTruyCap) {
     } catch (loi) { 
         console.error("Xác thực không thành công.", loi); 
         if (nutDangNhap) nutDangNhap.innerHTML = `<span class="text-sm font-bold text-red-200">Lỗi kết nối</span>`;
+        if (maTokenTruyCap !== '__HT_SSO_BRIDGE__') alert('Đăng nhập không thành công: ' + (loi && loi.message ? loi.message : loi));
     }
 }
 
