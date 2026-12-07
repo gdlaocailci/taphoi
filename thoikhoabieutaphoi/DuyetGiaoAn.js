@@ -3828,7 +3828,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         spChiTietParts.push(`<div><b>• Đối chiếu giáo án mẫu:</b> ${sp.doi_chieu_giao_an_mau}</div>`);
     }
     if (Array.isArray(sp.diem_can_khac_phuc) && sp.diem_can_khac_phuc.filter(Boolean).length > 0) {
-        spChiTietParts.push(`<div><b>• Gợi ý tham khảo (không bắt buộc sửa nếu đã đạt mục tiêu):</b><ul class="list-disc pl-4 mt-0.5 space-y-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => {
+        spChiTietParts.push(`<div><b>• Gợi ý tham khảo:</b><ul class="list-disc pl-4 mt-0.5 space-y-0.5">${sp.diem_can_khac_phuc.filter(Boolean).map(d => {
             if (d && typeof d === 'object') {
                 let vtD = d.vi_tri ? `<b>${d.vi_tri}:</b> ` : '';
                 let ndD = d.noi_dung || d.mo_ta || '';
