@@ -3647,7 +3647,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
                 yeuCauThem: yeuCauThem,
                 tepGiaoAnMau: window._tepGiaoAnMauAIGA || null
             })
-        }, 1, 150000);
+        }, 1, 200000);   // máy chủ tự dừng sau ~130 giây (gói Gemini miễn phí hay quá tải) nên luôn trả lời trước mốc này
 
         const kq = await phanHoi.json();
         if (kq && kq.trangThai === 'thanh_cong' && kq.ketQua) {
