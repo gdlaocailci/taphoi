@@ -21,12 +21,7 @@ window.khoPpctToanTruong = window.khoPpctToanTruong || {};
 window.tapKhoiPpctDaXacThucPhien = window.tapKhoiPpctDaXacThucPhien || new Set();
 window.khoTkbTuanLopPPCT = window.khoTkbTuanLopPPCT || {};
 window.tapTkbTuanLopDaXacThucPhien = window.tapTkbTuanLopDaXacThucPhien || new Set();
-window.khoTkbCoDinhLopPPCT = window.khoTkbCoDinhLopPPCT || {};   // khóa: "<lớp>|CHAN" hoặc "<lớp>|LE" (TKB cố định luân phiên tuần chẵn/lẻ)
-// Khóa mẫu TKB cố định của lớp theo tuần chẵn/lẻ (tuần chẵn dùng TKB_CoDinh_Chan nếu nhà trường có, tuần lẻ dùng TKB_CoDinh)
-window.khoaCoDinhLopPPCT = function(lop, tuan) {
-    let t = parseInt(String(tuan || '').replace(/\D/g, ''), 10) || 0;
-    return `${lop}|${(t > 0 && t % 2 === 0) ? 'CHAN' : 'LE'}`;
-};
+window.khoTkbCoDinhLopPPCT = window.khoTkbCoDinhLopPPCT || {};
 window.tapTkbCoDinhLopDaXacThucPhien = window.tapTkbCoDinhLopDaXacThucPhien || new Set();
 let _daKhoiPhucKhoPPCT = false;
 let _capTuanLopDangHienThiPPCT = '';
@@ -211,11 +206,10 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
     let nguon = (tuanSo < tuanHT) ? 'DATA_TKB' : ((tuanSo > tuanHT) ? 'TKB_CoDinh' : 'TKB_HIEN_TAI');
 
     // [NÂNG CẤP TỊNH TIẾN TUẦN TƯƠNG LAI]: Mọi tuần tương lai (> tuanHT) đều dùng chung TKB_CoDinh của lớp đó
-    let khoaCoDinhLop = window.khoaCoDinhLopPPCT(lopStr, tuanSo);
-    if (tuanSo > tuanHT && window.khoTkbCoDinhLopPPCT[khoaCoDinhLop] && Array.isArray(window.khoTkbCoDinhLopPPCT[khoaCoDinhLop]) && window.khoTkbCoDinhLopPPCT[khoaCoDinhLop].length > 0) {
-        let dsClone = saoChepDanhSachTkb(window.khoTkbCoDinhLopPPCT[khoaCoDinhLop], true);
+    if (tuanSo > tuanHT && window.khoTkbCoDinhLopPPCT[lopStr] && Array.isArray(window.khoTkbCoDinhLopPPCT[lopStr]) && window.khoTkbCoDinhLopPPCT[lopStr].length > 0) {
+        let dsClone = saoChepDanhSachTkb(window.khoTkbCoDinhLopPPCT[lopStr], true);
         window.khoTkbTuanLopPPCT[khoaTkbLop] = dsClone;
-        let daXacThuc = window.tapTkbCoDinhLopDaXacThucPhien.has(khoaCoDinhLop);
+        let daXacThuc = window.tapTkbCoDinhLopDaXacThucPhien.has(lopStr);
         if (daXacThuc) window.tapTkbTuanLopDaXacThucPhien.add(khoaTkbLop);
         return { ds: dsClone, daXacThucPhien: daXacThuc };
     }
@@ -247,8 +241,8 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
                 window.khoTkbTuanLopPPCT[khoaTkbLop] = dsLop;
                 if (kqTuan.daXacThucPhien) window.tapTkbTuanLopDaXacThucPhien.add(khoaTkbLop);
                 if (tuanSo > tuanHT) {
-                    window.khoTkbCoDinhLopPPCT[window.khoaCoDinhLopPPCT(lopStr, tuanSo)] = saoChepDanhSachTkb(dsLop, true);
-                    if (kqTuan.daXacThucPhien) window.tapTkbCoDinhLopDaXacThucPhien.add(window.khoaCoDinhLopPPCT(lopStr, tuanSo));
+                    window.khoTkbCoDinhLopPPCT[lopStr] = saoChepDanhSachTkb(dsLop, true);
+                    if (kqTuan.daXacThucPhien) window.tapTkbCoDinhLopDaXacThucPhien.add(lopStr);
                 }
                 return { ds: dsLop, daXacThucPhien: kqTuan.daXacThucPhien };
             }
@@ -289,13 +283,6 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
     // kế thừa tạm thời khung TKB của tuần hiện tại (hoặc tuần vừa xem của cùng lớp) để tịnh tiến PPCT tức thì (0ms) trong lúc đồng bộ ngầm.
     if (tuanSo > tuanHT) {
         let khoaTuanHT = `${tuanHT}_${lopStr}`;
-        if (typeof thongSoHocVu !== 'undefined' && thongSoHocVu.TKB_CHAN_LE === true && (tuanSo - tuanHT) % 2 !== 0) {
-            // Luân phiên chẵn/lẻ: tuần cần dự kiến khác chẵn/lẻ với tuần hiện tại -> mượn khung TKB tuần trước (cùng chẵn/lẻ)
-            let khoaTuanTruoc = `${tuanHT - 1}_${lopStr}`;
-            if (window.khoTkbTuanLopPPCT[khoaTuanTruoc] && Array.isArray(window.khoTkbTuanLopPPCT[khoaTuanTruoc]) && window.khoTkbTuanLopPPCT[khoaTuanTruoc].length > 0) {
-                return { ds: saoChepDanhSachTkb(window.khoTkbTuanLopPPCT[khoaTuanTruoc], true), daXacThucPhien: false };
-            }
-        }
         if (window.khoTkbTuanLopPPCT[khoaTuanHT] && Array.isArray(window.khoTkbTuanLopPPCT[khoaTuanHT]) && window.khoTkbTuanLopPPCT[khoaTuanHT].length > 0) {
             return {
                 ds: saoChepDanhSachTkb(window.khoTkbTuanLopPPCT[khoaTuanHT], true),
@@ -1889,8 +1876,8 @@ async function taiDuLieuTkbVaPpct(epDongBo = false) {
                     window.khoTkbTuanLopPPCT[`${tuan}_${lop}`] = duLieuTkbTuan;
                     window.tapTkbTuanLopDaXacThucPhien.add(`${tuan}_${lop}`);
                     if (tuanSo > tuanHeThong && duLieuTkbTuan.length > 0) {
-                        window.khoTkbCoDinhLopPPCT[window.khoaCoDinhLopPPCT(lop, tuanSo)] = saoChepDanhSachTkb(duLieuTkbTuan, true);
-                        window.tapTkbCoDinhLopDaXacThucPhien.add(window.khoaCoDinhLopPPCT(lop, tuanSo));
+                        window.khoTkbCoDinhLopPPCT[lop] = saoChepDanhSachTkb(duLieuTkbTuan, true);
+                        window.tapTkbCoDinhLopDaXacThucPhien.add(lop);
                     }
                 }
                 if (Array.isArray(ketQua.duLieuPpct) && (coPpctXacThuc === '0' || ketQua.duLieuPpct.length > 0)) {
@@ -2157,8 +2144,8 @@ async function taiDuLieuGvbmPPCT(epDongBo = false) {
                     window.khoTkbTuanLopPPCT[`${tuan}_${item.lop}`] = kq.duLieuTkb;
                     window.tapTkbTuanLopDaXacThucPhien.add(`${tuan}_${item.lop}`);
                     if (tuanSo > tuanHeThong) {
-                        window.khoTkbCoDinhLopPPCT[window.khoaCoDinhLopPPCT(item.lop, tuanSo)] = saoChepDanhSachTkb(kq.duLieuTkb, true);
-                        window.tapTkbCoDinhLopDaXacThucPhien.add(window.khoaCoDinhLopPPCT(item.lop, tuanSo));
+                        window.khoTkbCoDinhLopPPCT[item.lop] = saoChepDanhSachTkb(kq.duLieuTkb, true);
+                        window.tapTkbCoDinhLopDaXacThucPhien.add(item.lop);
                     }
                     if (!duLieuGvbmTheoLop[item.lop]) {
                         duLieuGvbmTheoLop[item.lop] = { khoi: item.khoi, dsTkb: [], dsPpct: [], laCheDoAdminFallback };

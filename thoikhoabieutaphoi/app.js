@@ -3161,7 +3161,6 @@ async function luuDuLieu(event, loaiLuu, tuDongLuu = false) {
                         window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_LE`] = dsTietLuoi;
                         if (loaiCD === 'chung') window.boNhoTkbTheoTuan[`${namHoc}_TKB_CoDinh_TEMPLATE_CHAN`] = dsTietLuoi;
                     }
-                    if (window.khoTkbCoDinhLopPPCT) Object.keys(window.khoTkbCoDinhLopPPCT).forEach(k => delete window.khoTkbCoDinhLopPPCT[k]);
                     window._loaiCoDinhDangLuu = null;
                     try {
                         let kCacheCD = window.layKhoaCachLy('SmartTKB_CacheDaTuan_V2');
