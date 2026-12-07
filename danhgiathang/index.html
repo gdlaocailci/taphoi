@@ -1046,6 +1046,9 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
       }
       
       window.PGV_SHOW_GIAOVIEC = coQuyen('tab_giao_viec', quyen === 'x' || quyen === 'xx' || quyen === 'xxx');
+      // Trợ lý AI: chỉ người có quyền Giao việc, Giám sát hoặc Quản trị (máy chủ kiểm tra cùng quy tắc)
+      window.PGV_CO_TRO_LY_AI = window.PGV_SHOW_GIAOVIEC || quyen === 'gs' || quyen === 'xx' || quyen === 'xxx';
+      if (typeof window.pgvCapNhatTroLyAI === 'function') window.pgvCapNhatTroLyAI();
       if (window.PGV_SHOW_GIAOVIEC) {
           $('#khuGiaoViec').show();
       } else {
@@ -1286,14 +1289,38 @@ function taiDsTrang() {
             let dlt = (kq && Array.isArray(kq.dliu)) ? kq.dliu : (Array.isArray(kq) ? kq : []);
             dlThopGoc = dlt; 
             dataiThop = true; 
-            const nams = [...new Set(dlt.map(r => r[2]).filter(y => y))]; 
-            const lchon = $('#locNamThop').empty(); 
-            nams.sort().reverse();
-            nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
-            if(nams.length > 0) lchon.val(nams[0]);
+            napLocNamThop(dlt);
             if(typeof veBangThop === 'function') veBangThop(); 
         }, function(l) { if(!amtham) khiLoiMayChu(l); }); 
     }
+
+    // Dựng ô chọn năm học của bảng Tổng hợp; [ỔN ĐỊNH] giữ năm đang chọn nếu vẫn còn
+    function napLocNamThop(dlt) {
+        const lchon = $('#locNamThop'); const namDangChon = lchon.val();
+        const nams = [...new Set(dlt.map(r => r[2]).filter(y => y))]; 
+        lchon.empty(); 
+        nams.sort().reverse();
+        nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
+        if (namDangChon && nams.indexOf(namDangChon) >= 0) lchon.val(namDangChon);
+        else if(nams.length > 0) lchon.val(nams[0]);
+    }
+
+    /* [BỔ SUNG] Nộp báo cáo xong: cập nhật ngay bảng Tổng hợp (ghi kết quả vào bộ nhớ rồi vẽ lại),
+       sau đó tải lại ngầm từ máy chủ để khớp tuyệt đối; các tab Nghỉ/Ý kiến sẽ tải mới khi mở */
+    window.pgvCapNhatSauNop = function(cnb, kqMayChu) {
+        try {
+            const tenn = String(cnb.tenn || '').trim(), nam = String(cnb.nhoc || '').trim(), thang = String(cnb.tgian || '').trim();
+            const kq = (kqMayChu !== undefined && kqMayChu !== null && String(kqMayChu).trim() !== '') ? String(kqMayChu) : String(cnb.kq || '');
+            if (tenn && nam && thang) {
+                if (!Array.isArray(dlThopGoc)) dlThopGoc = [];
+                const dong = dlThopGoc.find(r => String(r[0]).trim() === tenn && String(r[2]).trim() === nam && String(r[3]).trim() === thang);
+                if (dong) dong[4] = kq; else dlThopGoc.unshift([tenn, null, nam, thang, kq]);
+                if (dataiThop) { napLocNamThop(dlThopGoc); if (typeof veBangThop === 'function') veBangThop(); }
+            }
+        } catch (e) { console.warn('Cập nhật Tổng hợp sau nộp:', e); }
+        dataiNghi = false; dataiYkien = false;
+        taiDlThop(true);
+    };
     
     function taiDlNghi(amtham = false) { 
         if (!amtham && dataiNghi) return; 

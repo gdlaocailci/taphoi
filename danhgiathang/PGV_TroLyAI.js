@@ -11,6 +11,7 @@
         const style = document.createElement('style');
         style.id = 'pgv-troly-ai-style';
         style.textContent = `
+            #cumTroLyAINoiBo.pgv-ai-khong-quyen { display: none !important; }
             #cumTroLyAINoiBo {
                 position: fixed;
                 bottom: 105px;
@@ -460,6 +461,8 @@
 
         const wrapper = document.createElement('div');
         wrapper.id = 'cumTroLyAINoiBo';
+        // Mặc định ẩn; chỉ hiện khi đã đăng nhập và có quyền (window.PGV_CO_TRO_LY_AI)
+        if (window.PGV_CO_TRO_LY_AI !== true) wrapper.classList.add('pgv-ai-khong-quyen');
         wrapper.innerHTML = `
             <button id="btnMoTroLyAI" type="button" title="Bấm để mở hoặc kéo thả để di chuyển">
                 <i class="bi bi-stars" style="font-size: 16px;"></i>
@@ -821,6 +824,15 @@
             });
         });
     }
+
+    // Cập nhật ẩn/hiện theo quyền (gọi sau khi tải xong quyền người dùng)
+    window.pgvCapNhatTroLyAI = function () {
+        var el = document.getElementById('cumTroLyAINoiBo');
+        if (!el) return;
+        var coQuyen = window.PGV_CO_TRO_LY_AI === true;
+        el.classList.toggle('pgv-ai-khong-quyen', !coQuyen);
+        if (!coQuyen) { var hop = document.getElementById('hopChatTroLyAI'); if (hop) hop.classList.add('pgv-ai-hidden'); }
+    };
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', taoGiaoDienTroLyAI);
