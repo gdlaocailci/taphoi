@@ -3343,7 +3343,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V16');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V17');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3357,7 +3357,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V16');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V17');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3365,7 +3365,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V16', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V17', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3948,7 +3948,9 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
                 `<td class="border px-1 text-center font-bold">${escBC(x.tietPPCT)}<div class="font-normal ${String(x.nguonTiet || '').indexOf('Tự tính') === 0 ? 'text-amber-700' : 'text-slate-500'}">${escBC(x.nguonTiet || '')}</div></td>` +
                 `<td class="border px-1">${escBC(x.tenBaiChuan)}${x.canhBaoSdb ? `<div class="text-rose-700">${escBC(x.canhBaoSdb)}</div>` : ''}${x.khopPPCT === false ? '<div class="text-rose-700">Không tìm thấy dòng PPCT</div>' : ''}</td>` +
                 `<td class="border px-1 italic">${escBC(x.tichHopPPCT)}</td>` +
-                `<td class="border px-1">${!x.ga ? '<span class="text-slate-400">—</span>' : (!x.ga.timThay
+                `<td class="border px-1">${!x.ga ? '<span class="text-slate-400">—</span>' : (!x.ga.timThay && x.ga.doiMon
+                    ? `<b class="text-amber-700">Đổi môn: giáo án ghi ${escBC(x.ga.doiMon)}</b><div class="text-amber-700">GV khác dạy – không tính thiếu, cần cập nhật TKB/SĐB</div>`
+                    : !x.ga.timThay
                     ? `<b class="text-rose-700">Không có bài soạn</b>${x.ga.monKhacTaiViTri ? `<div class="text-rose-700">Vị trí này ghi: ${escBC(x.ga.monKhacTaiViTri)}</div>` : ''}`
                     : `<b class="${x.ga.lech ? 'text-rose-700' : 'text-emerald-700'}">${x.ga.lech ? 'Lệch tên bài/tiết' : 'Có bài soạn'}</b>${x.ga.soPPCT ? ` · TIẾT ${escBC(x.ga.soPPCT)}` : ''}${x.ga.tiLeTen !== null && x.ga.tiLeTen !== undefined ? ` · khớp tên ${Math.round(x.ga.tiLeTen * 100)}%` : ''}` +
                       `<div class="text-slate-600">${escBC(x.ga.dauBai)}</div>` +
@@ -3957,7 +3959,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
 
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML =
-        renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : (dt.tong_phan_cong ?? '?')})`, dtDat, dtTomTat, dtChiTiet) +
+        renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(() => { const tg = (bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : dt.tong_phan_cong; const dm = Number(dt.tong_doi_mon) || 0; return tg === undefined ? '?' : (dm ? (tg - dm) + `, ${dm} tiết đổi môn` : tg); })()})`, dtDat, dtTomTat, dtChiTiet) +
         renderThe('2. Tên bài theo SĐB / PPCT', tbDat, tbTomTat, tbChiTiet) +
         renderThe('3. Nội dung tích hợp', thDat, thTomTat, thChiTiet) +
         htmlMuc4 +
