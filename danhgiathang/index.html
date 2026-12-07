@@ -1046,6 +1046,9 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
       }
       
       window.PGV_SHOW_GIAOVIEC = coQuyen('tab_giao_viec', quyen === 'x' || quyen === 'xx' || quyen === 'xxx');
+      // Trợ lý AI: chỉ người có quyền Giao việc, Giám sát hoặc Quản trị (máy chủ kiểm tra cùng quy tắc)
+      window.PGV_CO_TRO_LY_AI = window.PGV_SHOW_GIAOVIEC || quyen === 'gs' || quyen === 'xx' || quyen === 'xxx';
+      if (typeof window.pgvCapNhatTroLyAI === 'function') window.pgvCapNhatTroLyAI();
       if (window.PGV_SHOW_GIAOVIEC) {
           $('#khuGiaoViec').show();
       } else {
