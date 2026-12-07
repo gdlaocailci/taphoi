@@ -8,7 +8,16 @@
     document.write('<script src="https://gdlaocailci.github.io/taphoi/sso-client.js?v=' + new Date().getTime() + '"><\/script>');
   </script>
   
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<script id="chongPhongToDienThoai">/* Điện thoại: không tự phóng to khi chạm vào ô nhập/ô chọn; đưa ô đang nhập lên giữa màn hình để bàn phím không che */
+(function(){var C="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no";
+function khoa(){try{var v=document.querySelector('meta[name="viewport"]');if(!v){v=document.createElement('meta');v.name='viewport';(document.head||document.documentElement).appendChild(v);}if(v.getAttribute('content')!==C)v.setAttribute('content',C);}catch(e){}}
+khoa();document.addEventListener('DOMContentLoaded',khoa);
+var cam=!!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches);
+document.addEventListener('focusin',function(e){var t=e.target;if(!t||!/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))return;khoa();
+if(!cam||t.tagName==='SELECT'||/^(checkbox|radio|button|submit|reset|file|range|color|hidden)$/i.test(t.type||''))return;
+setTimeout(function(){try{if(document.activeElement!==t)return;var vv=window.visualViewport,h=vv?vv.height:window.innerHeight,r=t.getBoundingClientRect();if(r.top<56||r.bottom>h-8)t.scrollIntoView({block:'center',behavior:'smooth'});}catch(x){}},350);},true);
+})();</script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script>
