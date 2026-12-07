@@ -3343,7 +3343,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
         return window._cacheKetQuaAiDuyetGA[cacheKey];
     }
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V15');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V16');
         if (!raw) return null;
         let map = JSON.parse(raw);
         if (map && map[cacheKey]) {
@@ -3357,7 +3357,7 @@ window.docCacheAiDuyetLocalGA = function(cacheKey) {
 window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
     window._cacheKetQuaAiDuyetGA[cacheKey] = data;
     try {
-        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V15');
+        let raw = localStorage.getItem('AI_DUYET_GA_CACHE_V16');
         let map = raw ? JSON.parse(raw) : {};
         if (!map || typeof map !== 'object') map = {};
         map[cacheKey] = data;
@@ -3365,7 +3365,7 @@ window.luuCacheAiDuyetLocalGA = function(cacheKey, data) {
         if (keys.length > 25) {
             keys.slice(0, keys.length - 25).forEach(k => delete map[k]);
         }
-        localStorage.setItem('AI_DUYET_GA_CACHE_V15', JSON.stringify(map));
+        localStorage.setItem('AI_DUYET_GA_CACHE_V16', JSON.stringify(map));
     } catch (e) {}
 };
 
@@ -3782,7 +3782,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
         ? `<ul class="mt-1 space-y-1 text-[11px]">${dsLechBaiShow.map((x, idx) => {
             let tkRawTb = x.tu_khoa_tim || x.ten_bai_giao_an || x.ten_bai_ppct || x.mon || '';
             let btn = window.taoNutGhimViTriTuVanBanGA(x.ket_luan || '', `${x.mon || ''} (T${x.tiet_ppct || ''})`, tkRawTb, bangChuan, 'bg-rose-200 hover:bg-rose-300 text-rose-950', x.mon || '', x.tiet_ppct || '');
-            return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="lech_bai" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt"><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"</span>${btn}</div></li>`;
+            return `<li class="flex items-start gap-1.5"><input type="checkbox" checked data-loai-loi="lech_bai" data-idx="${idx}" onchange="capNhatTrangThaiChonLoiAiGA(this)" class="chk-chon-loi-ai-ga mt-0.5 accent-emerald-600 cursor-pointer flex-none" title="Chọn ghi lỗi này vào nhận xét; bỏ tích nếu AI duyệt nhầm"><div class="flex-1 min-w-0"><span class="noi-dung-loi-ai-txt"><b>${x.mon} (T${x.tiet_ppct})</b>: Chuẩn "<i>${x.ten_bai_ppct}</i>" ≠ GA "<i>${x.ten_bai_giao_an}</i>"${x.ket_luan ? ` — <span class="text-rose-800">${x.ket_luan}</span>` : ''}</span>${btn}</div></li>`;
         }).join('')}</ul>`
         : '';
 
