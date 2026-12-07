@@ -1395,9 +1395,6 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                     <button type="button" onclick="xoaFileGiaoAnMauAIGA()" class="text-rose-600 hover:text-rose-800 font-extrabold cursor-pointer flex-none" title="Bỏ giáo án mẫu">&times;</button>
                 </div>
             </div>
-            <button type="button" id="btnChayAiDuyetGA" onclick="chayAiDuyetGiaoAnGA('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition flex items-center justify-center gap-1.5">
-                <span>✨ AI duyệt giáo án</span>
-            </button>
             <div id="vungKetQuaAiDuyetGA" class="hidden space-y-2 text-xs"></div>
         </div>` : '';
 
@@ -1405,8 +1402,17 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <label class="block text-xs font-extrabold text-blue-900 uppercase">Nhận xét chung:</label>
             <textarea id="txtNhanXetChungGA" rows="4" class="w-full p-2 text-xs leading-relaxed border border-slate-300 rounded outline-none focus:border-blue-500 resize-y" placeholder="Nhập nhận xét tổng quát (nếu có)...">${ga.nhanXetChung || ''}</textarea>
-            <button type="button" id="btnLuuPheDuyetGA" onclick="luuPheDuyetGiaoAn('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Lưu Phê Duyệt</button>
         </div>` : (ga.nhanXetChung ? `<div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded text-xs text-slate-800 whitespace-pre-wrap leading-relaxed"><b>Nhận xét chung:</b><br>${ga.nhanXetChung}</div>` : '');
+
+
+    // Thanh nút cố định dưới cột duyệt: không trôi theo thanh cuộn dọc
+    let htmlThanhNutCoDinhDuyet = coQuyenDuyet ? `
+        <div id="thanhNutCoDinhDuyetGA" class="flex-none border-t border-slate-300 bg-slate-50 p-2 space-y-1.5 shadow-[0_-2px_6px_rgba(0,0,0,0.06)]">
+                <button type="button" id="btnChayAiDuyetGA" onclick="chayAiDuyetGiaoAnGA('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition flex items-center justify-center gap-1.5">
+                    <span>✨ AI duyệt giáo án</span>
+                </button>
+            <button type="button" id="btnLuuPheDuyetGA" onclick="luuPheDuyetGiaoAn('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Lưu Phê Duyệt</button>
+        </div>` : '';
 
     let dangCanSua = (ga.trangThaiChung === 'CAN_SUA') || Object.values(ga.chiTietMon || {}).some(ct => ct && ct.trangThai === 'CAN_SUA');
     let coTheSuaOnline = /\.(docx?|xlsx?|pptx?)$/i.test(String(ga.tenFile || '').trim());
@@ -1477,7 +1483,8 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         </div>
                     </div>
                 </div>
-                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 min-h-0 lg:flex-none lg:h-full overflow-y-auto p-2 pb-12 lg:pb-2 bg-slate-50 flex flex-col justify-between">
+                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 min-h-0 lg:flex-none lg:h-full overflow-hidden pb-12 lg:pb-0 bg-slate-50 flex flex-col">
+                    <div id="vungCuonCotDuyetGA" class="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col justify-between">
                     <div>
                         <div class="bg-white p-1.5 rounded border border-slate-200 text-[11px] space-y-0.5 mb-1.5">
                             <div><span class="font-bold text-slate-600">Giáo viên:</span> <span class="font-extrabold text-blue-900">${ga.tenGV || ga.maGV}</span></div>
@@ -1492,6 +1499,8 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         ${htmlKhuVucDuyet}
                     </div>
                     ${htmlNutNguoiTai}
+                    </div>
+                    ${htmlThanhNutCoDinhDuyet}
                 </div>
             </div>
         </div>`;
