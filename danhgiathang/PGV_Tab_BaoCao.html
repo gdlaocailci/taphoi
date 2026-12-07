@@ -201,6 +201,10 @@
 </div>
 
 <script>
+if (typeof window.pgvEsc !== 'function') {
+    window.pgvEsc = function(v) { if (v === null || v === undefined) return ""; return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); };
+}
+
   if (typeof giaiMaBcao !== 'function') {
       window.giaiMaBcao = function(toanchu) {
           if (!toanchu) return { chu: "", tepdinhk: [] };
@@ -252,7 +256,7 @@
       const nams = [...new Set(dlt.map(r => r.nam))].filter(y => y);
       const lchon = $('#locNamBcao').empty();
       nams.sort().reverse();
-      nams.forEach(y => lchon.append(`<option value="${y}">${y}</option>`)); 
+      nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
       
       // [TỐI ƯU HÓA] Tự động chọn năm học và vẽ bảng
       if (nams.length > 0) lchon.val(nams[0]);
@@ -356,9 +360,9 @@
       let dr = `<tr>
           <td class="text-center align-middle">${stth++}</td>
           <td class="ps-3 align-middle">
-              <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${gr.tenn}</div>
+              <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
               <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic;">
-                  <i class="bi bi-person-vcard me-1"></i>ID: ${maId}
+                  <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
               </div>
           </td>`;
           
@@ -366,11 +370,11 @@
         let v = gr.thangs[m], chuh = '-';
         if (v && String(v).trim() !== "") {
           let xl = giaiMaBcao(v);
-          let nhtml = xl.chu ? `<div>${xl.chu.replace(/\n/g, '<br>')}</div>` : '';
+          let nhtml = xl.chu ? `<div>${window.pgvEsc(xl.chu).replace(/\n/g, '<br>')}</div>` : '';
           let thtml = '';
           if (xl.tepdinhk && xl.tepdinhk.length > 0) {
               thtml = '<div class="mt-2 d-flex flex-wrap gap-1">';
-              xl.tepdinhk.forEach((tc, idt) => { thtml += `<a href="javascript:void(0)" onclick="moKhungXemTep('${tc.duongd}')" class="badge bg-info text-dark text-decoration-none shadow-sm" style="font-size: 11px; border: 1px solid #90caf9;" title="Xem đính kèm: ${tc.tentep}"><i class="bi bi-paperclip"></i> Báo cáo ${idt + 1}</a>`; });
+              xl.tepdinhk.forEach((tc, idt) => { thtml += `<a href="javascript:void(0)" data-duongd="${window.pgvEsc(tc.duongd)}" onclick="moKhungXemTep(this.getAttribute('data-duongd'))" class="badge bg-info text-dark text-decoration-none shadow-sm" style="font-size: 11px; border: 1px solid #90caf9;" title="Xem đính kèm: ${window.pgvEsc(tc.tentep)}"><i class="bi bi-paperclip"></i> Báo cáo ${idt + 1}</a>`; });
               thtml += '</div>';
           }
           chuh = `<div class="voBocYk"><div class="ndYk">${nhtml}${thtml}</div></div>`;

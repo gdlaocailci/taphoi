@@ -215,6 +215,9 @@
 
 <script>
 // Hàm xử lý tải TẤT CẢ ý kiến của mọi người, loại bỏ ID để ẩn danh và tạo (-) đầu dòng
+if (typeof window.pgvEsc !== 'function') {
+    window.pgvEsc = function(v) { if (v === null || v === undefined) return ""; return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); };
+}
 function xuLyTatCaYkien(toanBoYkien) {
     if (!toanBoYkien) return "";
     let chu = String(toanBoYkien);
@@ -273,16 +276,16 @@ function veBangYkien() {
         let dr = `<tr>
             <td class="text-center align-middle">${stth++}</td>
             <td class="ps-3 align-middle">
-                <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${gr.tenn}</div>
+                <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
                 <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic;">
-                    <i class="bi bi-person-vcard me-1"></i>ID: ${maId}
+                    <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
                 </div>
             </td>`; 
         tho.forEach(m => { 
             let v = gr.thangs[m], chuh = '-'; 
             let yk = xuLyTatCaYkien(v);
             if (yk !== "") { 
-                chuh = `<div class="voBocYk"><div class="ndYk">${yk}</div></div>`; 
+                chuh = `<div class="voBocYk"><div class="ndYk">${window.pgvEsc(yk)}</div></div>`; 
             } 
             dr += `<td class="p-2 align-middle">${chuh}</td>`; 
         }); 

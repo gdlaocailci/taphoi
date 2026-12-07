@@ -602,6 +602,14 @@ function thuGonHienThiDiem(sel) {
     }
 }
 
+/* [AN TOÀN] Chuyển ký tự đặc biệt trước khi đưa dữ liệu vào HTML (dùng bản của index.html nếu có) */
+function pgvEscNV(v) {
+    if (typeof window.pgvEsc === 'function') return window.pgvEsc(v);
+    if (v === null || v === undefined) return "";
+    return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function pgvJsChuoiNV(v) { return pgvEscNV(String(v === null || v === undefined ? "" : v).replace(/\\/g, "\\\\").replace(/'/g, "\\'")); }
+
 function pgvTabCoQuyen(ma, fallback) {
     if (typeof window.pgvCoQuyen === 'function') return window.pgvCoQuyen(ma, fallback);
     if (typeof window.PGV_PERMS === 'object' && window.PGV_PERMS && typeof window.PGV_PERMS[ma] === 'boolean') return window.PGV_PERMS[ma];
@@ -671,6 +679,7 @@ function kiemTraQuyenTruyCap() {
 
 function khoiTaoDropdownGiaoVien(danhSachGiaoVien) {
     var selectGv = document.getElementById("hopChonGv"); if (!selectGv) return;
+    var giuChon = selectGv.value || ""; // [ỔN ĐỊNH] giữ lựa chọn khi danh sách nạp lại
     selectGv.innerHTML = '<option value="">-- Lựa chọn hồ sơ --</option>';
     
     var ds = danhSachGiaoVien;
@@ -710,6 +719,7 @@ function khoiTaoDropdownGiaoVien(danhSachGiaoVien) {
         if (nhomNV.children.length > 0) selectGv.appendChild(nhomNV);
         if (nhomKhac.children.length > 0) selectGv.appendChild(nhomKhac);
 
+        if (giuChon && Array.prototype.some.call(selectGv.options, function(o) { return o.value === giuChon; })) selectGv.value = giuChon;
         selectGv.style.setProperty('display', 'inline-block', 'important');
         selectGv.disabled = false; 
     } 
@@ -967,6 +977,13 @@ function xulyLuuTam(ath = false, xltc = null) {
                 return; 
             } 
             maTrangDich = selectGv.value;
+            // [ỔN ĐỊNH] Chốt chặn: hồ sơ đang hiện trên màn hình phải đúng hồ sơ đang chọn thì mới lưu
+            var ttrgDangHien = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? String(canbHientai.canb.ttrg || "") : "";
+            if (ttrgDangHien && ttrgDangHien !== maTrangDich) {
+                if (typeof hienThongb === 'function') hienThongb('cbh', "⚠️ Hồ sơ đang được tải, đồng chí vui lòng đợi giây lát rồi bấm Lưu lại.");
+                if (ath && typeof moKhoaSauLoiNop === 'function') moKhoaSauLoiNop();
+                return;
+            }
         } else if (isBGH || isGS) {
             if (!maTrangDich || maTrangDich.trim() === "") {
                 if (typeof hienThongb === 'function') hienThongb('cbh', "⚠️ Đồng chí vui lòng chọn một nhân sự từ danh sách trước khi lưu.");
@@ -1024,8 +1041,14 @@ function xulyLuuTam(ath = false, xltc = null) {
     khachApi.luuTam(ht, function(kq) {
         if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if(typeof mokBcao === 'function') mokBcao();
         if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
-        else { let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
-    }, function(loi) { if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
+        else { if (ath) moKhoaSauLoiNop(); let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
+    }, function(loi) { if(!ath) anTaiDl(); else moKhoaSauLoiNop(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
+}
+
+/* [ỔN ĐỊNH] Nộp báo cáo mà bước lưu nhật ký bị lỗi: tắt màn hình chờ và mở lại nút Nộp để thông báo lỗi không bị che */
+function moKhoaSauLoiNop() {
+    if (typeof anTaiDl === 'function') anTaiDl();
+    if (typeof mokBcao === 'function') mokBcao(); // mở lại nút Nộp theo đúng quy tắc sẵn có
 }
 
 function nopBcaoChinh() {
@@ -1386,7 +1409,7 @@ function veBangNviec(db) {
         let valChon = resH.valChon;
         let valConfig = resH.valConfig;
         
-        let safeConfig = valConfig.replace(/"/g, '&quot;');
+        let safeConfig = pgvEscNV(valConfig);
         let isTitle = ndc.trim().startsWith('*');
         let dsp = isTitle ? 'display: none;' : '';
         let fw = isTitle ? 'fw-bold text-primary text-uppercase' : '';
@@ -1395,7 +1418,7 @@ function veBangNviec(db) {
         let vTgGiao = (tGiao.toLowerCase() === "dd/mm/yyyy") ? "" : tGiao;
         let vTgHt   = (tHt.toLowerCase() === "dd/mm/yyyy") ? "" : tHt;
 
-        let htmlDiem = `<input type="text" class="form-control form-control-sm text-center fw-bold chonKq" data-config="${safeConfig}" value="${valChon}" placeholder="-- Chọn hoặc nhập giá trị --" style="color:red; ${dsp}" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)">`;
+        let htmlDiem = `<input type="text" class="form-control form-control-sm text-center fw-bold chonKq" data-config="${safeConfig}" value="${pgvEscNV(valChon)}" placeholder="-- Chọn hoặc nhập giá trị --" style="color:red; ${dsp}" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)">`;
         
         if (valConfig.includes("|") || valConfig.includes(";") || valConfig.includes("\n") || valConfig.trim().startsWith("-")) {
             let optsArray = [];
@@ -1460,7 +1483,7 @@ function veBangNviec(db) {
                     let valFloat = isNaN(parseFloat(val.replace(/,/g, '.'))) ? null : parseFloat(val.replace(/,/g, '.'));
                     let isSel = (val === valChon || (valFloat !== null && valChonFloat !== null && valFloat === valChonFloat));
                     
-                    danhSachHtml += `<div class="muc-chon p-2 border-bottom text-dark ${isSel ? 'bg-light fw-bold text-primary' : ''}" style="cursor:pointer; text-align:justify; word-wrap:break-word; white-space:normal; line-height:1.4; transition: background-color 0.2s ease;" onmouseover="this.style.backgroundColor='#cfe2ff'" onmouseout="this.style.backgroundColor='transparent'" onclick="chonGiaTriDiem(this, '${val}')">${txt}</div>`;
+                    danhSachHtml += `<div class="muc-chon p-2 border-bottom text-dark ${isSel ? 'bg-light fw-bold text-primary' : ''}" style="cursor:pointer; text-align:justify; word-wrap:break-word; white-space:normal; line-height:1.4; transition: background-color 0.2s ease;" onmouseover="this.style.backgroundColor='#cfe2ff'" onmouseout="this.style.backgroundColor='transparent'" onclick="chonGiaTriDiem(this, '${pgvJsChuoiNV(val)}')">${pgvEscNV(txt)}</div>`;
                 }
             });
 
@@ -1470,7 +1493,7 @@ function veBangNviec(db) {
                     <input type="text" 
                            class="form-control form-control-sm text-center fw-bold chonKq" 
                            data-config="${safeConfig}" 
-                           value="${valChon}" 
+                           value="${pgvEscNV(valChon)}" 
                            placeholder="-- Chọn hoặc nhập giá trị --"
                            style="color:red; min-height:30px; height:auto; padding-right:22px; cursor:text; ${dsp}" 
                            onclick="moDanhSachDiem(event, this)"
@@ -1495,20 +1518,20 @@ function veBangNviec(db) {
         let dspXoa = isXXX ? dsp : 'display: none;';
 
         let dg = `<tr class="dongNv">
-          <td class="text-center align-middle oStt fw-bold">${sn}</td>
+          <td class="text-center align-middle oStt fw-bold">${pgvEscNV(sn)}</td>
           <td ${colSp}>
-              <textarea class="form-control nhapNdung ${fw}" readonly rows="1" oninput="cdang(this)" onfocus="cdang(this)">${ndc}</textarea>
-              <input type="hidden" class="anNguoiTH" value="${nTH}">
-              <input type="hidden" class="anGhiChu" value="${gc}">
-              <input type="hidden" class="oColJ" value="${j_val}">
-              <input type="hidden" class="oColK" value="${k_val}">
-              <input type="hidden" class="oColL" value="${l_val}">
-              <input type="hidden" class="oColM" value="${m_val}">
+              <textarea class="form-control nhapNdung ${fw}" readonly rows="1" oninput="cdang(this)" onfocus="cdang(this)">${pgvEscNV(ndc)}</textarea>
+              <input type="hidden" class="anNguoiTH" value="${pgvEscNV(nTH)}">
+              <input type="hidden" class="anGhiChu" value="${pgvEscNV(gc)}">
+              <input type="hidden" class="oColJ" value="${pgvEscNV(j_val)}">
+              <input type="hidden" class="oColK" value="${pgvEscNV(k_val)}">
+              <input type="hidden" class="oColL" value="${pgvEscNV(l_val)}">
+              <input type="hidden" class="oColM" value="${pgvEscNV(m_val)}">
            </td>
-          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapDiemMax" value="${dMax}" readonly></td>
-          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapTgGiao" placeholder="dd/mm/yyyy" value="${vTgGiao}" readonly></td>
-          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapTdo" value="${lTdo}" readonly></td>
-          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapTgHt" placeholder="dd/mm/yyyy" value="${vTgHt}" onclick="ganNgayMacDinh(this)" oninput="tuDongDinhDangNgay(this)"></td>
+          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapDiemMax" value="${pgvEscNV(dMax)}" readonly></td>
+          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapTgGiao" placeholder="dd/mm/yyyy" value="${pgvEscNV(vTgGiao)}" readonly></td>
+          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapTdo" value="${pgvEscNV(lTdo)}" readonly></td>
+          <td class="align-middle" style="${dsp}"><input type="text" class="form-control form-control-sm text-center nhapTgHt" placeholder="dd/mm/yyyy" value="${pgvEscNV(vTgHt)}" onclick="ganNgayMacDinh(this)" oninput="tuDongDinhDangNgay(this)"></td>
           <td class="align-middle" style="${dsp}">${htmlDiem}</td>
           <td class="text-center align-middle" style="${dspXoa}">${nutx}</td>
          </tr>`;
@@ -3053,8 +3076,9 @@ function veDinhKemBcao() {
     window.tepdinhkBcao.forEach((t, i) => {
         let theTep = document.createElement('span');
         theTep.className = "badge bg-light text-dark border d-flex align-items-center mt-1";
-        theTep.innerHTML = `<a href="javascript:void(0)" onclick="moKhungXemTep('${t.duongd}')" class="text-decoration-none text-truncate" style="max-width: 150px; font-size:11px;" title="Tên gốc: ${t.tentep}"><i class="bi bi-paperclip"></i> Báo cáo ${i + 1}</a>
+        theTep.innerHTML = `<a href="javascript:void(0)" class="text-decoration-none text-truncate" style="max-width: 150px; font-size:11px;" title="Tên gốc: ${pgvEscNV(t.tentep)}"><i class="bi bi-paperclip"></i> Báo cáo ${i + 1}</a>
                             <i class="bi bi-x text-danger ms-1" style="cursor:pointer; font-size:16px;" title="Xóa tệp này" onclick="event.stopPropagation(); xoaDinhKemBcao(${i})"></i>`;
+        theTep.querySelector('a').addEventListener('click', function() { moKhungXemTep(t.duongd); });
         vung.appendChild(theTep);
     });
 }
