@@ -491,6 +491,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             .desktop-icon:hover .icon-box { transform: none; box-shadow: 0 4px 10px rgba(0,0,0,0.3); filter: none; }
         }
     </style>
+    <!-- PWA: cài như ứng dụng trên điện thoại/máy tính -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/taphoi-192.png">
+    <meta name="application-name" content="Tả Phời OS">
+    <meta name="apple-mobile-web-app-title" content="Tả Phời OS">
+    <script src="pwa.js?v=1" defer></script>
 </head>
 <body>
     <div id="desktop-area"></div>
