@@ -169,7 +169,10 @@ window.layKhoaCachLy = function(keyBase) {
             if (match) prefix = match[1].substring(0, 15);
         }
     }
-    return keyBase + '_' + prefix;
+    // Đang xem năm học đã lưu trữ: bộ nhớ đệm tách riêng, không lẫn với năm hiện tại
+    // (riêng phiên đăng nhập dùng chung, để chuyển năm không bị đăng xuất)
+    let namHocXem = (keyBase !== 'SmartTKB_PhienDangNhap' && typeof window.layNamHocXem === 'function') ? window.layNamHocXem() : '';
+    return keyBase + '_' + prefix + (namHocXem ? '_LT' + namHocXem : '');
 };
 
 // =========================================================================
@@ -543,8 +546,13 @@ function kiemSoatGiaoDien() {
         let btnTuanTiep = document.getElementById('btnTuanTiep');
         let inputNgay = document.getElementById('chonNgayDauTuan');
         let coQuyenChuyenTuan = quyenSuaChua || nutDuocCap.includes('btnChuyenTuan') || nutCongKhai.includes('btnChuyenTuan');
-
-        if (coQuyenChuyenTuan) {
+        // Xem năm học đã lưu trữ (chỉ xem): ai cũng được lật qua các tuần, nhưng không đổi mốc ngày
+        let dangXemLuuTru = (typeof window.layNamHocXem === 'function') && !!window.layNamHocXem();
+        if (dangXemLuuTru) {
+            if (btnTuanTruoc) btnTuanTruoc.style.display = 'block';
+            if (btnTuanTiep) btnTuanTiep.style.display = 'block';
+            if (inputNgay) { inputNgay.disabled = true; inputNgay.classList.add('cursor-not-allowed', 'opacity-80'); }
+        } else if (coQuyenChuyenTuan) {
             if (btnTuanTruoc) btnTuanTruoc.style.display = 'block'; 
             if (btnTuanTiep) btnTuanTiep.style.display = 'block'; 
             if (inputNgay) { inputNgay.disabled = false; inputNgay.classList.remove('cursor-not-allowed', 'opacity-80'); }
