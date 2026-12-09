@@ -61,7 +61,16 @@
     '#pwa-cai .pc-quay{display:inline-block;width:44px;height:44px;border:5px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:pc-quay 1s linear infinite}' +
     '@keyframes pc-quay{to{transform:rotate(360deg)}}';
   var NUT_OK = '<button type="button" class="pc-ok" data-pc="ok">OK</button>';
-  var NOI_MO = laDienThoai ? 'màn hình chính' : 'màn hình Desktop hoặc menu Start';
+  // Chỉ dẫn lối tắt theo thực tế từng nền tảng: trang web KHÔNG có quyền tự tạo lối tắt; trình duyệt/hệ điều hành tự đặt
+  // (Android: màn hình chính, một số máy Xiaomi/Oppo cần cấp quyền; Windows: menu Start, Desktop tuỳ trình duyệt).
+  var laWindows = /Windows/i.test(ua), laMac = !laIOS && /Macintosh/i.test(ua);
+  var CHI_DAN_LOI_TAT = laAndroid
+    ? 'Biểu tượng này đã có trên <b>màn hình chính</b>. Nếu chưa thấy, tìm trong danh sách ứng dụng, giữ và kéo ra màn hình chính.'
+    : laWindows
+      ? 'Biểu tượng này đã có trong <b>menu Start</b>. Muốn có ngoài <b>màn hình Desktop</b>: mở Start, kéo biểu tượng ra Desktop.'
+      : laMac
+        ? 'Biểu tượng này đã có trong <b>Launchpad</b> / thư mục <b>Ứng dụng</b>; kéo vào Dock để mở nhanh.'
+        : 'Lần sau, hãy mở bằng biểu tượng này trong danh sách ứng dụng của máy.';
 
   var ve = function (trangThai) {
     if (dangLaApp()) return dongHop();
@@ -74,7 +83,7 @@
       noiDung = 'Chọn <b>Cài đặt</b> trong hộp của trình duyệt (nếu có) và chờ trong giây lát.';
     } else if (trangThai === 'xong' || trangThai === 'da-cai') {
       hinh = HINH_APP; tieuDe = trangThai === 'xong' ? 'Đã cài xong ' + ten : 'Máy đã có ứng dụng ' + ten;
-      noiDung = 'Lần sau, hãy mở bằng biểu tượng này trên ' + NOI_MO + '. Bấm <b>OK</b> để mở ứng dụng ngay.';
+      noiDung = CHI_DAN_LOI_TAT + '<br>Bấm <b>OK</b> để mở ứng dụng ngay.';
       nut = NUT_OK;
     } else if (trangThai === 'ios') {
       noiDung = 'Bấm ' + ICON_CHIA_SE + ' <b>Chia sẻ</b> → ' + ICON_THEM + ' <b>Thêm vào MH chính</b>.<br><small>(iPhone/iPad không cho cài tự động.)</small>';
