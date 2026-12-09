@@ -133,7 +133,7 @@ async function luuCaiDatSangMayChu() {
         if (ketQua.trangThai === 'Thành công') { 
             alert("Đã lưu Cấu hình hệ thống thành công! Vui lòng tải lại trang (F5) để các thông số mới có hiệu lực."); 
         } else { alert("Lỗi từ máy chủ: " + ketQua.thongBao); }
-    } catch(loi) { alert("Lỗi kết nối mạng."); } 
+    } catch(loi) { alert(window.moTaLoiMangHeThong(loi)); } 
     finally { btn.innerHTML = textGoc; btn.disabled = false; }
 }
 

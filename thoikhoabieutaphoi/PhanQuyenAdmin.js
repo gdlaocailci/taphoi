@@ -360,7 +360,7 @@ async function taiDuLieuPhanQuyenTuMayChu() {
         
         hienThiBangPhanQuyen();
     } catch (loi) {
-        vungDuLieu.innerHTML = `<tr><td colspan="5" class="text-center text-red-500 font-bold py-10">Lỗi kết nối: ${loi.message}</td></tr>`;
+        vungDuLieu.innerHTML = `<tr><td colspan="5" class="text-center text-red-500 font-bold py-10">${window.moTaLoiMangHeThong(loi, true)}</td></tr>`;
     }
 }
 

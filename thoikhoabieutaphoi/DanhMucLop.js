@@ -29,7 +29,7 @@ async function taiDuLieuDanhMucLop() {
         veBangDanhMucLop();
     } catch (loi) {
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-red-600 font-bold">
-            ⚠️ Lỗi kết nối máy chủ dữ liệu.<br>
+            ⚠️ ${window.moTaLoiMangHeThong(loi, true)}<br>
             <span class="text-sm font-normal text-slate-500">Hệ thống đang bận hoặc gián đoạn mạng. Vui lòng chuyển qua tab khác và quay lại để tải lại.</span>
         </td></tr>`;
     }
@@ -238,7 +238,7 @@ async function luuDuLieuDanhMucLopSangMayChu() {
             alert("Lỗi từ máy chủ: " + ketQua.thongBao); 
         }
     } catch(loi) { 
-        alert("Lỗi kết nối mạng hoặc máy chủ. Vui lòng thử lưu lại."); 
+        alert(window.moTaLoiMangHeThong(loi)); 
     } finally { 
         btn.innerHTML = textGoc; 
         btn.disabled = false; 

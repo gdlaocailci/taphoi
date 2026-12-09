@@ -3144,7 +3144,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
                 alert(`Sự cố lưu trữ: ${ketQua.thongBao}`);
             }
         } catch (loi) {
-            alert('Lỗi kết nối máy chủ: ' + loi.message);
+            alert(window.moTaLoiMangHeThong(loi));
         } finally {
             nutBam.innerHTML = noiDungGoc;
             nutBam.disabled = false;
@@ -3285,7 +3285,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
             alert(`Sự cố lưu trữ: ${ketQua.thongBao}`);
         }
     } catch (loi) {
-        alert('Lỗi kết nối máy chủ: ' + loi.message);
+        alert(window.moTaLoiMangHeThong(loi));
     } finally {
         nutBam.innerHTML = noiDungGoc;
         nutBam.disabled = false;

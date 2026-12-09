@@ -68,6 +68,7 @@ const SKT_GOOGLE_CLIENT_ID = "1097384743947-1jdc5rhhmbu0s9jp5vgt814g4f4id7lu.app
                                 if (j && j.trangThai === 'loi_phien' && j.maLoi === 'PHIEN_HET_HAN') {
                                     window.xoaPhienMayChu();
                                     if (typeof window.xoaPhienDangNhap === 'function') window.xoaPhienDangNhap();
+                                    if (typeof window.hienThongBaoNoiHeThong === 'function') window.hienThongBaoNoiHeThong('⏰ Phiên đăng nhập đã hết hạn. Vui lòng Đăng xuất rồi Đăng nhập lại để tiếp tục lưu dữ liệu.', 'loi');
                                 }
                             }).catch(() => {});
                         } catch (eClone) {}

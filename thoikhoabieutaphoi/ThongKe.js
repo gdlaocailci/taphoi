@@ -340,7 +340,7 @@ async function goiTraCuuThongKe() {
         
     } catch (loi) {
         console.error("Lỗi Tra cứu:", loi);
-        vungKetQua.innerHTML = `<div class="m-auto text-center text-red-500 font-bold w-full">Lỗi kết nối máy chủ dữ liệu.</div>`;
+        vungKetQua.innerHTML = `<div class="m-auto text-center text-red-500 font-bold w-full">${window.moTaLoiMangHeThong(loi, true)}</div>`;
     }
 }
 

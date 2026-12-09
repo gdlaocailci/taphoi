@@ -3298,6 +3298,88 @@ window.kichHoatTab = function(idMenu, idKhung, hienThanhCongCuTKB) {
 let clientDangNhapG;
 let dangXuLyDangNhap = false; 
 
+// =========================================================================
+// THÔNG BÁO LỖI RÕ RÀNG: mô tả nguyên nhân lỗi mạng/máy chủ & thông báo nổi không chặn thao tác
+// =========================================================================
+window.moTaLoiMangHeThong = function(loi, choHtml) {
+    let msg = String(loi && loi.message ? loi.message : (loi || '')).trim();
+    let kq;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        kq = 'Máy đang không có kết nối Internet. Vui lòng kiểm tra Wi-Fi/4G rồi thử lại.';
+    } else if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+        kq = 'Không kết nối được tới máy chủ (mạng yếu, bị chặn hoặc máy chủ đang bận). Vui lòng thử lại sau ít phút.';
+    } else if ((loi && loi.name === 'AbortError') || /timeout|timed out|abort/i.test(msg)) {
+        kq = 'Máy chủ phản hồi quá chậm nên đã dừng chờ. Vui lòng thử lại.';
+    } else if (/PHIEN_HET_HAN|phiên đăng nhập/i.test(msg)) {
+        kq = 'Phiên đăng nhập đã hết hạn. Vui lòng Đăng xuất rồi Đăng nhập lại.';
+    } else if (/JSON|Unexpected token|<html|<!doctype/i.test(msg)) {
+        kq = 'Máy chủ trả về dữ liệu không đọc được (máy chủ vừa được cập nhật hoặc đang lỗi). Hãy tải lại trang (Ctrl+F5) rồi thử lại.';
+    } else {
+        kq = 'Máy chủ báo lỗi: ' + (msg || 'không rõ nguyên nhân') + '. Nếu lỗi lặp lại, vui lòng báo quản trị viên.';
+    }
+    if (choHtml) kq = kq.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return kq;
+};
+
+window.hienThongBaoNoiHeThong = function(noiDung, loai) {
+    try {
+        let o = document.getElementById('htThongBaoNoi');
+        if (!o) {
+            o = document.createElement('div');
+            o.id = 'htThongBaoNoi';
+            o.style.cssText = 'position:fixed;right:12px;bottom:12px;max-width:min(92vw,420px);z-index:99999;padding:10px 14px;border-radius:10px;font:600 13px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;';
+            o.onclick = function() { o.style.display = 'none'; };
+            document.body.appendChild(o);
+        }
+        let loiNang = (loai === 'loi');
+        o.style.background = loiNang ? '#fef2f2' : '#fffbeb';
+        o.style.border = '1px solid ' + (loiNang ? '#fca5a5' : '#fcd34d');
+        o.style.color = loiNang ? '#991b1b' : '#92400e';
+        o.textContent = String(noiDung || '');
+        o.style.display = 'block';
+        clearTimeout(window._htThongBaoNoiTimer);
+        window._htThongBaoNoiTimer = setTimeout(function() { o.style.display = 'none'; }, 12000);
+    } catch (e) {}
+};
+
+// Dải "Tài khoản đang đăng nhập" ở thanh bên: cho biết email → Mã GV, và cảnh báo sớm nếu email không có trong Danh mục giáo viên
+window.capNhatDaiDanhTinhTaiKhoan = function() {
+    try {
+        const nut = document.getElementById('nutDangNhapG');
+        if (!nut) return;
+        const p = (typeof window.layPhienMayChu === 'function') ? window.layPhienMayChu() : null;
+        let box = document.getElementById('daiDanhTinhTK');
+        if (!p || !p.email) { if (box) box.remove(); return; }
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'daiDanhTinhTK';
+            box.style.cssText = 'margin-top:6px;font-size:11px;line-height:1.4;border-radius:6px;padding:6px 8px;word-break:break-all;text-align:left;';
+            nut.insertAdjacentElement('afterend', box);
+        }
+        const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const coQuyenRieng = (typeof quyenSuaChua !== 'undefined' && quyenSuaChua) ||
+            (typeof quyenChiTiet !== 'undefined' && quyenChiTiet &&
+                ((quyenChiTiet.menu || []).length + (quyenChiTiet.nut || []).length + (quyenChiTiet.lop || []).length) > 0);
+        if (p.trongDanhMuc === false && !coQuyenRieng) {
+            box.style.background = '#fef2f2'; box.style.border = '1px solid #fca5a5'; box.style.color = '#991b1b';
+            box.innerHTML = `⚠️ <b>${esc(p.email)}</b> chưa có trong Danh mục giáo viên nên chỉ xem được, <b>không ghi/ký được</b>. Báo quản trị viên kiểm tra cột "Hộp thư điện tử" hoặc đăng nhập đúng tài khoản Google đã khai.`;
+            try {
+                const k = 'HT_DA_CANH_BAO_EMAIL_' + p.email;
+                if (!sessionStorage.getItem(k)) {
+                    sessionStorage.setItem(k, '1');
+                    window.hienThongBaoNoiHeThong('⚠️ Tài khoản ' + p.email + ' chưa có trong Danh mục giáo viên. Đồng chí chỉ xem được, chưa lưu/ký được. Vui lòng báo quản trị viên kiểm tra lại email.', 'loi');
+                }
+            } catch (e) {}
+        } else if (p.trongDanhMuc === true) {
+            box.style.background = '#ecfdf5'; box.style.border = '1px solid #6ee7b7'; box.style.color = '#065f46';
+            box.innerHTML = `👤 ${esc(p.tenGV || '')} · Mã GV: <b>${esc(p.maGV || '')}</b><br><span style="opacity:.8">${esc(p.email)}</span>`;
+        } else {
+            box.style.background = '#f1f5f9'; box.style.border = '1px solid #cbd5e1'; box.style.color = '#334155';
+            box.innerHTML = `👤 ${esc(p.email)}` + (p.trongDanhMuc === false ? '<br><span style="opacity:.8">(chưa có trong Danh mục giáo viên)</span>' : '');
+        }
+    } catch (e) {}
+};
+
 window.luuPhienDangNhap = function(thongTin) {
     if (!thongTin || !thongTin.email) return;
     try {
@@ -3388,6 +3470,7 @@ window.apDungPhienDangNhap = function(thongTin) {
             }
         }
     }
+    if (typeof window.capNhatDaiDanhTinhTaiKhoan === 'function') window.capNhatDaiDanhTinhTaiKhoan();
     return true;
 };
 
@@ -3479,7 +3562,9 @@ async function xuLyLayThongTin(maTokenTruyCap) {
         if (typeof window.luuPhienMayChu === 'function') {
             window.luuPhienMayChu({
                 phien: kqPhien.phien, hetHan: kqPhien.hetHan, email: String(kqPhien.email || '').toLowerCase(),
-                laQuanTri: !!kqPhien.laQuanTri, coDongRieng: !!kqPhien.coDongRieng, quyenRieng: kqPhien.quyenRieng || null
+                laQuanTri: !!kqPhien.laQuanTri, coDongRieng: !!kqPhien.coDongRieng, quyenRieng: kqPhien.quyenRieng || null,
+                maGV: kqPhien.maGV || '', tenGV: kqPhien.tenGV || '',
+                trongDanhMuc: (kqPhien.trongDanhMuc === undefined) ? undefined : !!kqPhien.trongDanhMuc
             });
         }
 
@@ -4950,7 +5035,7 @@ window.thaoTacKhoaMoTKB = async function() {
             alert("Thao tác thất bại: " + (kq.thongBao || "Lỗi không xác định."));
         }
     } catch (err) {
-        alert("Lỗi kết nối máy chủ: " + err.message);
+        alert(window.moTaLoiMangHeThong(err));
     } finally {
         if (btn) {
             btn.innerHTML = textGoc;

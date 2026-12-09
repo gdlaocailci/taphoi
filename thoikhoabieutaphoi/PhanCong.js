@@ -23,7 +23,7 @@ async function taiDuLieuPhanCongTuMayChu() {
     } catch (loi) {
         console.error("Lỗi kết nối khi tải dữ liệu phân công:", loi);
         const tbody = document.getElementById('duLieuLopHoc');
-        if (tbody) tbody.innerHTML = `<tr><td colspan="15" class="text-center py-10 text-red-600 font-bold text-lg">Lỗi kết nối hoặc máy chủ từ chối truy cập. Vui lòng thử lại.</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="15" class="text-center py-10 text-red-600 font-bold text-lg">${window.moTaLoiMangHeThong(loi, true)}</td></tr>`;
     }
 }
 
@@ -639,7 +639,7 @@ async function xuLyLuuTru() {
     else alert("Lỗi từ máy chủ: " + ketQua.thongBao);
   } catch(loi) {
     console.error("Lỗi khi lưu phân công:", loi);
-    alert("Lỗi kết nối mạng hoặc máy chủ không phản hồi.");
+    alert(window.moTaLoiMangHeThong(loi));
   } finally {
     if (btnLuu) { btnLuu.innerHTML = textGoc; btnLuu.disabled = false; }
   }

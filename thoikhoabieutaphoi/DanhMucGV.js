@@ -28,7 +28,7 @@ async function taiDuLieuDanhMucGV() {
         }
         veBangDanhMucGV();
     } catch (loi) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-10 text-red-600 font-bold">Lỗi kết nối máy chủ dữ liệu.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-10 text-red-600 font-bold">${window.moTaLoiMangHeThong(loi, true)}</td></tr>`;
     }
 }
 
@@ -181,7 +181,7 @@ async function luuDuLieuDanhMucGVSangMayChu() {
             alert("Đã đồng bộ Danh mục Giáo viên lên hệ thống và cập nhật vào ô chọn Thời khóa biểu thành công!"); 
         } 
         else { alert("Lỗi từ máy chủ: " + ketQua.thongBao); }
-    } catch(loi) { alert("Lỗi kết nối mạng hoặc máy chủ."); } 
+    } catch(loi) { alert(window.moTaLoiMangHeThong(loi)); } 
     finally { if (btn) { btn.innerHTML = textGoc; btn.disabled = false; } }
 }
 

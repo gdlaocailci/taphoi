@@ -928,7 +928,7 @@
                     capNhatTraLoiAssistant(oTraLoi, 'Lỗi: ' + (ketQua.thongBao || 'Không nhận được phản hồi.'), false, false);
                 }
             } catch (err) {
-                capNhatTraLoiAssistant(oTraLoi, 'Lỗi kết nối: ' + (err.message || 'Vui lòng thử lại.'), false, false);
+                capNhatTraLoiAssistant(oTraLoi, window.moTaLoiMangHeThong(err, true), false, false);
             } finally {
                 dangTraLoi = false;
                 document.getElementById('btnGuiAI').disabled = false;

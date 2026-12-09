@@ -140,7 +140,7 @@ async function taiDuLieuKhungChuongTrinhTuMayChu() {
         danhSachLopKCT = classTuDM;
         veBangKhungChuongTrinh();
     } catch (loi) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="100%" class="text-center py-10 text-red-500 font-bold">Đã xảy ra lỗi kết nối: ${loi}</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="100%" class="text-center py-10 text-red-500 font-bold">${window.moTaLoiMangHeThong(loi, true)}</td></tr>`;
     }
 }
 
@@ -448,7 +448,7 @@ async function luuDuLieuKhungChuongTrinh(event) {
             alert('Lỗi từ máy chủ: ' + (ketQua.thongBao || 'Không xác định.'));
         }
     } catch (loi) {
-        alert('Lỗi kết nối mạng trong quá trình đồng bộ: ' + loi);
+        alert('Đồng bộ không thành công. ' + window.moTaLoiMangHeThong(loi));
     } finally {
         nutBam.innerHTML = noiDungGoc;
         nutBam.disabled = false;
