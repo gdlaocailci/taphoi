@@ -3350,19 +3350,32 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
         const p = (typeof window.layPhienMayChu === 'function') ? window.layPhienMayChu() : null;
         let box = document.getElementById('daiDanhTinhTK');
         if (!p || !p.email) { if (box) box.remove(); return; }
+        if (!document.getElementById('kieuDaiDanhTinhTK')) {
+            const st = document.createElement('style');
+            st.id = 'kieuDaiDanhTinhTK';
+            st.textContent = '@keyframes htNhapNhayCanhBao{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(1.18)}}' +
+                '#daiDanhTinhTK .htBieuTuong{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:12px;font-weight:900;line-height:1;margin-right:6px;flex:0 0 auto;vertical-align:middle}' +
+                '#daiDanhTinhTK .htBieuTuong.ok{background:#fff;color:#16a34a}' +
+                '#daiDanhTinhTK .htBieuTuong.sai{background:#fff;color:#dc2626;animation:htNhapNhayCanhBao 1s ease-in-out infinite}';
+            document.head.appendChild(st);
+        }
         if (!box) {
             box = document.createElement('div');
             box.id = 'daiDanhTinhTK';
-            box.style.cssText = 'margin-top:6px;font-size:11px;line-height:1.4;border-radius:6px;padding:6px 8px;word-break:break-all;text-align:left;';
             nut.insertAdjacentElement('afterend', box);
         }
+        // Khung sát liền nút Đăng xuất, căn giữa
+        nut.style.borderBottomLeftRadius = '0'; nut.style.borderBottomRightRadius = '0';
+        box.style.cssText = 'margin:0;font-size:12px;line-height:1.45;border-radius:0 0 6px 6px;padding:7px 8px;overflow-wrap:anywhere;text-align:center;width:100%;box-sizing:border-box;color:#fff;';
         const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const coQuyenRieng = (typeof quyenSuaChua !== 'undefined' && quyenSuaChua) ||
             (typeof quyenChiTiet !== 'undefined' && quyenChiTiet &&
                 ((quyenChiTiet.menu || []).length + (quyenChiTiet.nut || []).length + (quyenChiTiet.lop || []).length) > 0);
         if (p.trongDanhMuc === false && !coQuyenRieng) {
-            box.style.background = '#fef2f2'; box.style.border = '1px solid #fca5a5'; box.style.color = '#991b1b';
-            box.innerHTML = `⚠️ <b>${esc(p.email)}</b> chưa có trong Danh mục giáo viên nên chỉ xem được, <b>không ghi/ký được</b>. Báo quản trị viên kiểm tra cột "Hộp thư điện tử" hoặc đăng nhập đúng tài khoản Google đã khai.`;
+            box.style.background = '#dc2626';
+            box.innerHTML = `<div style="font-weight:800"><span class="htBieuTuong sai">✕</span>Email chưa có trong Danh mục giáo viên</div>` +
+                `<div style="font-weight:700">${esc(p.email)}</div>` +
+                `<div style="opacity:.95">Chỉ xem được, <b>không ghi/ký được</b>. Báo quản trị viên kiểm tra cột "Hộp thư điện tử" hoặc đăng nhập đúng tài khoản Google đã khai.</div>`;
             try {
                 const k = 'HT_DA_CANH_BAO_EMAIL_' + p.email;
                 if (!sessionStorage.getItem(k)) {
@@ -3371,11 +3384,12 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
                 }
             } catch (e) {}
         } else if (p.trongDanhMuc === true) {
-            box.style.background = '#ecfdf5'; box.style.border = '1px solid #6ee7b7'; box.style.color = '#065f46';
-            box.innerHTML = `👤 <b>${esc(p.tenGV || '')}</b>${(p.maGV && p.maGV !== p.tenGV) ? ' · Mã GV: <b>' + esc(p.maGV) + '</b>' : ''}<br><span style="opacity:.8">${esc(p.email)}</span>`;
+            box.style.background = '#16a34a';
+            box.innerHTML = `<div style="font-weight:800"><span class="htBieuTuong ok">✓</span>${esc(p.tenGV || '')}${(p.maGV && p.maGV !== p.tenGV) ? ' · Mã GV: ' + esc(p.maGV) : ''}</div>` +
+                `<div style="opacity:.95">${esc(p.email)}</div>`;
         } else {
-            box.style.background = '#f1f5f9'; box.style.border = '1px solid #cbd5e1'; box.style.color = '#334155';
-            box.innerHTML = `👤 ${esc(p.email)}` + (p.trongDanhMuc === false ? '<br><span style="opacity:.8">(chưa có trong Danh mục giáo viên)</span>' : '');
+            box.style.background = '#475569';
+            box.innerHTML = `<div style="font-weight:700">${esc(p.email)}</div>` + (p.trongDanhMuc === false ? '<div style="opacity:.9">(chưa có trong Danh mục giáo viên)</div>' : '');
         }
     } catch (e) {}
 };
