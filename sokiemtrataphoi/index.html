@@ -391,7 +391,8 @@ _call: function(hdong, tso, lan_thu = 1) { // NÂNG CẤP: Thêm tham số đế
     <link rel="apple-touch-icon" href="../icons/sokiemtrataphoi-192.png">
     <meta name="application-name" content="Kiểm tra NB">
     <meta name="apple-mobile-web-app-title" content="Kiểm tra NB">
-    <script src="../pwa.js?v=5" defer></script>
+    <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__pwaSuKienCai=e;});</script>
+    <script src="../pwa.js?v=7" defer></script>
 </head>
 <body>
 
