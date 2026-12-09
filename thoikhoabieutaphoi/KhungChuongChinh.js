@@ -117,7 +117,7 @@ function moTabKhungChuongTrinh() {
 async function taiDuLieuKhungChuongTrinhTuMayChu() {
     const tbody = document.getElementById('duLieuBangKCT');
     if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="100%" class="text-center py-10 text-slate-500 font-bold"><div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>Đang tải dữ liệu Khung chương trình...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="100%" class="text-center py-10 text-slate-500 font-bold"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang tải dữ liệu Khung chương trình...</td></tr>';
     }
 
     try {
@@ -386,7 +386,7 @@ async function luuDuLieuKhungChuongTrinh(event) {
     const noiDungGoc = nutBam.innerHTML;
     
     nutBam.innerHTML = `<div class="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                            <div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            <div class="dong-ho-quay dhq-nho text-white"></div>
                             <span>Đang đồng bộ...</span>
                         </div>`;
     nutBam.disabled = true;

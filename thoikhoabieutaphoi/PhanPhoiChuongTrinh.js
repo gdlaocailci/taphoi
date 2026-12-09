@@ -1833,15 +1833,13 @@ async function taiDuLieuTkbVaPpct(epDongBo = false) {
     if (daHienThiTruoc) {
         if (nutXacNhan) {
             nutXacNhan.innerHTML = `
-                <svg class="w-4 h-4 animate-spin text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12a9 9 0 11-6.219-8.56"></path>
-                </svg>
+                <span class="dong-ho-quay dhq-nho inline-block text-white"></span>
                 <span class="opacity-90">Đang đồng bộ...</span>`;
             nutXacNhan.classList.add('opacity-80', 'cursor-wait');
         }
     } else {
         tbody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-blue-600 font-bold reactbits-fade-in">
-            <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+            <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>
             Đang trích xuất Thời khoá biểu và Phân phối chương trình...
         </td></tr>`;
         if (nutXacNhan) nutXacNhan.disabled = true;
@@ -2112,15 +2110,13 @@ async function taiDuLieuGvbmPPCT(epDongBo = false) {
     if (coSanItNhatMotLop) {
         if (nutXacNhan) {
             nutXacNhan.innerHTML = `
-                <svg class="w-4 h-4 animate-spin text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12a9 9 0 11-6.219-8.56"></path>
-                </svg>
+                <span class="dong-ho-quay dhq-nho inline-block text-white"></span>
                 <span class="opacity-90">Đang đồng bộ...</span>`;
             nutXacNhan.classList.add('opacity-80', 'cursor-wait');
         }
     } else {
         tbody.innerHTML = `<tr><td colspan="5" class="text-center py-10 text-blue-600 font-bold reactbits-fade-in">
-            <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+            <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>
             Đang tổng hợp lịch giảng dạy và PPCT của ${dsLop.length} lớp được phân công...
         </td></tr>`;
         if (nutXacNhan) nutXacNhan.disabled = true;
@@ -3070,7 +3066,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
             return;
         }
 
-        nutBam.innerHTML = `<div class="flex items-center gap-1.5"><div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang lưu...</span></div>`;
+        nutBam.innerHTML = `<div class="flex items-center gap-1.5"><div class="dong-ho-quay dhq-nho text-white"></div><span>Đang lưu...</span></div>`;
         nutBam.disabled = true;
 
         try {
@@ -3249,7 +3245,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
         }
     });
     
-    nutBam.innerHTML = `<div class="flex items-center gap-1.5"><div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang lưu...</span></div>`;
+    nutBam.innerHTML = `<div class="flex items-center gap-1.5"><div class="dong-ho-quay dhq-nho text-white"></div><span>Đang lưu...</span></div>`;
     nutBam.disabled = true;
 
     try {

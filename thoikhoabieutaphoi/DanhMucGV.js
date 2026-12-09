@@ -3,7 +3,7 @@ const TIEU_DE_DM_GV = ['Mã GV', 'Họ Tên', 'Tổ Chuyên Môn', 'Định Mứ
 
 async function taiDuLieuDanhMucGV() {
     const tbody = document.getElementById('vungDuLieuDanhMucGV');
-    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-10 text-slate-500 font-bold"><div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>Đang tải Danh mục Giáo viên...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-10 text-slate-500 font-bold"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang tải Danh mục Giáo viên...</td></tr>`;
     
     try {
         const phanHoi = await fetch(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDanhMucGV`);

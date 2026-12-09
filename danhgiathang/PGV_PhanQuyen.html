@@ -175,15 +175,12 @@
             cursor: not-allowed;
         }
         
-        .spinner-delete {
-            display: inline-block;
-            width: 16px;
-            height: 16px;
-            border: 2px solid #dc3545;
-            border-top-color: transparent;
-            border-radius: 50%;
-            animation: spin 0.6s linear infinite;
-        }
+        /* Đồng hồ quay (thay vòng tròn quay) cho nút Xoá */
+        .spinner-delete { position: relative; display: inline-block; box-sizing: border-box; width: 16px; height: 16px; border: 2px solid #dc3545; border-radius: 50%; background: radial-gradient(circle closest-side, #dc3545 0 17%, transparent 21%); vertical-align: -3px; }
+        .spinner-delete::before, .spinner-delete::after { content: ""; position: absolute; left: 50%; bottom: 50%; width: 2px; margin-left: -1px; background: #dc3545; border-radius: 2px; transform-origin: 50% 100%; animation: dhqXoay linear infinite; }
+        .spinner-delete::before { height: 30%; animation-duration: 12s; } /* kim giờ */
+        .spinner-delete::after { height: 42%; animation-duration: 1s; } /* kim phút */
+        @keyframes dhqXoay { to { transform: rotate(360deg); } }
         
         .spinner-delete-sm {
             width: 14px;
@@ -224,15 +221,11 @@
             border-top: 1px dashed #dee2e6;
         }
         
-        .spinner-sm {
-            width: 1rem;
-            height: 1rem;
-            border: 2px solid #007bff;
-            border-top-color: transparent;
-            border-radius: 50%;
-            display: inline-block;
-            animation: spin 0.6s linear infinite;
-        }
+        /* Đồng hồ quay (thay vòng tròn quay) khi tải bảng phân quyền */
+        .spinner-sm { position: relative; display: inline-block; box-sizing: border-box; width: 1rem; height: 1rem; border: 2px solid #007bff; border-radius: 50%; background: radial-gradient(circle closest-side, #007bff 0 17%, transparent 21%); animation: none; vertical-align: -3px; }
+        .spinner-sm::before, .spinner-sm::after { content: ""; position: absolute; left: 50%; bottom: 50%; width: 2px; margin-left: calc(2px / -2); background: #007bff; border-radius: 2px; transform-origin: 50% 100%; animation: dhqXoay linear infinite; }
+        .spinner-sm::before { height: 30%; animation-duration: 12s; } /* kim giờ */
+        .spinner-sm::after { height: 42%; animation-duration: 1s; } /* kim phút */
         
         .bang-wrapper {
             max-height: 350px; 

@@ -1087,7 +1087,7 @@ function kiemTraTrangThaiDangNhapSDB() {
     
     if (vungHienThi) {
          let btnDangNhap = vungHienThi.querySelector('.bg-blue-600');
-         if(btnDangNhap) btnDangNhap.innerHTML = `<div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Đang xác thực...`;
+         if(btnDangNhap) btnDangNhap.innerHTML = `<div class="dong-ho-quay dhq-vua text-white"></div> Đang xác thực...`;
     }
 
     let vongLap = setInterval(() => {
@@ -1220,7 +1220,7 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
 
         if (vungHienThi) {
             vungHienThi.innerHTML = `<div class="text-center py-12 text-slate-500 font-bold">
-                <div class="w-9 h-9 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>
                 <p class="text-base text-blue-900 font-extrabold">Đang kết nối kho dữ liệu Sổ Đầu Bài...</p>
                 <span class="text-xs text-slate-500 font-normal mt-1 block">Hệ thống đang tối ưu bộ nhớ đệm để tăng tốc. Vui lòng không chuyển trang...</span>
             </div>`;
@@ -3462,7 +3462,7 @@ async function luuSoDauBaiSangMayChu() {
 
     const btn = document.getElementById('btnLuuSoDauBai');
     let textGoc = btn.innerHTML;
-    btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span class="ml-1">Đang lưu...</span>`;
+    btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span class="ml-1">Đang lưu...</span>`;
     btn.disabled = true;
 
     try {
@@ -3542,7 +3542,7 @@ function dongBoTenBaiHoc() {
     const btn = document.getElementById('btnDongBoTenBai');
     let textGoc = btn ? btn.innerHTML : '';
     if (btn) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span class="ml-1">Đang xử lý...</span>`;
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span class="ml-1">Đang xử lý...</span>`;
         btn.disabled = true;
     }
 
@@ -5338,7 +5338,7 @@ async function thaoTacKhoaMoSoDauBai() {
     let btn = document.getElementById('btnKhoaSoDauBai');
     let textGoc = btn ? btn.innerHTML : '';
     if (btn) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Đang xử lý...`;
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div> Đang xử lý...`;
         btn.disabled = true;
     }
 
@@ -6393,7 +6393,7 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
     let vungHienThi = document.getElementById('vungHienThiSoDauBai');
     if (vungHienThi) {
         vungHienThi.innerHTML = `<div class="text-center py-10 text-slate-500 font-bold">
-            <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-2.5"></div>
+            <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-2.5"></div>
             <p class="text-sm text-blue-900 font-extrabold">Đang tải dữ liệu lưu trữ Tuần ${tNum}...</p>
         </div>`;
     }

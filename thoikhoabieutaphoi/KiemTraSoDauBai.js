@@ -497,7 +497,7 @@ async function taiDuLieuTongHopKiemTraSDB(epBuocTaiMoi = false) {
         vungHienThi.innerHTML = `
             <tr>
                 <td colspan="6" class="text-center py-12 text-blue-600 font-bold">
-                    <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                    <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>
                     Đang đồng bộ dữ liệu Sổ đầu bài và Thời khoá biểu từ máy chủ...
                 </td>
             </tr>

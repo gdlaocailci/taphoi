@@ -141,7 +141,7 @@
             document.body.appendChild(m);
         }
         m.innerHTML = '<div class="bg-white rounded-lg shadow-xl p-5 max-w-sm text-center text-sm text-slate-800 font-semibold">' +
-            '<div class="w-8 h-8 mx-auto mb-3 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>' + thongBao + '</div>';
+            '<div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>' + thongBao + '</div>';
     }
 
     async function moHopLuuTru() {

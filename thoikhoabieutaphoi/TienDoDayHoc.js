@@ -250,7 +250,7 @@ window.dongModalKiemTraTienDo = function() {
 async function napVaTinhToanTienDoDayHoc(tuanHienTai, namHoc) {
     const tbody = document.getElementById('vungDuLieuTienDoDayHoc');
     if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-12 text-center text-slate-600 font-bold"><div class="w-8 h-8 border-4 border-cyan-200 border-t-cyan-600 rounded-full animate-spin mx-auto mb-3"></div>Đang đối soát dữ liệu tiến độ từ Khung chương trình và TKB...</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="py-12 text-center text-slate-600 font-bold"><div class="dong-ho-quay dhq-lon text-cyan-600 mx-auto mb-3"></div>Đang đối soát dữ liệu tiến độ từ Khung chương trình và TKB...</td></tr>`;
     }
 
     try {

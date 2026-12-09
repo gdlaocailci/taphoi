@@ -283,7 +283,7 @@ function xayDungKhungGiaoDienXemTruoc() {
                 </div>
 
                 <div id="khoiTrangThaiSgk" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-100 z-10">
-                    <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
+                    <div class="dong-ho-quay dhq-rat-lon text-indigo-600 mb-4"></div>
                     <p id="vanBanTrangThaiSgk" class="text-slate-700 font-bold text-lg">Đang kết nối thư viện...</p>
                 </div>
 
