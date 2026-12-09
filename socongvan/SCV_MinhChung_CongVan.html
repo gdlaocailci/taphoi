@@ -1,0 +1,424 @@
+<style>
+  /* Cấu trúc Modal chuẩn an toàn, không chiếm quyền điều khiển trình duyệt */
+  #upload_modal_cv { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10006; justify-content: center; align-items: center; }
+  .up-container { background: #fff; padding: 20px; border-radius: 8px; width: 450px; max-width: 95%; box-shadow: 0 4px 6px rgba(0,0,0,0.1); font-family: 'Times New Roman', serif; }
+  .up-header { border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; text-align: center; }
+  .up-box { margin-bottom: 15px; }
+  .up-dropzone { border: 2px dashed #ccc; padding: 20px; text-align: center; cursor: pointer; border-radius: 6px; transition: 0.3s; background: #fafafa; }
+  .up-dropzone:hover { border-color: #0891b2; background: #f0f9ff; }
+  .close-up { width: 100%; padding: 10px; background: #64748b; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+  .close-up:hover { background: #475569; }
+  .btn-create-folder { border: 1px solid #ccc; background: #f0fdf4; color: #16a34a; width: 40px; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 18px; margin-left: 5px; }
+  
+  #warnDeleteCV { display:none; color:#d97706; font-size:13px; text-align:center; margin-bottom:10px; font-weight:bold; background: #fffbeb; padding: 8px; border-radius: 4px; border: 1px dashed #d97706; }
+</style>
+<div id="upload_modal_cv">
+  <div class="up-container">
+    <div class="up-header"><h2 style="margin:0; color:#b91c1c;">📁 VĂN BẢN KÈM THEO</h2></div>
+    
+    <div class="up-box">
+       <label><b>1. Thư mục lưu trữ (Chỉ dùng khi Tải File):</b></label>
+       <div style="display:flex; gap:5px; margin-top:5px;">
+           <select id="folderSelectCV" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px;"><option>⏳ Đang kiểm tra bộ nhớ đệm...</option></select>
+           <button class="btn-create-folder" onclick="toggleNewFolderUI()" title="Tạo thư mục con mới">➕</button>
+       </div>
+       <div id="newFolderArea" style="display:none; margin-top:8px; background:#f9fafb; padding:10px; border:1px solid #e5e7eb; border-radius:4px;">
+           <label style="font-size:13px; font-weight:bold; color:#065f46;">Tên thư mục mới:</label>
+           <div style="display:flex; gap:5px; margin-top:5px;">
+               <input type="text" id="txtNewFolderName" placeholder="Ví dụ: Tháng 03/2026" style="flex:1; padding:6px; border:1px solid #ccc; border-radius:4px;">
+               <button onclick="doCreateNewFolder()" style="background:#059669; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer;">Tạo</button>
+               <button onclick="toggleNewFolderUI()" style="background:#ef4444; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer;">Hủy</button>
+           </div>
+           <div id="createFolderStatus" style="font-size:12px; margin-top:5px; color:#666;"></div>
+       </div>
+    </div>
+
+    <div class="up-box">
+      <label style="display:block; margin-bottom:5px;"><b>2. Chọn phương thức đính kèm:</b></label>
+      <div style="display:flex; gap:15px; justify-content:center; margin-bottom:10px; font-weight:bold; flex-wrap: wrap;">
+        <label><input type="radio" name="upModeCV" value="file" checked onchange="toggleUpModeCV()"> 📄 Tải File lẻ</label>
+        <label><input type="radio" name="upModeCV" value="folder" onchange="toggleUpModeCV()"> 📂 Cả thư mục</label>
+        <label style="color: #047857;"><input type="radio" name="upModeCV" value="link" onchange="toggleUpModeCV()"> 🔗 Gán link Web/Drive</label>
+      </div>
+      
+      <div style="display:flex; gap:20px; justify-content:center; padding:8px; background:#e0f2fe; border-radius:6px; margin-bottom:10px; font-size: 14px;">
+        <label style="color:#0369a1; cursor:pointer;" title="Xóa tài liệu cũ, thay bằng tài liệu mới">
+          <input type="radio" name="writeMode" value="replace" checked onchange="updateWarnDisplayCV()"> 🔄 Thay thế cũ
+        </label>
+        <label style="color:#0369a1; cursor:pointer;" title="Giữ tài liệu cũ, nối thêm tài liệu mới vào sau">
+          <input type="radio" name="writeMode" value="append" onchange="updateWarnDisplayCV()"> ➕ Chèn thêm
+        </label>
+      </div>
+      
+      <div class="up-dropzone" id="dropzoneAreaCV" onclick="document.getElementById('fileInCV').click()">
+        <span id="fileLabelCV">Nhấn vào đây để chọn file</span>
+        <input type="file" id="fileInCV" style="display:none" onchange="fileSelCV(this)" multiple>
+      </div>
+
+      <div id="linkInputAreaCV" style="display:none; text-align: left;">
+          <input type="text" id="txtDirectLinkCV" placeholder="Dán đường link (Google Drive hoặc link web trực tiếp .pdf, .jpg...) vào đây..." style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; font-family: Arial, sans-serif;" oninput="checkDirectLinkCV()" autocomplete="off" spellcheck="false">
+          <div style="font-size:12px; color:#666; margin-top:5px; font-style: italic;">* Lưu ý: Hỗ trợ link Google Drive đã mở quyền (Bất kỳ ai có liên kết) hoặc link file web trực tiếp. AI chỉ đọc được nếu file không bị khóa mật khẩu.</div>
+      </div>
+
+    </div>
+
+    <div id="warnDeleteCV">⚠️ Tài liệu/Liên kết cũ sẽ bị thay thế (Hệ thống tự động dọn dẹp file Drive cũ nếu có để giảm tải bộ nhớ).</div>
+
+    <div id="upStatusCV" style="text-align:center; font-weight:bold; min-height:20px; color:#333;"></div>
+    
+    <div style="margin-top:10px;">
+      <button id="uploadBtnCV" style="width: 100%; padding: 12px; background: #0891b2; color: white; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; opacity: 0.5; pointer-events: none;" onclick="doUploadCV()">TẢI LÊN NGAY</button>
+      <button class="close-up" onclick="closeUploadModalCV()">ĐÓNG</button>
+      <div style="clear:both"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+    let GLOBAL_BTN_TRIGGER = null; 
+    let FILES_CV = [];
+    let LINK_CAN_XOA_CV = ""; 
+    let CURRENT_ROOT_ID = ""; 
+
+    function SCV_OpenUploadModal(btnElement, currentLink, rootId) {
+        if (typeof GLOBAL_PERM !== 'undefined' && !GLOBAL_PERM) { toast("⚠️ Không có quyền thao tác!"); return; }
+        
+        GLOBAL_BTN_TRIGGER = btnElement;
+        LINK_CAN_XOA_CV = currentLink || "";
+        CURRENT_ROOT_ID = rootId || ""; 
+        
+        if(!CURRENT_ROOT_ID) { alert("Lỗi hệ thống: Không xác định được thư mục gốc!"); return; }
+
+        document.getElementById('upStatusCV').innerText = "";
+        document.getElementById('fileInCV').value = "";
+        document.getElementById('fileLabelCV').innerText = "Nhấn vào đây để chọn file minh chứng";
+        
+        const txtLink = document.getElementById('txtDirectLinkCV');
+        txtLink.value = "";
+        
+        document.getElementById('uploadBtnCV').style.opacity = 0.5;
+        document.getElementById('uploadBtnCV').style.pointerEvents = "none";
+        document.getElementById('newFolderArea').style.display = 'none';
+        FILES_CV = [];
+
+        document.querySelector('input[name="upModeCV"][value="file"]').checked = true;
+        toggleUpModeCV();
+
+        updateWarnDisplayCV();
+        document.getElementById('upload_modal_cv').style.display = 'flex';
+        
+        // Gọi hàm tải danh sách thư mục đã nâng cấp
+        loadFoldersCV();
+    }
+
+    function updateWarnDisplayCV() {
+        const wMode = document.querySelector('input[name="writeMode"]:checked').value;
+        const warnDiv = document.getElementById('warnDeleteCV');
+        if(wMode === 'replace' && LINK_CAN_XOA_CV && LINK_CAN_XOA_CV.trim() !== "") {
+            warnDiv.style.display = 'block';
+        } else {
+            warnDiv.style.display = 'none';
+        }
+    }
+
+    // =================================================================================
+    // CẬP NHẬT TỐI ƯU HÓA: ĐỌC DỮ LIỆU TỪ RAM (CACHE) VỚI ĐỘ TRỄ 0 GIÂY
+    // =================================================================================
+    function loadFoldersCV() {
+       const s = document.getElementById('folderSelectCV');
+       s.innerHTML = `<option value="${CURRENT_ROOT_ID}">⏳ Đang tải cấu trúc thư mục...</option>`; 
+       s.disabled = true;
+
+       const renderDropdown = (folders) => {
+           s.disabled = false;
+           s.innerHTML = `<option value="${CURRENT_ROOT_ID}">📂 THƯ MỤC GỐC</option>`;
+           if(folders && folders.length > 0) {
+               folders.forEach(f => { s.add(new Option(f.name, f.id)); });
+           }
+       };
+
+       // Ưu tiên 6: Trích xuất ngay lập tức từ biến RAM nếu đã được tải ngầm từ file index.html
+       if (window.SCV_FOLDER_TREE_CACHE && window.SCV_FOLDER_TREE_CACHE[CURRENT_ROOT_ID]) {
+           renderDropdown(window.SCV_FOLDER_TREE_CACHE[CURRENT_ROOT_ID]);
+       } else {
+           // Giải pháp dự phòng: Nếu chưa tải kịp, mới gọi Server
+           google.script.run.withSuccessHandler(fs => {
+              if (!window.SCV_FOLDER_TREE_CACHE) window.SCV_FOLDER_TREE_CACHE = {};
+              window.SCV_FOLDER_TREE_CACHE[CURRENT_ROOT_ID] = fs; // Lưu đệm cho các lần mở sau
+              renderDropdown(fs);
+           }).withFailureHandler(err => {
+              s.disabled = false;
+              s.innerHTML = `<option value="${CURRENT_ROOT_ID}">📂 THƯ MỤC GỐC (Lỗi đồng bộ)</option>`;
+           }).SCV_getSubFolders(CURRENT_ROOT_ID);
+       }
+    }
+
+    function toggleNewFolderUI() { 
+        const a = document.getElementById('newFolderArea'); 
+        a.style.display = a.style.display === 'none' ? 'block' : 'none'; 
+        if(a.style.display === 'block') document.getElementById('txtNewFolderName').focus(); 
+    }
+    
+    function doCreateNewFolder() {
+        const n = document.getElementById('txtNewFolderName').value;
+        const p = document.getElementById('folderSelectCV').value; 
+        if(!n) return;
+        
+        document.getElementById('createFolderStatus').innerText = "⏳ Đang khởi tạo thư mục nội bộ...";
+        
+        google.script.run.withSuccessHandler(res => {
+            if(res.success){
+                const s = document.getElementById('folderSelectCV');
+                s.add(new Option("📂 " + res.name, res.id), s.selectedIndex + 1); 
+                s.value = res.id;
+                
+                // Cập nhật lại Cache để lần sau mở Modal vẫn nhìn thấy thư mục vừa tạo
+                if (window.SCV_FOLDER_TREE_CACHE && window.SCV_FOLDER_TREE_CACHE[CURRENT_ROOT_ID]) {
+                    window.SCV_FOLDER_TREE_CACHE[CURRENT_ROOT_ID].push({ id: res.id, name: "-- 📂 " + res.name });
+                }
+
+                toggleNewFolderUI();
+            } else {
+                document.getElementById('createFolderStatus').innerText = "❌ Lỗi: " + res.message;
+            }
+        }).SCV_createNewFolder(p, n, window.SYS_ACTIVE_ID || sessionStorage.getItem("SCV_ACTIVE_ID") || (typeof SYS_ACTIVE_ACCOUNT !== 'undefined' ? SYS_ACTIVE_ACCOUNT : ""));
+    }
+
+    function closeUploadModalCV() {
+       document.getElementById('upload_modal_cv').style.display = 'none';
+       GLOBAL_BTN_TRIGGER = null;
+    }
+
+    function toggleUpModeCV() {
+       const mode = document.querySelector('input[name="upModeCV"]:checked').value;
+       const inp = document.getElementById('fileInCV');
+       const dropzone = document.getElementById('dropzoneAreaCV');
+       const linkArea = document.getElementById('linkInputAreaCV');
+       const btn = document.getElementById('uploadBtnCV');
+
+       if (mode === 'link') {
+           dropzone.style.display = 'none';
+           linkArea.style.display = 'block';
+           btn.innerText = "LƯU LINK NÀY NGAY";
+           btn.style.background = "#047857"; 
+           
+           document.getElementById('txtDirectLinkCV').value = "";
+           
+           updateWarnDisplayCV(); 
+           checkDirectLinkCV(); 
+       } else {
+           dropzone.style.display = 'block';
+           linkArea.style.display = 'none';
+           btn.innerText = "TẢI LÊN NGAY";
+           btn.style.background = "#0891b2";
+           
+           inp.value = ""; 
+           document.getElementById('fileLabelCV').innerText = "Nhấn vào đây để chọn file minh chứng";
+           btn.style.opacity = 0.5;
+           btn.style.pointerEvents = "none";
+
+           if (mode === 'folder') { 
+               inp.setAttribute('webkitdirectory', ''); 
+               inp.setAttribute('directory', '');
+               inp.setAttribute('multiple', 'multiple');
+               document.getElementById('warnDeleteCV').style.display = 'none';
+           } else { 
+               inp.removeAttribute('webkitdirectory');
+               inp.removeAttribute('directory'); 
+               inp.setAttribute('multiple', 'multiple');
+               updateWarnDisplayCV();
+           }
+       }
+    }
+
+    function checkDirectLinkCV() {
+        const val = document.getElementById('txtDirectLinkCV').value.trim();
+        const btn = document.getElementById('uploadBtnCV');
+        if (val !== "") {
+            btn.style.opacity = 1;
+            btn.style.pointerEvents = "auto";
+        } else {
+            btn.style.opacity = 0.5;
+            btn.style.pointerEvents = "none";
+        }
+    }
+
+    function fileSelCV(input) {
+       if (input.files.length > 0) {
+         FILES_CV = input.files;
+         const mode = document.querySelector('input[name="upModeCV"]:checked').value;
+         if (mode === 'folder') { 
+            const n = FILES_CV[0].webkitRelativePath.split('/')[0];
+            document.getElementById('fileLabelCV').innerText = `📂 ${n} (${FILES_CV.length} files)`; 
+         } else { 
+            if(FILES_CV.length === 1) { document.getElementById('fileLabelCV').innerText = "📄 " + FILES_CV[0].name; }
+            else { document.getElementById('fileLabelCV').innerText = `📄 Đã chọn ${FILES_CV.length} tệp`; }
+         }
+         document.getElementById('uploadBtnCV').style.opacity = 1;
+         document.getElementById('uploadBtnCV').style.pointerEvents = "auto";
+       }
+    }
+
+    async function doUploadCV() {
+       const mode = document.querySelector('input[name="upModeCV"]:checked').value;
+       const wMode = document.querySelector('input[name="writeMode"]:checked').value;
+       const btn = document.getElementById('uploadBtnCV'), st = document.getElementById('upStatusCV');
+       
+       // ----- XỬ LÝ CHẾ ĐỘ LINK TRỰC TIẾP -----
+       if (mode === 'link') {
+           const linkVal = document.getElementById('txtDirectLinkCV').value.trim();
+           if (!linkVal) return;
+           
+           btn.style.opacity = 0.5;
+           btn.style.pointerEvents = "none";
+           st.style.color = "blue";
+
+           let finalLinkStr = linkVal;
+
+           if (wMode === 'append' && LINK_CAN_XOA_CV && LINK_CAN_XOA_CV.trim() !== "") {
+               st.innerText = "⏳ Đang gắn kết thêm đường dẫn...";
+               finalLinkStr = LINK_CAN_XOA_CV + "," + linkVal;
+               
+               setTimeout(() => {
+                   handleUpResultCV({ success: true, fileUrl: finalLinkStr, message: "Đã chèn thêm link thành công!" }, st, btn);
+               }, 300);
+           } 
+           else if (wMode === 'replace' && LINK_CAN_XOA_CV && LINK_CAN_XOA_CV.trim() !== "") {
+               st.innerText = "⏳ Đang ghi đè liên kết...";
+               if(typeof google.script.run.SCV_deleteFileByUrl === 'function') {
+                   google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).SCV_deleteFileByUrl(LINK_CAN_XOA_CV);
+               }
+               setTimeout(() => {
+                   handleUpResultCV({ success: true, fileUrl: finalLinkStr, message: "Đã thay thế và gán link mới thành công!" }, st, btn);
+               }, 300);
+           } 
+           else {
+               st.innerText = "⏳ Đang cập nhật và ghi đè đường dẫn...";
+               setTimeout(() => {
+                   handleUpResultCV({ success: true, fileUrl: finalLinkStr, message: "Đã gán link thành công!" }, st, btn);
+               }, 300); 
+           }
+           return;
+       }
+
+       // ----- XỬ LÝ CHẾ ĐỘ FILE/FOLDER -----
+       if (!FILES_CV || FILES_CV.length === 0) return;
+       const fId = document.getElementById('folderSelectCV').value || CURRENT_ROOT_ID;
+       
+       btn.style.opacity = 0.5;
+       btn.style.pointerEvents = "none"; 
+       st.style.color = "blue"; 
+       
+       if (wMode === 'replace' && LINK_CAN_XOA_CV && LINK_CAN_XOA_CV.trim() !== "") {
+           st.innerText = "⏳ Đang dọn dẹp dữ liệu cũ...";
+           if(typeof google.script.run.SCV_deleteFileByUrl === 'function') {
+               google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).SCV_deleteFileByUrl(LINK_CAN_XOA_CV);
+           }
+       }
+
+       st.innerText = "⏳ Đang chuẩn bị luồng dữ liệu...";
+       
+       // CHẾ ĐỘ FILE: CHẠY SONG SONG
+       if (mode === 'file') {
+           st.innerText = `⏳ Đang mã hóa song song ${FILES_CV.length} tệp...`;
+           
+           try {
+               const base64Promises = Array.from(FILES_CV).map(file => {
+                   return new Promise((resolve) => {
+                       const reader = new FileReader();
+                       reader.onload = e => {
+                           resolve({ fileName: file.name, mimeType: file.type, data: e.target.result.split(',')[1] });
+                       };
+                       reader.readAsDataURL(file);
+                   });
+               });
+               
+               const preparedFilesData = await Promise.all(base64Promises);
+               st.innerText = `⏳ Đang tải đa luồng ${FILES_CV.length} tệp lên Hệ thống...`;
+
+               const uploadPromises = preparedFilesData.map(fileData => {
+                   return new Promise((resolve, reject) => {
+                       google.script.run
+                           .withSuccessHandler(res => {
+                               if (res && res.success) resolve(res.fileUrl);
+                               else reject(res ? res.message : "Lỗi tải file");
+                           })
+                           .withFailureHandler(err => reject(err.message || err))
+                           .SCV_uploadSingleFileToDrive(fileData, "", fId, window.SYS_ACTIVE_ID || sessionStorage.getItem("SCV_ACTIVE_ID") || (typeof SYS_ACTIVE_ACCOUNT !== 'undefined' ? SYS_ACTIVE_ACCOUNT : ""));
+                   });
+               });
+
+               const uploadedUrls = await Promise.all(uploadPromises);
+               let finalLinkStr = uploadedUrls.join(',');
+               
+               if (wMode === 'append' && LINK_CAN_XOA_CV && LINK_CAN_XOA_CV.trim() !== "") {
+                   finalLinkStr = LINK_CAN_XOA_CV + "," + finalLinkStr;
+               }
+
+               handleUpResultCV({ success: true, fileUrl: finalLinkStr, message: `Đã tải lên song song ${FILES_CV.length} tệp!` }, st, btn);
+
+           } catch (error) {
+               st.style.color = "red"; 
+               st.innerText = "❌ Lỗi luồng: " + error; 
+               btn.style.opacity = 1; 
+               btn.style.pointerEvents = "auto";
+           }
+       } 
+       // CHẾ ĐỘ FOLDER: GIỮ NGUYÊN CẤU TRÚC GÓI
+       else {
+           let filesData = [];
+           let count = 0;
+           const folderName = FILES_CV[0].webkitRelativePath.split('/')[0];
+           st.innerText = `⏳ Đang chuẩn bị gói thư mục ${FILES_CV.length} tệp...`;
+           
+           Array.from(FILES_CV).forEach(file => {
+             const r = new FileReader();
+             r.onload = e => {
+               filesData.push({ fileName: file.name, mimeType: file.type, data: e.target.result.split(',')[1] });
+               count++;
+               if (count === FILES_CV.length) {
+                 st.innerText = "⏳ Đang đồng bộ cấu trúc thư mục lên Hệ thống...";
+                 google.script.run
+                 .withSuccessHandler(res => { handleUpResultCV(res, st, btn); })
+                 .withFailureHandler(err => { st.style.color="red"; st.innerText="❌ "+err.message; btn.style.opacity=1; btn.style.pointerEvents="auto"; })
+                 .SCV_uploadFolderEvidence(fId, folderName, filesData, "", wMode, window.SYS_ACTIVE_ID || sessionStorage.getItem("SCV_ACTIVE_ID") || (typeof SYS_ACTIVE_ACCOUNT !== 'undefined' ? SYS_ACTIVE_ACCOUNT : "")); 
+               }
+             };
+             r.readAsDataURL(file);
+           });
+       }
+    }
+
+
+    function handleUpResultCV(res, st, btn) {
+       if (res.success) { 
+           st.style.color = "green";
+           st.innerText = "✅ " + res.message; 
+           if (GLOBAL_BTN_TRIGGER) {
+               const container = GLOBAL_BTN_TRIGGER.parentElement;
+               container.querySelector('.val-link').value = res.fileUrl; 
+               
+               const links = res.fileUrl.split(',').map(l => l.trim()).filter(l => l !== "");
+               let displayArea = container.querySelector('.link-display-area');
+               
+               // CẬP NHẬT: Tất cả liên kết đều ép gọi hàm moKhungXemTep
+               if(displayArea) {
+                   displayArea.innerHTML = links.map((url, idx) => {
+                       return `<a href="javascript:void(0)" onclick="moKhungXemTep('${url}')" class="btn-icon btn-view-icon" title="Xem tài liệu minh chứng ${idx+1}">📎 ${idx+1}</a>`;
+                   }).join('');
+               }
+               
+               GLOBAL_BTN_TRIGGER.innerHTML = '📝 Sửa/Thêm';
+               GLOBAL_BTN_TRIGGER.title = 'Cập nhật thêm tài liệu minh chứng';
+               GLOBAL_BTN_TRIGGER.style.borderColor = "#f59e0b";
+           }
+           setTimeout(closeUploadModalCV, 1000);
+       } 
+       else { 
+           st.style.color = "red"; 
+           st.innerText = "❌ " + res.message;
+           btn.style.opacity = 1; 
+           btn.style.pointerEvents = "auto"; 
+       }
+    }
+</script>

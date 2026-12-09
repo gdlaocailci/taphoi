@@ -1,0 +1,309 @@
+<style>
+  .btn-icon { border: 1px solid #ccc; background: #f1f5f9; cursor: pointer; padding: 4px 8px; border-radius: 4px; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; height: 28px; }
+  .btn-upload-icon:hover { background: #e2e8f0; border-color: #94a3b8; }
+  .btn-view-icon { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; padding: 4px 6px; }
+  .btn-view-icon:hover { background: #bfdbfe; }
+  .btn-ai-icon { background: #fef08a; border-color: #fde047; color: #854d0e; }
+  .btn-ai-icon:hover { background: #fde047; border-color: #eab308; }
+</style>
+
+<div style="margin-bottom: 10px; overflow: hidden; display: flex; justify-content: space-between; align-items: center;">
+  <div style="font-family:'Times New Roman'; font-weight:bold; color:#1e3a8a; font-size:16px;">
+    📝 NHẬP LỊCH CÔNG TÁC
+  </div>
+</div>
+<div class="table-scroll">
+  <table id="tblLich">
+    <thead>
+      <tr>
+        <th style="width:40px">Xóa</th>
+        <th style="width:110px">Thời gian<br>(dd/mm/yyyy)</th> <th style="width:70px">Giờ</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
+    </thead>
+    <tbody id="bodyLich">
+       <tr class="input-row">
+         <td><button onclick="delRowLich(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDate(this); autoResize(this)" placeholder="dd/mm/yyyy" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" placeholder="HH:mm" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" style="text-align: left; padding-left: 8px; min-height:40px; overflow:hidden; resize:none; line-height:1.5;" rows="1" oninput="autoResize(this)" placeholder="Nhập nội dung..."></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
+         
+         <td style="vertical-align: middle; padding: 2px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; width: 100%;">
+                <div class="link-display-area" style="width: 100%; display:flex; flex-wrap:wrap; gap:3px; justify-content:center;"></div>
+                <button type="button" onclick="openUploadLich(this)" class="btn-icon btn-upload-icon" title="Đính kèm file" style="opacity:1; pointer-events:auto;">📎 Đính kèm</button>
+                <button type="button" onclick="extractAILichInfo(this)" class="btn-icon btn-ai-icon" title="Sử dụng AI đọc nội dung và điền lịch">✨ AI</button>
+                <input type="hidden" class="val-link url-holder">
+                <input type="hidden" class="val-id">
+            </div>
+         </td>
+       </tr>
+    </tbody>
+  </table>
+</div>
+
+<div style="margin-top:15px; display: flex; justify-content: space-between; align-items: center;">
+    <button id="btnAddRow" onclick="addRowLich()" style="background:#64748b; color:white; padding:8px 15px; border:none; border-radius:4px; cursor:pointer;">+ Thêm dòng</button>
+    <button class="btn-save" style="background:#1e3a8a; color:white; padding:8px 25px; border:none; border-radius:4px; cursor:pointer; font-weight:bold;" onclick="handleSaveLich()">💾 LƯU LỊCH CÔNG TÁC</button>
+</div>
+
+<script>
+  function addRowLich() {
+    const tbody = document.getElementById('bodyLich');
+    const newRow = tbody.rows[0].cloneNode(true);
+    newRow.querySelectorAll('textarea').forEach(t => { t.value = ""; t.style.height = 'auto'; });
+    const container = newRow.cells[7].querySelector('div');
+    container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
+    container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
+    container.querySelector('.link-display-area').innerHTML = '';
+    container.querySelector('.val-link').value = "";
+    container.querySelector('.val-id').value = ""; 
+    tbody.appendChild(newRow);
+  }
+
+  /* ==========================================================
+     HÀM XÓA LỊCH ĐÃ ĐƯỢC NÂNG CẤP ĐỒNG BỘ
+     ========================================================== */
+  function delRowLich(btn) { 
+      const row = btn.closest('tr');
+      const tbody = document.getElementById('bodyLich');
+      
+      const valIdInput = row.cells[7].querySelector('.val-id');
+      const valLinkInput = row.cells[7].querySelector('.val-link');
+      const id = valIdInput ? valIdInput.value : "";
+      const linkFiles = valLinkInput ? valLinkInput.value : "";
+
+      if (id && id.trim() !== "") {
+          if (!confirm("⚠️ LƯU Ý: Thao tác này sẽ XÓA VĨNH VIỄN lịch công tác và TOÀN BỘ file đính kèm trên hệ thống.\n\nĐồng chí có chắc chắn muốn tiến hành xóa?")) {
+              return;
+          }
+          
+          const oldHtml = btn.innerHTML;
+          btn.innerHTML = "⏳";
+          btn.disabled = true;
+
+          google.script.run
+              .withSuccessHandler(res => {
+                  if (res.success) {
+                      toast(res.message);
+                      if (tbody.querySelectorAll('tr').length > 1) {
+                          row.remove();
+                      } else {
+                          row.querySelectorAll('textarea').forEach(e => { e.value = ''; e.style.height = 'auto'; });
+                          const container = row.cells[7].querySelector('div');
+                          container.querySelector('.link-display-area').innerHTML = '';
+                          container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
+                          container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
+                          if(valLinkInput) valLinkInput.value = "";
+                          if(valIdInput) valIdInput.value = "";
+                      }
+                  } else {
+                      toast(res.message);
+                      btn.innerHTML = oldHtml;
+                      btn.disabled = false;
+                  }
+              })
+              .withFailureHandler(err => {
+                  toast("❌ Lỗi kết nối hệ thống: " + err);
+                  btn.innerHTML = oldHtml;
+                  btn.disabled = false;
+              })
+              .SCV_deleteLich(id, linkFiles);
+      } else {
+          if (tbody.querySelectorAll('tr').length > 1) {
+              row.remove();
+          } else {
+              toast('Không thể xóa dòng cuối cùng trên giao diện!');
+          }
+      }
+  }
+ 
+  function autoResize(elm) { elm.style.height = 'auto'; elm.style.height = elm.scrollHeight + 'px'; }
+  
+  function formatDate(elm) { 
+    let v = elm.value.replace(/\D/g,''); 
+    if (v.length > 8) v = v.substring(0,8); 
+    let o = ""; 
+    if (v.length > 0) o += v.substring(0,2); 
+    if (v.length > 2) o += '/' + v.substring(2,4);
+    if (v.length > 4) o += '/' + v.substring(4,8); 
+    elm.value = o; 
+  }
+
+  function openUploadLich(btn) {
+       const container = btn.parentElement;
+       const linkCu = container.querySelector('.val-link').value || "";
+       const idFolder = window.SCV_FOLDER_LICH;
+       if(typeof SCV_OpenUploadModal === 'function') { 
+           SCV_OpenUploadModal(btn, linkCu, idFolder);
+       } else { alert("Lỗi: Module upload chưa tải!"); }
+  }
+
+  // ==========================================================
+  // KHỐI XỬ LÝ TRỢ LÝ AI: TÌM VĂN BẢN CHÍNH (LỊCH CÔNG TÁC)
+  // ==========================================================
+  function extractAILichInfo(btn) {
+      const tr = btn.closest('tr');
+      const container = btn.parentElement;
+      const linkStr = container.querySelector('.val-link').value;
+      
+      if (!linkStr || linkStr.trim() === "") {
+          toast("⚠️ Vui lòng đính kèm tài liệu (PDF/Word đã chuyển PDF/Ảnh) trước khi sử dụng AI!");
+          return;
+      }
+      
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = "⏳ Đang xử lý...";
+      btn.disabled = true;
+
+      const query = `Đọc nội dung các tài liệu được đính kèm.
+YÊU CẦU BẮT BUỘC: 
+1. NẾU CÓ NHIỀU FILE, hãy phân tích và XÁC ĐỊNH DUY NHẤT 01 VĂN BẢN CHÍNH chứa lịch công tác/sự kiện. Các file khác coi như tài liệu tham khảo, KHÔNG trích xuất.
+2. Bỏ qua các file không đúng định dạng hoặc không rõ nội dung.
+3. TUYỆT ĐỐI KHÔNG GỘP thông tin sự kiện của nhiều file.
+4. TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON PHẲNG với các khóa sau:
+{
+  "ngay": "Ngày tổ chức sự kiện của VĂN BẢN CHÍNH (BẮT BUỘC định dạng dd/MM/yyyy).",
+  "gio": "Giờ tổ chức (nếu có).",
+  "noidung": "Nội dung sự kiện hoặc phần trích yếu của VĂN BẢN CHÍNH.",
+  "chutri": "Cơ quan/người chủ trì VĂN BẢN CHÍNH.",
+  "diadiem": "Địa điểm tổ chức.",
+  "thanhphan": "Thành phần tham gia."
+}`;
+
+      google.script.run.withSuccessHandler(function(res) {
+          btn.innerHTML = originalHtml;
+          btn.disabled = false;
+          
+          if (res && res.success) {
+              try {
+                  let aiData = JSON.parse(res.message);
+
+                  if (Array.isArray(aiData) && aiData.length > 0) {
+                      aiData = aiData[0];
+                  }
+
+                  const inputs = tr.querySelectorAll('textarea');
+                  
+                  if (aiData.ngay) inputs[0].value = aiData.ngay;
+                  if (aiData.gio) inputs[1].value = aiData.gio;
+                  if (aiData.noidung) inputs[2].value = aiData.noidung; 
+                  if (aiData.chutri) inputs[3].value = aiData.chutri;
+                  if (aiData.diadiem) inputs[4].value = aiData.diadiem;
+                  if (aiData.thanhphan) inputs[5].value = aiData.thanhphan;
+                  
+                  inputs.forEach(t => autoResize(t));
+                  toast("✨ AI đã phân tích sự kiện chính thành công!");
+              } catch (e) {
+                  toast("⚠️ Lỗi trích xuất cấu trúc dữ liệu. Vui lòng thử lại!");
+              }
+          } else {
+              toast("❌ Lỗi AI: " + (res ? res.message : "Lỗi không xác định"));
+          }
+      }).withFailureHandler(function(err) {
+          btn.innerHTML = originalHtml;
+          btn.disabled = false;
+          toast("❌ Lỗi kết nối Google Script: " + err.message);
+      }).SCV_extractLichFromDocument(linkStr, query, "");
+  }
+
+  function handleSaveLich() {
+    const rows = document.querySelectorAll('.input-row');
+    const data = [];
+    rows.forEach(tr => {
+      const inputs = tr.querySelectorAll('textarea');
+      const chutri = tr.cells[4].querySelector('textarea').value;    
+      const diadiem = tr.cells[5].querySelector('textarea').value;   
+      const thanhphan = tr.cells[6].querySelector('textarea').value; 
+      const url = tr.querySelector('.val-link').value;
+      const id = tr.querySelector('.val-id').value; 
+      
+      if (inputs[2].value.trim() !== "") {
+        data.push([ inputs[0].value, inputs[1].value, inputs[2].value, chutri, diadiem, thanhphan, url, id ]);
+      }
+    });
+    
+    if (data.length === 0) return toast("⚠️ Nhập ít nhất một nội dung công việc để lưu!");
+    
+    const btn = document.querySelector('.btn-save');
+    btn.disabled = true;
+    btn.innerText = "⏳ ĐANG LƯU...";
+    
+    google.script.run.withSuccessHandler(res => {
+      btn.disabled = false; btn.innerText = "💾 LƯU LỊCH CÔNG TÁC";
+      
+      if(res.includes("Đã lưu") || res.includes("✅") || res.includes("Thành công") || res.includes("cập nhật")) {
+         toast(res);
+         const tbody = document.getElementById('bodyLich');
+         while(tbody.rows.length > 1) tbody.deleteRow(1);
+         const r = tbody.rows[0];
+         r.querySelectorAll('textarea').forEach(t => { t.value = ""; t.style.height = 'auto'; });
+         
+         const container = r.cells[7].querySelector('div');
+         container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
+         container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
+         container.querySelector('.link-display-area').innerHTML = '';
+         container.querySelector('.val-link').value = "";
+         container.querySelector('.val-id').value = "";
+      } else {
+         toast(res);
+      }
+    }).withFailureHandler(err => {
+         btn.disabled = false; 
+         btn.innerText = "💾 LƯU LỊCH CÔNG TÁC";
+         toast("❌ Lỗi hệ thống: " + err);
+    }).SCV_saveDataLich(data);
+  }
+
+function fillFormLich(rowData) {
+    const tbody = document.getElementById('bodyLich');
+    while(tbody.rows.length > 1) tbody.deleteRow(1);
+    const r = tbody.rows[0];
+    const inputs = r.querySelectorAll('textarea');
+    
+    inputs[0].value = rowData[0] || ""; 
+    inputs[1].value = rowData[1] || ""; 
+    inputs[2].value = rowData[2] || "";
+    inputs[3].value = rowData[3] || ""; 
+    inputs[4].value = rowData[4] || ""; 
+    inputs[5].value = rowData[5] || ""; 
+    
+    let rawLink = rowData[6];
+    let finalUrl = "";
+    if (rawLink && typeof rawLink === 'object') { finalUrl = rawLink.url || ""; } 
+    else { finalUrl = rawLink || ""; }
+
+    const id = rowData[7] || ""; 
+    const container = r.cells[7].querySelector('div');
+    container.querySelector('.val-link').value = finalUrl;
+    let inputId = container.querySelector('.val-id');
+    if(!inputId) {
+        inputId = document.createElement('input');
+        inputId.type = 'hidden';
+        inputId.className = 'val-id';
+        container.appendChild(inputId);
+    }
+    inputId.value = id;
+
+    const displayArea = container.querySelector('.link-display-area');
+    const btnUpload = container.querySelector('.btn-upload-icon');
+    if(finalUrl && finalUrl.trim() !== "") {
+        const links = finalUrl.split(',').map(l => l.trim()).filter(l => l !== "");
+        displayArea.innerHTML = links.map((l, idx) => 
+            `<a href="javascript:void(0)" onclick="moKhungXemTep('${l}')" class="btn-icon btn-view-icon" title="Xem tài liệu ${idx + 1}">📎 ${idx + 1}</a>`
+        ).join('');
+        btnUpload.innerHTML = '📝 Sửa/Thêm'; 
+        btnUpload.title = "Cập nhật hoặc thêm file";
+        btnUpload.style.borderColor = "#f59e0b";
+    } else {
+        displayArea.innerHTML = '';
+        btnUpload.innerHTML = '📎 Đính kèm';
+        btnUpload.title = "Đính kèm file";
+        btnUpload.style.borderColor = "#ccc";
+    }
+    
+    inputs.forEach(t => autoResize(t));
+    document.getElementById('tblLich').scrollIntoView({behavior: "smooth", block: "center"});
+}
+</script>

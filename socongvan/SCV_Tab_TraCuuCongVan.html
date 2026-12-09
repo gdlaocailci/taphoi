@@ -1,0 +1,412 @@
+<style>
+  #tblSearchCV th, #tblSearchCV td { border: 1px solid #ccc !important; }
+  #tblSearchCV th { white-space: nowrap; background-color: #1e3a8a; color: white; }
+  .highlight-text { background-color: yellow; font-weight: bold; }
+  
+  .ai-modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; }
+  .ai-modal-content { background: #fff; width: 90%; max-width: 600px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); overflow: hidden; display: flex; flex-direction: column; }
+  .ai-modal-header { background: #1e3a8a; color: white; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  .ai-modal-body { padding: 15px; flex: 1; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
+  .ai-modal-body::-webkit-scrollbar { width: 8px; }
+  .ai-modal-body::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+  .ai-modal-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .ai-modal-body::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  .ai-modal-footer { padding: 15px; background: #f3f4f6; border-top: 1px solid #e5e7eb; display: flex; gap: 10px; }
+  .ai-response-box { background: #e0f2fe; padding: 10px; border-radius: 5px; margin-bottom: 10px; border-left: 4px solid #0284c7; font-size: 14px; color: #1e3a8a; min-height: 50px; white-space: normal; line-height: 1.6; }
+  #aiQueryInput { overflow-y: auto; }
+  #aiQueryInput::-webkit-scrollbar { width: 6px; }
+  #aiQueryInput::-webkit-scrollbar-track { background: transparent; }
+  #aiQueryInput::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .btn-copy { background-color: #f1f5f9; border: 1px solid #cbd5e1; color: #475569; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-top: 10px; display: inline-block; font-weight: bold; transition: all 0.3s; }
+  .btn-copy:hover { background-color: #e2e8f0; color: #1e3a8a; border-color: #94a3b8; }
+</style>
+
+<div style="margin-bottom: 10px; overflow: hidden; display: flex; justify-content: space-between; align-items: center;">
+  <span id="status_search_cv" style="font-family:'Times New Roman'; font-style:italic; font-weight:bold; font-size:15px; color:#1e3a8a;">👋 Mời chọn điều kiện để tìm kiếm...</span>
+</div>
+
+<div class="cv-controls" style="flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; padding: 10px; background:#e0f2fe; border:1px solid #bae6fd;">
+    <input type="text" id="f_LoaiCQ" list="dl_LoaiCQ" class="cv-combo" placeholder="-- Loại CQ --" style="width: 130px;" onkeydown="checkEnter(event)" autocomplete="off">
+    <datalist id="dl_LoaiCQ"></datalist>
+
+    <input type="text" id="f_CoQuan" list="dl_CoQuan" class="cv-combo" placeholder="-- CQ Ban Hành --" style="width: 130px;" onkeydown="checkEnter(event)" autocomplete="off">
+    <datalist id="dl_CoQuan"></datalist>
+
+    <input type="text" id="f_LoaiVB" list="dl_LoaiVB" class="cv-combo" placeholder="-- Loại VB --" style="width: 130px;" onkeydown="checkEnter(event)" autocomplete="off">
+    <datalist id="dl_LoaiVB"></datalist>
+  
+    <input type="text" id="f_KyHieu" placeholder="Tìm Ký hiệu..." class="cv-combo" style="width:110px;" onkeydown="checkEnter(event)" autocomplete="off">
+    <div style="display:flex; align-items:center; gap:5px; background:white; padding:3px; border-radius:4px; border:1px solid #ccc;">
+       <span style="font-size:12px; font-weight:bold; color:#555;">Ngày:</span>
+       <input type="text" id="f_TuNgay" placeholder="dd/mm/yyyy" style="width:80px; border:none; outline:none; text-align:center; font-size:13px;" oninput="formatDate(this)" onkeydown="checkEnter(event)" autocomplete="off">
+       <span>-</span>
+       <input type="text" id="f_DenNgay" placeholder="dd/mm/yyyy" style="width:80px; border:none; outline:none; text-align:center; font-size:13px;" oninput="formatDate(this)" onkeydown="checkEnter(event)" autocomplete="off">
+    </div>
+    <input type="text" id="f_TrichYeu" placeholder="🔍 Nhập nội dung trích yếu..." class="cv-combo" style="flex:1; min-width:250px; font-weight:bold;" onkeydown="checkEnter(event)" autocomplete="off">
+    <button onclick="loadDataSearchCV()" style="background:#1e3a8a; color:white; border:none; padding:8px 20px; border-radius:4px; cursor:pointer; font-weight:bold; white-space:nowrap; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">🔍 Tìm kiếm</button>
+</div>
+
+<div class="table-scroll">
+    <table id="tblSearchCV" style="table-layout: fixed !important; width: 100% !important; min-width: 1100px !important;">
+        <colgroup> 
+            <col id="colSuaCV" style="width: 50px;"> <col style="width: 50px;"> <col style="width: 100px;"> <col style="width: 100px;"> <col style="width: 350px;"> <col style="width: 150px;"> <col style="width: 150px;"> <col style="width: 100px;"> 
+        </colgroup>
+        <thead>
+            <tr> <th id="thSuaCV">Sửa</th> <th>STT</th> <th>Ngày ban hành</th> <th>Ký hiệu</th> <th>Nội dung trích yếu văn bản</th> <th>Nơi nhận/Ban hành</th> <th>File đính kèm</th> <th>Ghi chú</th> </tr>
+        </thead>
+        <tbody id="bodySearchCV">
+            <tr><td colspan="8" class="text-center" style="padding:20px; color:#666;">⏳ Vui lòng nhập điều kiện và bấm Tìm kiếm...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div id="aiChatModal" class="ai-modal-overlay">
+    <div class="ai-modal-content">
+        <div class="ai-modal-header">
+            <span>🤖 Trợ lý AI Phân tích tài liệu</span>
+            <button onclick="closeChatModal()" style="background:transparent; border:none; color:white; font-size:16px; cursor:pointer;" title="Đóng">✖</button>
+        </div>
+        <div class="ai-modal-body">
+            <div id="aiResponseBox" class="ai-response-box"><em>Xin chào! Hãy đặt câu hỏi về tài liệu, tôi sẽ đọc và tóm tắt thông tin giúp đồng chí.</em></div>
+            <input type="hidden" id="aiCurrentFileUrl">
+        </div>
+        <div class="ai-modal-footer">
+            <textarea id="aiQueryInput" placeholder="Ví dụ: Tóm tắt nội dung chính của văn bản này?" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px; resize:none; height:40px; font-family:inherit;" onkeydown="checkEnterChat(event)"></textarea>
+            <button onclick="sendChatToAI()" id="btnSendAI" style="background:#1e3a8a; color:white; border:none; padding:0 20px; border-radius:4px; font-weight:bold; cursor:pointer;">Hỏi AI</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let IS_AUTH_CV = false; 
+    let IS_ADMIN_CV = false;
+    window.SCV_AI_CACHE = window.SCV_AI_CACHE || {};
+    window.SCV_DM_CONGVAN_CACHE = window.SCV_DM_CONGVAN_CACHE || null; 
+
+    function fillComboFilter(listId, list) {
+        const datalist = document.getElementById(listId);
+        if (!datalist) return;
+        datalist.innerHTML = ''; 
+        if (list && list.length > 0) { 
+            list.forEach(item => { 
+                let opt = document.createElement('option'); 
+                opt.value = item; 
+                datalist.appendChild(opt); 
+            }); 
+        }
+    }
+
+    function checkEnter(e) { if (e.key === "Enter") { loadDataSearchCV(); } }
+
+    function initSearchCV() {
+        if (typeof google === 'undefined' || !google.script) return;
+
+        if (window.SCV_DM_CONGVAN_CACHE) {
+            fillComboFilter('dl_LoaiCQ', window.SCV_DM_CONGVAN_CACHE.loaiCQ);
+            fillComboFilter('dl_CoQuan', window.SCV_DM_CONGVAN_CACHE.coQuan);
+            fillComboFilter('dl_LoaiVB', window.SCV_DM_CONGVAN_CACHE.loaiVB);
+        } else {
+            google.script.run
+                .withSuccessHandler(data => {
+                    window.SCV_DM_CONGVAN_CACHE = data;
+                    fillComboFilter('dl_LoaiCQ', data.loaiCQ);
+                    fillComboFilter('dl_CoQuan', data.coQuan);
+                    fillComboFilter('dl_LoaiVB', data.loaiVB);
+                })
+                .withFailureHandler(err => toast("❌ Không tải được danh mục lọc: " + err))
+                .SCV_getDmCongVan();
+        }
+        
+        IS_AUTH_CV = (typeof GLOBAL_PERM !== 'undefined') ? GLOBAL_PERM : false;
+        IS_ADMIN_CV = (typeof GLOBAL_ADMIN !== 'undefined' && GLOBAL_ADMIN) || (typeof window.GLOBAL_ADMIN !== 'undefined' && window.GLOBAL_ADMIN);
+        const sysId = (typeof SYS_ACTIVE_ACCOUNT !== 'undefined') ? SYS_ACTIVE_ACCOUNT : "";
+        
+        const st = document.getElementById('status_search_cv');
+        if(st && sysId) st.innerHTML = "👤 " + sysId; 
+
+        const disp = IS_AUTH_CV ? '' : 'none';
+        document.getElementById('colSuaCV').style.display = disp;
+        document.getElementById('thSuaCV').style.display = disp;
+    }
+
+    function loadDataSearchCV(showOnlyNew = false) {
+        const tbody = document.getElementById('bodySearchCV');
+        const filtersObj = {
+            loaiCQ: document.getElementById('f_LoaiCQ').value,
+            coQuan: document.getElementById('f_CoQuan').value,
+            loaiVB: document.getElementById('f_LoaiVB').value,
+            kyHieu: document.getElementById('f_KyHieu').value.trim(),
+            tuNgay: document.getElementById('f_TuNgay').value,
+            denNgay: document.getElementById('f_DenNgay').value,
+            trichYeu: document.getElementById('f_TrichYeu').value.trim()
+        };
+
+        if (!showOnlyNew) {
+            let isConditionEmpty = !filtersObj.loaiCQ && !filtersObj.coQuan && !filtersObj.loaiVB && 
+                                   !filtersObj.kyHieu && !filtersObj.tuNgay && !filtersObj.denNgay && !filtersObj.trichYeu;
+
+            if (isConditionEmpty) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center" style="padding:20px; color:red; font-weight:bold; border: 1px solid #ccc !important;">⚠️ Vui lòng nhập ít nhất 1 điều kiện để tìm!</td></tr>';
+                return;
+            }
+        }
+
+        const colSpanNum = IS_AUTH_CV ? 8 : 7;
+        tbody.innerHTML = `<tr><td colspan="${colSpanNum}" class="text-center" style="padding:30px; border: 1px solid #ccc !important;"><div class="spinner" style="width:30px; height:30px; border:4px solid #ccc; border-top:4px solid #1e3a8a; border-radius:50%; animation:spin 1s linear infinite; margin:0 auto;"></div><div style="margin-top:10px; color:#1e3a8a; font-weight:bold;">Đang xuất dữ liệu từ bộ nhớ...</div></td></tr>`;
+            
+        setTimeout(() => {
+            let dataCV = window.SCV_CACHE_CONGVAN || [];
+            let seenCV = typeof SCV_GetSeenIDs === 'function' ? SCV_GetSeenIDs('CV') : [];
+            let matchedData = [];
+
+            function parseDateToInt(val) {
+                if (!val) return 0;
+                let p = String(val).split('/');
+                if (p.length >= 3) return new Date(p[2], p[1]-1, p[0]).getTime();
+                return 0;
+            }
+          if (showOnlyNew) {
+                // Chỉ lấy 200 văn bản mới nhất để lọc
+                let latestCV = dataCV.slice(-200).map(r => r.id);
+                matchedData = dataCV.filter(r => r.id && latestCV.includes(r.id) && !seenCV.includes(r.id));
+                matchedData.sort((a, b) => parseDateToInt(b.ngayBH) - parseDateToInt(a.ngayBH));
+            } else {
+                const fLoaiCQ = filtersObj.loaiCQ.toLowerCase();
+                const fCoQuan = filtersObj.coQuan.toLowerCase();
+                const fLoaiVB = filtersObj.loaiVB.toLowerCase();
+                const fKyHieu = filtersObj.kyHieu.toLowerCase();
+                const fText   = filtersObj.trichYeu.toLowerCase();
+
+                let fTu = 0, fDen = Number.MAX_SAFE_INTEGER;
+                if (filtersObj.tuNgay) { let p = filtersObj.tuNgay.split('/'); if(p.length === 3) fTu = new Date(p[2], p[1]-1, p[0]).getTime(); }
+                if (filtersObj.denNgay) { let p = filtersObj.denNgay.split('/'); if(p.length === 3) fDen = new Date(p[2], p[1]-1, p[0]).getTime(); }
+
+                matchedData = dataCV.filter(r => {
+                    if(fLoaiCQ && (r.loaiCQ || "").toLowerCase() !== fLoaiCQ) return false;
+                    if(fCoQuan && (r.coQuan || "").toLowerCase() !== fCoQuan) return false;
+                    if(fLoaiVB && (r.loaiVB || "").toLowerCase() !== fLoaiVB) return false;
+                    if(fKyHieu && !(r.kyHieu || "").toLowerCase().includes(fKyHieu)) return false;
+
+                    let dItem = parseDateToInt(r.ngayBH);
+                    if(fTu > 0 && dItem < fTu) return false;
+                    if(fDen < Number.MAX_SAFE_INTEGER && dItem > fDen) return false;
+
+                    if(fText) {
+                        let content = ((r.trichYeu || "") + " " + (r.kyHieu || "") + " " + (r.ghiChu || "")).toLowerCase();
+                        if (!content.includes(fText)) return false;
+                    }
+                    return true;
+                });
+                matchedData.sort((a, b) => parseDateToInt(b.ngayBH) - parseDateToInt(a.ngayBH));
+            }
+
+            const totalFound = matchedData.length;
+            let limitApplied = false;
+            if(totalFound > 200) {
+                matchedData = matchedData.slice(0, 200);
+                limitApplied = true;
+            }
+
+            const st = document.getElementById('status_search_cv');
+            if (st) {
+                if (showOnlyNew) {
+                    st.innerHTML = `🔔 Có <strong style="color:#e11d48;">${totalFound}</strong> văn bản mới. Hãy click vào dòng văn bản để đánh dấu đã đọc.`;
+                } else {
+                    let text = `✅ Tìm thấy: <strong style="color:#e11d48;">${totalFound}</strong> văn bản.`;
+                    if (limitApplied) text += ` <em>(Chỉ hiển thị 200 văn bản mới nhất)</em>`;
+                    st.innerHTML = text;
+                }
+            }
+            renderTableCV(matchedData);
+        }, 10);
+    }
+
+    function renderTableCV(data) {
+        const tb = document.getElementById('bodySearchCV');
+        tb.innerHTML = "";
+        const colSpanNum = IS_AUTH_CV ? 8 : 7;
+        
+        if(!data || data.length === 0) { 
+            tb.innerHTML = `<tr><td colspan="${colSpanNum}" class="text-center" style="padding:20px; color:red; border: 1px solid #ccc !important;">⚠️ Vui lòng nhập ít nhất 1 điều kiện để tìm!</td></tr>`;
+            return; 
+        }
+
+        let seenCV = typeof SCV_GetSeenIDs === 'function' ? SCV_GetSeenIDs('CV') : [];
+        let latestCV = window.SCV_CACHE_CONGVAN.slice(-200).map(r => r.id); // Khai báo Active Zone
+
+        data.forEach((r, i) => {
+            // Logic mới: Đủ 2 điều kiện mới được tô màu vàng
+            let isNew = r.id && latestCV.includes(r.id) && !seenCV.includes(r.id);
+            let classNew = isNew ? "new-item-row" : "";
+            let styleBg = isNew ? "" : `background-color:${i%2===0?'white':'#f9fafb'};`;
+
+            let linkHtml = "";
+            if(r.vanBanUrl && r.vanBanUrl.includes('http')) { 
+                const links = r.vanBanUrl.split(',').map(l => l.trim()).filter(l => l !== "");
+                const canUseAI = (typeof IS_ADMIN_CV !== 'undefined' && IS_ADMIN_CV) || 
+                                 (typeof GLOBAL_ADMIN !== 'undefined' && GLOBAL_ADMIN) || 
+                                 (typeof window.GLOBAL_ADMIN !== 'undefined' && window.GLOBAL_ADMIN);
+                linkHtml = `<div style="display:flex; flex-direction:column; gap:4px; align-items:center;">` + 
+                           links.map((url, idx) => {
+                              const btnAI = canUseAI ? `<button onclick="openChatModal('${url}')" style="background:#fef08a; border:1px solid #fde047; padding:3px 6px; border-radius:3px; font-size:12px; font-weight:bold; color:#854d0e; cursor:pointer;" title="Hỏi Trợ lý AI về văn bản này">🤖 Hỏi AI</button>` : '';
+                              return `
+                              <div style="display:flex; gap:4px;">
+                                 <a href="javascript:void(0)" onclick="moKhungXemTep('${url}')" style="text-decoration:none; background:#e0f2fe; border:1px solid #bae6fd; padding:3px 6px; border-radius:3px; font-size:12px; font-weight:bold; color:#0369a1;" title="Xem tài liệu ${idx+1}">📎 Xem</a>
+                                 ${btnAI}
+                              </div>
+                           `;
+                           }).join('') +
+                           `</div>`;
+            }
+            
+            const center = 'text-align: center; vertical-align:middle; padding:6px; border: 1px solid #ccc !important;';
+            const left = 'text-align: left !important; vertical-align:middle; padding:6px 10px; border: 1px solid #ccc !important;';
+            const rowDataString = encodeURIComponent(JSON.stringify(r));
+
+            let htmlSua = "";
+            if (IS_AUTH_CV) {
+                htmlSua = `<td style="${center}"><button onclick="transferToEditCongVan(this, '${rowDataString}')" style="border:1px solid #94a3b8; background:#fff; cursor:pointer; padding:3px 8px; border-radius:4px; color:#1e3a8a; font-weight:bold;" title="Sửa">📝</button></td>`;
+            }
+
+            tb.innerHTML += `
+            <tr class="${classNew}" style="${styleBg} border-bottom:1px solid #eee;" onmousedown="if(typeof SCV_MarkAsSeen === 'function') SCV_MarkAsSeen('CV', '${r.id}', this)" title="${isNew ? 'Click vào dòng này để đánh dấu đã đọc' : ''}">
+                ${htmlSua} <td style="${center}">${i + 1}</td>
+                <td style="${center}">${r.ngayBH}</td>
+                <td style="${center} font-weight:bold; color:#1e3a8a;">${r.kyHieu}</td>
+                <td style="${left}">${r.trichYeu}</td>
+                <td style="${center}">${r.noiNhan}</td>
+                <td style="${center}" onclick="event.stopPropagation()">${linkHtml}</td>
+                <td style="${center} font-size:13px; color:#666;">${r.ghiChu}</td>
+            </tr>`;
+        });
+    }
+
+    function transferToEditCongVan(btn, dataEncoded) {
+         try {
+             const rowData = JSON.parse(decodeURIComponent(dataEncoded));
+             if(typeof fillFormCongVan === 'function') {
+                 fillFormCongVan(rowData);
+                 const tr = btn.closest('tr');
+                 tr.style.backgroundColor = '#fef9c3'; 
+                 tr.style.transition = 'opacity 0.5s'; 
+                 tr.style.opacity = '0';
+                 setTimeout(() => tr.remove(), 500);
+                 if(typeof toast === 'function') toast("✅ Đã chuyển dữ liệu sang tab [NHẬP CÔNG VĂN].");
+             } else {
+                 if(typeof toast === 'function') toast("❌ Lỗi: Không tìm thấy hàm điền dữ liệu.");
+             }
+         } catch(e) { console.error(e); if(typeof toast === 'function') toast("❌ Lỗi đọc dữ liệu!"); }
+    }
+
+    function checkEnterChat(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChatToAI(); } }
+
+    function openChatModal(fileUrl) {
+        const canUseAI = (typeof IS_ADMIN_CV !== 'undefined' && IS_ADMIN_CV) || 
+                         (typeof GLOBAL_ADMIN !== 'undefined' && GLOBAL_ADMIN) || 
+                         (typeof window.GLOBAL_ADMIN !== 'undefined' && window.GLOBAL_ADMIN);
+        if (!canUseAI) {
+            alert("⚠️ Tính năng AI đọc văn bản chỉ dành cho tài khoản có quyền quản trị (xx)!");
+            return;
+        }
+        document.getElementById('aiChatModal').style.display = 'flex';
+        document.getElementById('aiCurrentFileUrl').value = fileUrl;
+        document.getElementById('aiResponseBox').innerHTML = '<em>Xin chào! Hãy đặt câu hỏi về tài liệu (Ví dụ: Tóm tắt ý chính? Ai là người ký? Hạn nộp là bao giờ?), tôi sẽ đọc và phản hồi giúp đồng chí.</em>';
+        document.getElementById('aiQueryInput').value = '';
+    }
+
+    function closeChatModal() { document.getElementById('aiChatModal').style.display = 'none'; }
+
+    function formatAIResponse(text) {
+        if (!text) return "";
+        let html = text;
+        html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/\n{3,}/g, '\n\n');
+        html = html.replace(/\n/g, '<br>');
+        return html;
+    }
+
+    function copyToClipboard(button, elementId) {
+        const contentElement = document.getElementById(elementId);
+        if (!contentElement) return;
+        let textToCopy = contentElement.innerText || contentElement.textContent;
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            const originalText = button.innerHTML;
+            button.innerHTML = "✅ Đã copy!";
+            button.style.backgroundColor = "#dcfce3";
+            button.style.color = "#166534";
+            button.style.borderColor = "#86efac";
+            setTimeout(() => {
+                button.innerHTML = originalText;
+                button.style.backgroundColor = "#f1f5f9";
+                button.style.color = "#475569";
+                button.style.borderColor = "#cbd5e1";
+            }, 2000);
+        }).catch(err => { console.error("Lỗi sao chép: ", err); });
+    }
+
+    function sendChatToAI() {
+        const canUseAI = (typeof IS_ADMIN_CV !== 'undefined' && IS_ADMIN_CV) || 
+                         (typeof GLOBAL_ADMIN !== 'undefined' && GLOBAL_ADMIN) || 
+                         (typeof window.GLOBAL_ADMIN !== 'undefined' && window.GLOBAL_ADMIN);
+        if (!canUseAI) {
+            alert("⚠️ Tính năng AI đọc văn bản chỉ dành cho tài khoản có quyền quản trị (xx)!");
+            return;
+        }
+        const queryInput = document.getElementById('aiQueryInput');
+        const query = queryInput.value.trim();
+        const fileUrl = document.getElementById('aiCurrentFileUrl').value;
+        const resBox = document.getElementById('aiResponseBox');
+        const btnSend = document.getElementById('btnSendAI');
+        const modalBody = document.querySelector('.ai-modal-body');
+
+        if(!query) { alert("Vui lòng nhập câu hỏi!"); return; }
+        queryInput.value = '';
+
+        btnSend.disabled = true; btnSend.innerHTML = "⏳ Đang phân tích...";
+
+        if (resBox.innerHTML.includes('<em>Xin chào!')) resBox.innerHTML = '';
+
+        const messageId = "ai_msg_" + new Date().getTime();
+        const newChatBlock = `<div style="margin-top: 10px; border-top: 1px dashed #bae6fd; padding-top: 10px;"><strong>👤 Bạn:</strong> ${query}</div><div id="${messageId}" style="margin-top: 8px; padding: 8px; background: #f0f9ff; border-radius: 4px;"><span style="color:#666; font-style: italic;">⏳ AI đang đọc và phân tích tài liệu, xin vui lòng chờ giây lát...</span></div>`;
+        resBox.innerHTML += newChatBlock;
+        if (modalBody) modalBody.scrollTop = modalBody.scrollHeight;
+
+        const cacheKey = fileUrl + "_" + query.toLowerCase();
+        if (window.SCV_AI_CACHE[cacheKey]) {
+            btnSend.disabled = false; btnSend.innerHTML = "Hỏi AI";
+            const targetBox = document.getElementById(messageId);
+            if(targetBox) {
+                targetBox.style.background = 'transparent'; targetBox.style.padding = '0';
+                targetBox.innerHTML = `<strong>🤖 AI trả lời:</strong><br><div id="text_${messageId}">${window.SCV_AI_CACHE[cacheKey]}</div>
+                                       <button class="btn-copy" onclick="copyToClipboard(this, 'text_${messageId}')">📋 Copy kết quả</button>`;
+            }
+            if (modalBody) modalBody.scrollTop = modalBody.scrollHeight;
+            return;
+        }
+
+        google.script.run
+            .withSuccessHandler(res => {
+                btnSend.disabled = false; btnSend.innerHTML = "Hỏi AI";
+                const targetBox = document.getElementById(messageId);
+                if(res.success) {
+                    const formattedResponse = formatAIResponse(res.message);
+                    window.SCV_AI_CACHE[cacheKey] = formattedResponse;
+                    if(targetBox) {
+                        targetBox.style.background = 'transparent'; targetBox.style.padding = '0';
+                        targetBox.innerHTML = `<strong>🤖 AI Phản hồi:</strong><br><div id="text_${messageId}">${formattedResponse}</div>
+                                               <button class="btn-copy" onclick="copyToClipboard(this, 'text_${messageId}')">📋 Copy kết quả</button>`;
+                    }
+                } else {
+                    if(targetBox) targetBox.innerHTML = `<span style="color:red;"><strong>⚠️ Lỗi:</strong> ${res.message}</span>`;
+                }
+                if (modalBody) modalBody.scrollTop = modalBody.scrollHeight;
+            })
+            .withFailureHandler(err => {
+                btnSend.disabled = false; btnSend.innerHTML = "Hỏi AI";
+                const targetBox = document.getElementById(messageId);
+                if(targetBox) targetBox.innerHTML = `<span style="color:red;"><strong>❌ Lỗi kết nối máy chủ:</strong> ${err}</span>`;
+                if (modalBody) modalBody.scrollTop = modalBody.scrollHeight;
+            })
+            .SCV_chatWithDocument(fileUrl, query);
+    }
+</script>

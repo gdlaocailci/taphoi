@@ -1,0 +1,411 @@
+<style>
+  .btn-icon { border: 1px solid #ccc; background: #f1f5f9; cursor: pointer; padding: 4px 8px; border-radius: 4px; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; height: 28px; }
+  .btn-upload-icon:hover { background: #e2e8f0; border-color: #94a3b8; }
+  .btn-view-icon { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; padding: 4px 6px; }
+  .btn-view-icon:hover { background: #bfdbfe; }
+  
+  .btn-ai-icon { background: #fef08a; border-color: #fde047; color: #854d0e; }
+  .btn-ai-icon:hover { background: #fde047; border-color: #eab308; }
+
+  #tblCongVan th, #tblCongVan td { border: 1px solid #ccc !important; }
+</style>
+
+<div style="margin-bottom: 10px; overflow: hidden; display: flex; justify-content: space-between; align-items: center;">
+  <div style="font-family:'Times New Roman'; font-weight:bold; color:#b91c1c; font-size:16px;">
+    📂 NHẬP CÔNG VĂN ĐI / ĐẾN
+  </div>
+</div>
+<!-- ĐÃ NÂNG CẤP: Chuyển đổi Select thành Input + Datalist (Combo box: vừa cho chọn, vừa cho nhập tự do) -->
+<div class="cv-controls" style="flex-direction: row; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: flex-start;">
+    <div style="display: flex; align-items: center; gap: 5px;">
+        <label class="cv-label" style="width: auto; margin-right: 5px;">Loại cơ quan: <span style="color:red">*</span></label>
+        <input type="text" id="cbLoaiCQ" list="dl_cbLoaiCQ" class="cv-combo" placeholder="-- Chọn --" style="width: 150px;" autocomplete="off">
+        <datalist id="dl_cbLoaiCQ"></datalist>
+    </div>
+    <div style="display: flex; align-items: center; gap: 5px;">
+        <label class="cv-label" style="width: auto; margin-right: 5px;">CQ ban hành: <span style="color:red">*</span></label>
+        <input type="text" id="cbCoQuan" list="dl_cbCoQuan" class="cv-combo" placeholder="-- Chọn --" style="width: 150px;" autocomplete="off">
+        <datalist id="dl_cbCoQuan"></datalist>
+    </div>
+    <div style="display: flex; align-items: center; gap: 5px;">
+        <label class="cv-label" style="width: auto; margin-right: 5px;">Loại văn bản: <span style="color:red">*</span></label>
+        <input type="text" id="cbLoaiVB" list="dl_cbLoaiVB" class="cv-combo" placeholder="-- Chọn --" style="width: 150px;" autocomplete="off">
+        <datalist id="dl_cbLoaiVB"></datalist>
+    </div>
+</div>
+
+<div class="table-scroll">
+    <table id="tblCongVan">
+        <thead>
+            <tr>
+                <th style="width: 40px;">Xóa</th>
+                <th style="width: 100px;">Ngày ban hành<br>(dd/mm/yyyy)</th>
+                <th style="width: 100px;">Ký hiệu</th>
+                <th>Nội dung trích yếu văn bản <span style="color:red">*</span></th>
+                <th style="width: 120px;">Nơi nhận/Ban hành</th>
+                <th style="width: 140px;">File đính kèm & AI</th>
+                <th style="width: 100px;">Ghi chú</th>
+            </tr>
+        </thead>
+        <tbody id="bodyCongVan">
+            <tr>
+                <td><button onclick="delRowCV(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
+                <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" placeholder="dd/mm/yyyy" oninput="formatDate(this); autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
+                <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" oninput="autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
+                <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" rows="1" oninput="autoResize(this)" style="text-align: left; vertical-align: middle; min-height: 40px; overflow:hidden; resize: none; line-height: 1.5;"></textarea></td>
+                <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" oninput="autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
+                <td style="vertical-align: middle; padding: 2px;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; width: 100%;">
+                        <div class="link-display-area" style="width: 100%; display:flex; flex-wrap:wrap; gap:3px; justify-content:center;"></div>
+                        <button type="button" onclick="openUploadCV(this)" class="btn-icon btn-upload-icon" title="Đính kèm file" style="opacity:1; pointer-events:auto;">📎 Đính kèm</button>
+                        <button type="button" onclick="extractAICongVanInfo(this)" class="btn-icon btn-ai-icon" title="Sử dụng AI đọc nội dung văn bản">✨ AI</button>
+                        <input type="hidden" class="val-link">
+                        <input type="hidden" class="val-id">
+                    </div>
+                </td>
+                <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" oninput="autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div style="margin-top:15px; display: flex; justify-content: space-between; align-items: center;">
+    <button id="btnAddRowCV" onclick="addRowCV()" style="background:#64748b; color:white; padding:8px 15px; border:none; border-radius:4px; cursor:pointer;">+ Thêm dòng</button>
+    <button id="btnSaveCV" onclick="doSaveCongVan()" style="background:#1e3a8a; color:white; padding:8px 25px; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">LƯU CÔNG VĂN</button>
+</div>
+
+<script>
+    window.SCV_EXTRACT_CACHE = window.SCV_EXTRACT_CACHE || {};
+    // BỔ SUNG: Cache Danh mục dùng chung
+    window.SCV_DM_CONGVAN_CACHE = window.SCV_DM_CONGVAN_CACHE || null;
+
+/* ==========================================================
+       ĐÃ NÂNG CẤP: Hàm khởi tạo và nạp dữ liệu cho Combo box (Datalist)
+       ========================================================== */
+    function initCongVan() {
+        if (typeof google === 'undefined' || !google.script) {
+            toast("❌ Lỗi: Chưa tải được file kết nối ketnoi.js"); return;
+        }
+        
+        // KIỂM TRA CACHE TỪ TAB TRA CỨU (Đẩy vào Datalist)
+        if (window.SCV_DM_CONGVAN_CACHE) {
+            fillCombo('dl_cbLoaiCQ', window.SCV_DM_CONGVAN_CACHE.loaiCQ); 
+            fillCombo('dl_cbCoQuan', window.SCV_DM_CONGVAN_CACHE.coQuan); 
+            fillCombo('dl_cbLoaiVB', window.SCV_DM_CONGVAN_CACHE.loaiVB);
+            return;
+        }
+
+        google.script.run
+            .withSuccessHandler(data => {
+                window.SCV_DM_CONGVAN_CACHE = data; // Lưu bộ nhớ đệm
+                fillCombo('dl_cbLoaiCQ', data.loaiCQ); 
+                fillCombo('dl_cbCoQuan', data.coQuan); 
+                fillCombo('dl_cbLoaiVB', data.loaiVB);
+            })
+            .withFailureHandler(err => toast("❌ Lỗi tải danh mục Công văn: " + err))
+            .SCV_getDmCongVan();
+    }
+    
+    /* Đã tối ưu lại hàm đẩy dữ liệu để tương thích chuẩn với thẻ HTML5 Datalist */
+    function fillCombo(listId, list) {
+        const datalist = document.getElementById(listId);
+        if (!datalist) return;
+        datalist.innerHTML = ''; // Làm sạch danh sách trước khi nạp
+        if (list && list.length > 0) { 
+            list.forEach(item => { 
+                let opt = document.createElement('option'); 
+                opt.value = item; 
+                datalist.appendChild(opt); 
+            }); 
+        }
+    }
+    
+    function addRowCV() {
+        const row = document.querySelector('#bodyCongVan tr').cloneNode(true);
+        row.querySelectorAll('.cell-input').forEach(e => { e.value = ''; if(e.tagName === 'TEXTAREA') e.style.height = 'auto'; });
+        const container = row.cells[5].querySelector('div');
+        container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
+        container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
+        container.querySelector('.link-display-area').innerHTML = '';
+        container.querySelector('.val-link').value = "";
+        container.querySelector('.val-id').value = ""; 
+        document.getElementById('bodyCongVan').appendChild(row);
+    }
+    
+    function delRowCV(btn) {
+        const row = btn.closest('tr');
+        const tbody = document.getElementById('bodyCongVan');
+        
+        const valIdInput = row.cells[5].querySelector('.val-id');
+        const valLinkInput = row.cells[5].querySelector('.val-link');
+        const id = valIdInput ? valIdInput.value : "";
+        const linkFiles = valLinkInput ? valLinkInput.value : "";
+
+        if (id && id.trim() !== "") {
+            if (!confirm("⚠️ LƯU Ý: Thao tác này sẽ XÓA VĨNH VIỄN văn bản và TOÀN BỘ file đính kèm trên hệ thống.\n\nĐồng chí có chắc chắn muốn tiến hành xóa?")) {
+                return;
+            }
+            
+            const oldHtml = btn.innerHTML;
+            btn.innerHTML = "⏳";
+            btn.disabled = true;
+
+            google.script.run
+                .withSuccessHandler(res => {
+                    if (res.success) {
+                        toast(res.message);
+                        if (tbody.querySelectorAll('tr').length > 1) {
+                            row.remove();
+                        } else {
+                            // [ĐÃ SỬA]: Phục hồi lại icon thùng rác và mở khóa nút bấm trước khi làm sạch dòng cuối
+                            btn.innerHTML = oldHtml;
+                            btn.disabled = false;
+                            
+                            row.querySelectorAll('.cell-input').forEach(e => { e.value = ''; if(e.tagName === 'TEXTAREA') e.style.height = 'auto'; });
+                            const container = row.cells[5].querySelector('div');
+                            container.querySelector('.link-display-area').innerHTML = '';
+                            container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
+                            container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
+                            if(valLinkInput) valLinkInput.value = "";
+                            if(valIdInput) valIdInput.value = "";
+                        }
+                    } else {
+                        toast(res.message);
+                        btn.innerHTML = oldHtml;
+                        btn.disabled = false;
+                    }
+                })
+                .withFailureHandler(err => {
+                    toast("❌ Lỗi kết nối hệ thống: " + err);
+                    btn.innerHTML = oldHtml;
+                    btn.disabled = false;
+                })
+                .SCV_deleteCongVan(id, linkFiles);
+        } else {
+            if (tbody.querySelectorAll('tr').length > 1) {
+                row.remove();
+            } else {
+                toast('Không thể xóa dòng cuối cùng trên giao diện!');
+            }
+        }
+    }
+
+    function openUploadCV(btn) {
+       const container = btn.parentElement;
+       const linkCu = container.querySelector('.val-link').value || "";
+       const idFolder = window.SCV_FOLDER_CV;
+       if(typeof SCV_OpenUploadModal === 'function') {
+           SCV_OpenUploadModal(btn, linkCu, idFolder);
+       } else { alert("Lỗi: Module upload chưa được tải!"); }
+    }
+
+    function typeWriterFormFill(tr, aiData) {
+        const inputs = tr.querySelectorAll('.cell-input');
+        const targets = [
+            { el: inputs[0], text: aiData.ngay_bh || "" },
+            { el: inputs[1], text: aiData.ky_hieu || "" },
+            { el: inputs[2], text: aiData.trich_yeu || "" },
+            { el: inputs[3], text: aiData.noi_ban_hanh || "" }
+        ];
+
+        targets.forEach(t => t.el.value = "");
+
+        function typing() {
+            let stillTyping = false;
+            targets.forEach(t => {
+                if (t.el.value.length < t.text.length) {
+                    t.el.value += t.text.charAt(t.el.value.length);
+                    if(t.el.tagName === 'TEXTAREA') autoResize(t.el); 
+                    stillTyping = true;
+                }
+            });
+            if (stillTyping) { setTimeout(typing, 10); }
+        }
+        typing();
+    }
+
+    function extractAICongVanInfo(btn) {
+        const tr = btn.closest('tr');
+        const container = btn.parentElement;
+        const linkStr = container.querySelector('.val-link').value;
+        
+        if (!linkStr || linkStr.trim() === "") {
+            toast("⚠️ Vui lòng đính kèm công văn (PDF/Ảnh) trước khi sử dụng AI!");
+            return;
+        }
+
+        const cacheKey = "EXTRACT_" + linkStr;
+        if (window.SCV_EXTRACT_CACHE[cacheKey]) {
+            typeWriterFormFill(tr, window.SCV_EXTRACT_CACHE[cacheKey]);
+            toast("⚡ Đã nạp dữ liệu tức thì từ bộ nhớ đệm!");
+            return;
+        }
+        
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = "⏳ Đang đọc...";
+        btn.disabled = true;
+
+        const query = `Đọc nội dung các tài liệu được đính kèm.
+YÊU CẦU BẮT BUỘC: 
+1. NẾU CÓ NHIỀU FILE, hãy tự động phân tích và XÁC ĐỊNH DUY NHẤT 01 VĂN BẢN CHÍNH (ví dụ: Quyết định, Công văn chỉ đạo, Kế hoạch...). Các file khác (bảng biểu, phụ lục) coi như tài liệu kèm theo, KHÔNG trích xuất.
+2. Bỏ qua các file không đúng định dạng hoặc không rõ nội dung.
+3. TUYỆT ĐỐI KHÔNG GỘP nội dung của nhiều file. Chỉ lấy thông tin của văn bản chính.
+4. TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON PHẲNG với các khóa sau:
+{
+  "ngay_bh": "Ngày tháng ban hành của VĂN BẢN CHÍNH (BẮT BUỘC định dạng dd/MM/yyyy).",
+  "ky_hieu": "Ký hiệu của VĂN BẢN CHÍNH (chỉ lấy số và chữ viết tắt).",
+  "trich_yeu": "Nội dung trích yếu của VĂN BẢN CHÍNH.",
+  "noi_ban_hanh": "Cơ quan ban hành VĂN BẢN CHÍNH."
+}`;
+
+        google.script.run.withSuccessHandler(function(res) {
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+            
+            if (res && res.success) {
+                try {
+                    let aiData = JSON.parse(res.message);
+                    if (Array.isArray(aiData) && aiData.length > 0) aiData = aiData[0];
+                    window.SCV_EXTRACT_CACHE[cacheKey] = aiData;
+                    typeWriterFormFill(tr, aiData);
+                    toast("✨ AI đã phân tích và điền văn bản chính thành công!");
+                } catch (e) {
+                    toast("⚠️ Lỗi trích xuất cấu trúc dữ liệu. Vui lòng thử lại!");
+                }
+            } else {
+                toast("❌ Lỗi AI: " + (res ? res.message : "Lỗi không xác định"));
+            }
+        }).withFailureHandler(function(err) {
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+            toast("❌ Lỗi kết nối Google Script: " + err.message);
+        }).SCV_extractCongVanFromDocument(linkStr, query, ""); 
+    }
+
+    function doSaveCongVan() {
+        const btn = document.getElementById('btnSaveCV'); 
+        const oldText = btn.innerText;
+
+        try {
+            const elLoaiCQ = document.getElementById('cbLoaiCQ');
+            const elCoQuan = document.getElementById('cbCoQuan'); 
+            const elLoaiVB = document.getElementById('cbLoaiVB');
+
+            if (elLoaiCQ.value === "") { toast("⚠️ Vui lòng chọn Loại cơ quan!"); elLoaiCQ.focus(); highlightError(elLoaiCQ); return; }
+            if (elCoQuan.value === "") { toast("⚠️ Vui lòng chọn Cơ quan ban hành!"); elCoQuan.focus(); highlightError(elCoQuan); return; }
+            if (elLoaiVB.value === "") { toast("⚠️ Vui lòng chọn Loại văn bản!"); elLoaiVB.focus(); highlightError(elLoaiVB); return; }
+
+            const common = { loaiCQ: elLoaiCQ.value, coQuan: elCoQuan.value, loaiVB: elLoaiVB.value };
+            const rows = document.querySelectorAll('#bodyCongVan tr'); 
+            const data = [];
+
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i];
+                const ngay = r.cells[1].querySelector('.cell-input').value; 
+                const kyhieu = r.cells[2].querySelector('.cell-input').value; 
+                const trichyeu = r.cells[3].querySelector('.cell-input').value;
+                const noinhan = r.cells[4].querySelector('.cell-input').value; 
+                const link = r.cells[5].querySelector('.val-link').value;
+                const id = r.cells[5].querySelector('.val-id').value; 
+                const ghichu = r.cells[6].querySelector('.cell-input').value;
+
+                if (trichyeu.trim() === "") { 
+                    toast("⚠️ Dòng số " + (i + 1) + " chưa nhập Nội dung trích yếu!");
+                    const txtArea = r.cells[3].querySelector('.cell-input');
+                    txtArea.focus(); highlightError(txtArea); return; 
+                }
+                data.push([ngay, kyhieu, trichyeu, noinhan, link, ghichu, id]);
+            }
+
+            if (data.length === 0) { toast("⚠️ Không có dữ liệu để lưu!"); return; }
+            
+            btn.innerText = "⏳ Đang lưu..."; 
+            btn.disabled = true;
+
+            google.script.run
+                .withSuccessHandler(res => {
+                    btn.innerText = oldText; btn.disabled = false;
+                    if(res.includes("thành công") || res.includes("Đã lưu") || res.includes("✅")) {
+                          toast(res);
+                          const tbody = document.getElementById('bodyCongVan');
+                          while(tbody.rows.length > 1) tbody.deleteRow(1);
+                          const r = tbody.rows[0];
+                          r.querySelectorAll('.cell-input').forEach(e => { e.value=''; if(e.tagName === 'TEXTAREA') e.style.height = 'auto'; });
+                          const container = r.cells[5].querySelector('div');
+                          container.querySelector('.link-display-area').innerHTML = '';
+                          container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
+                          container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
+                          container.querySelector('.val-link').value = "";
+                          container.querySelector('.val-id').value = "";
+                    } else { toast(res); }
+                })
+                .withFailureHandler(err => { 
+                    btn.innerText = oldText; btn.disabled = false; 
+                    toast("❌ Lỗi hệ thống: " + err); 
+                })
+                .SCV_saveCongVan(common, data);
+        } catch(error) {
+            btn.innerText = oldText; btn.disabled = false;
+            toast("❌ Lỗi trình duyệt: " + error.message);
+        }
+    }
+    
+    function highlightError(elm) { elm.style.backgroundColor = "#ffe4e6"; elm.style.border = "1px solid red";
+      setTimeout(() => { elm.style.backgroundColor = "white"; elm.style.border = "1px solid #ccc"; }, 2000);
+    }
+
+    function formatDate(elm) { 
+      let v = elm.value.replace(/\D/g,''); 
+      if (v.length > 8) v = v.substring(0,8);
+      let o = ""; 
+      if (v.length > 0) o += v.substring(0,2); 
+      if (v.length > 2) o += '/' + v.substring(2,4);
+      if (v.length > 4) o += '/' + v.substring(4,8); 
+      elm.value = o;
+    }
+    function autoResize(elm) { elm.style.height = 'auto'; elm.style.height = (elm.scrollHeight) + 'px'; }
+
+    function fillFormCongVan(dataObj) {
+         document.getElementById('cbLoaiCQ').value = dataObj.loaiCQ || "";
+         document.getElementById('cbCoQuan').value = dataObj.coQuan || "";
+         document.getElementById('cbLoaiVB').value = dataObj.loaiVB || "";
+         
+         const tbody = document.getElementById('bodyCongVan');
+         while(tbody.rows.length > 1) tbody.deleteRow(1);
+         const r = tbody.rows[0];
+         
+         r.cells[1].querySelector('.cell-input').value = dataObj.ngayBH || "";
+         r.cells[2].querySelector('.cell-input').value = dataObj.kyHieu || "";
+         r.cells[3].querySelector('.cell-input').value = dataObj.trichYeu || "";
+         r.cells[4].querySelector('.cell-input').value = dataObj.noiNhan || "";
+         r.cells[6].querySelector('.cell-input').value = dataObj.ghiChu || "";
+         
+         const container = r.cells[5].querySelector('div');
+         const finalUrl = dataObj.vanBanUrl || "";
+         container.querySelector('.val-link').value = finalUrl;
+         
+         let inputId = container.querySelector('.val-id');
+         if(!inputId) {
+             inputId = document.createElement('input');
+             inputId.type = 'hidden';
+             inputId.className = 'val-id';
+             container.appendChild(inputId);
+         }
+         inputId.value = dataObj.id || "";
+         
+         const displayArea = container.querySelector('.link-display-area');
+         const btnUpload = container.querySelector('.btn-upload-icon');
+         
+         if(finalUrl && finalUrl.trim() !== "") {
+            const links = finalUrl.split(',').map(l => l.trim()).filter(l => l !== "");
+            displayArea.innerHTML = links.map((l, idx) => `<a href="javascript:void(0)" onclick="moKhungXemTep('${l}')" class="btn-icon btn-view-icon" title="Xem tài liệu ${idx + 1}">📎 ${idx + 1}</a>`).join('');
+            btnUpload.innerHTML = '📝 Sửa/Thêm'; btnUpload.title = 'Cập nhật thêm tài liệu'; btnUpload.style.borderColor = "#f59e0b";
+         } else {
+            displayArea.innerHTML = ''; btnUpload.innerHTML = '📎 Đính kèm'; btnUpload.title = 'Đính kèm file'; btnUpload.style.borderColor = "#ccc";
+         }
+         
+         r.querySelectorAll('.cell-input').forEach(t => { if (t.tagName === 'TEXTAREA') autoResize(t); });
+         document.getElementById('tblCongVan').scrollIntoView({behavior: "smooth", block: "center"});
+         toast("📝 Đã tải công văn để sửa!");
+    }
+</script>
