@@ -21,10 +21,10 @@
 </div>
 
 <div class="table-scroll">
-  <table id="tblView" style="table-layout: fixed !important; width: 100% !important; min-width: 1100px !important;">
-    <colgroup> <col id="colSuaLich" style="width: 50px; display: none;"> <col style="width: 50px;"> <col style="width: 110px;"> <col style="width: 70px;"> <col style="width: 300px;"> <col style="width: 200px;"> <col style="width: 200px;"> <col style="width: 150px;"> <col style="width: 110px;"> </colgroup>
+  <table id="tblView" style="table-layout: fixed !important; width: 100% !important; min-width: 1205px !important;">
+    <colgroup> <col id="colSuaLich" style="width: 50px; display: none;"> <col style="width: 50px;"> <col style="width: 215px;"> <col style="width: 70px;"> <col style="width: 300px;"> <col style="width: 200px;"> <col style="width: 200px;"> <col style="width: 150px;"> <col style="width: 110px;"> </colgroup>
     <thead>
-      <tr> <th id="thSuaLich" style="display: none;">Sửa</th> <th>STT</th> <th>Thời gian<br>(dd/mm/yyyy)</th> <th>Giờ</th> <th>Nội dung công việc</th> <th>Chủ trì</th> <th>Địa điểm</th> <th>Thành phần</th> <th>File đính kèm</th> </tr>
+      <tr> <th id="thSuaLich" style="display: none;">Sửa</th> <th>STT</th> <th>Thời gian<br>(dd/mm/yyyy đến dd/mm/yyyy)</th> <th>Giờ</th> <th>Nội dung công việc</th> <th>Chủ trì</th> <th>Địa điểm</th> <th>Thành phần</th> <th>File đính kèm</th> </tr>
     </thead>
     <tbody id="bodyView">
         <tr><td colspan="9" class="text-center" style="padding:20px; color:#666; border: 1px solid #ccc !important;">⏳ Vui lòng chọn thời gian và bấm Xem Lịch...</td></tr>
@@ -211,7 +211,7 @@
        <tr class="${classNew}" style="${styleBg}" onmousedown="if(typeof SCV_MarkAsSeen === 'function') SCV_MarkAsSeen('LICH', '${idLich}', this)" title="${isNew ? 'Click vào dòng này để đánh dấu đã xem lịch' : ''}">
            ${htmlSua}
            <td style="${centerStyle}">${i+1}</td>
-           <td style="${centerStyle}">${r[0] || ""}</td>
+           <td style="${centerStyle} white-space: nowrap;">${r[0] || ""}</td>
            <td style="${centerStyle}">${r[1] || ""}</td>
            <td style="${leftStyle}">${r[2] || ""}</td>
            <td style="${centerStyle}">${r[3] || ""}</td>

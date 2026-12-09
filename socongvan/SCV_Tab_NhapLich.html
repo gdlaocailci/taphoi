@@ -17,12 +17,12 @@
     <thead>
       <tr>
         <th style="width:40px">Xóa</th>
-        <th style="width:120px" title="Một ngày: dd/mm/yyyy. Nhiều ngày: dd/mm/yyyy đến dd/mm/yyyy (gõ liền 16 chữ số)">Thời gian<br>(dd/mm/yyyy<br>đến dd/mm/yyyy)</th> <th style="width:70px">Giờ</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
+        <th style="width:210px" title="Một ngày: dd/mm/yyyy. Nhiều ngày: dd/mm/yyyy đến dd/mm/yyyy (gõ liền 16 chữ số)">Thời gian<br>(dd/mm/yyyy đến dd/mm/yyyy)</th> <th style="width:70px">Giờ</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
     </thead>
     <tbody id="bodyLich">
        <tr class="input-row">
          <td><button onclick="delRowLich(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
-         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDateKhoangLich(this); autoResize(this)" placeholder="dd/mm/yyyy" title="Nhiều ngày: gõ tiếp ngày kết thúc, sẽ hiện dạng dd/mm/yyyy đến dd/mm/yyyy" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDateKhoangLich(this); autoResize(this)" placeholder="dd/mm/yyyy đến dd/mm/yyyy" title="Nhiều ngày: gõ tiếp ngày kết thúc, sẽ hiện dạng dd/mm/yyyy đến dd/mm/yyyy" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" placeholder="HH:mm" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" style="text-align: left; padding-left: 8px; min-height:40px; overflow:hidden; resize:none; line-height:1.5;" rows="1" oninput="autoResize(this)" placeholder="Nhập nội dung..."></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
