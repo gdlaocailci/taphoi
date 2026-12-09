@@ -3372,7 +3372,7 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
             } catch (e) {}
         } else if (p.trongDanhMuc === true) {
             box.style.background = '#ecfdf5'; box.style.border = '1px solid #6ee7b7'; box.style.color = '#065f46';
-            box.innerHTML = `👤 ${esc(p.tenGV || '')} · Mã GV: <b>${esc(p.maGV || '')}</b><br><span style="opacity:.8">${esc(p.email)}</span>`;
+            box.innerHTML = `👤 <b>${esc(p.tenGV || '')}</b>${(p.maGV && p.maGV !== p.tenGV) ? ' · Mã GV: <b>' + esc(p.maGV) + '</b>' : ''}<br><span style="opacity:.8">${esc(p.email)}</span>`;
         } else {
             box.style.background = '#f1f5f9'; box.style.border = '1px solid #cbd5e1'; box.style.color = '#334155';
             box.innerHTML = `👤 ${esc(p.email)}` + (p.trongDanhMuc === false ? '<br><span style="opacity:.8">(chưa có trong Danh mục giáo viên)</span>' : '');
