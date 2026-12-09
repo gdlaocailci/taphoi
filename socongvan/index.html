@@ -355,6 +355,7 @@
         const sysId = window.SYS_ACTIVE_ID || sessionStorage.getItem("SCV_ACTIVE_ID") || (typeof SYS_ACTIVE_ACCOUNT !== 'undefined' ? SYS_ACTIVE_ACCOUNT : "");
         const expectedArgCounts = {
           'SCV_getInitialData': 1,
+          'SCV_getInitialDataMoi': 1,
           'SCV_getAllDataCache': 1,
           'SCV_getDmCongVan': 1,
           'SCV_getPhanQuyen': 1,
@@ -415,7 +416,12 @@
         })
         .catch(err => { if (onFailure) onFailure(err); else console.error("Lỗi kết nối:", err); });
       },
-      SCV_getInitialData: function() { this._call('SCV_getInitialData', []); },
+      // Sau khi bấm "Tải lại": một lần duy nhất gọi bản buộc máy chủ xóa bộ nhớ đệm rồi đọc lại sheet
+      SCV_getInitialData: function() {
+          let moi = false;
+          try { moi = sessionStorage.getItem('SCV_FORCE_REFRESH') === '1'; sessionStorage.removeItem('SCV_FORCE_REFRESH'); } catch (e) {}
+          this._call(moi ? 'SCV_getInitialDataMoi' : 'SCV_getInitialData', []);
+      },
       SCV_getAllDataCache: function() { this._call('SCV_getAllDataCache', []); },
       SCV_saveDataLich: function(a) { this._call('SCV_saveDataLich', [a]); },
       SCV_getDataLich: function(a) { this._call('SCV_getDataLich', [a]); },
@@ -735,6 +741,12 @@
       btn.disabled = true;
       btn.innerHTML = '<span class="dong-ho-quay dhq-nho"></span> <span class="chu-tai-lai">Đang tải lại...</span>';
     }
+    // Xóa dữ liệu lưu cục bộ và yêu cầu máy chủ bỏ bộ nhớ đệm, đọc lại sheet
+    try {
+      const curId = sessionStorage.getItem("SCV_ACTIVE_ID");
+      if (curId) localStorage.removeItem('SCV_APP_CACHE_' + curId);
+      sessionStorage.setItem('SCV_FORCE_REFRESH', '1');
+    } catch (e) {}
     setTimeout(() => location.reload(), 50);
   }
 
