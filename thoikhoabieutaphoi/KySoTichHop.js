@@ -500,7 +500,7 @@
                     </div>
 
                     <div id="thongBaoTienTrinhKySo" class="hidden text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 flex items-center gap-2">
-                        <div class="w-4 h-4 border-2 border-blue-700 border-t-transparent rounded-full animate-spin flex-none"></div>
+                        <div class="dong-ho-quay dhq-nho text-blue-700 flex-none"></div>
                         <span id="txtTienTrinhKySo">Đang chuẩn bị tài liệu ký số...</span>
                     </div>
                 </div>

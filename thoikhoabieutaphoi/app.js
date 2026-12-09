@@ -735,10 +735,7 @@ window.khoaNutThaoTacTKB = function(khoa, tenTacVu = '') {
             btnMenu.title = tenTacVu ? (tenTacVu + '...') : 'Hệ thống đang thực thi thao tác, vui lòng chờ...';
 
             btnMenu.innerHTML = `
-                <svg class="w-5 h-5 text-white animate-spin flex-none" viewBox="0 0 24 24" fill="none">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
+                <span class="dong-ho-quay dhq-vua inline-block text-white flex-none"></span>
                 <span class="font-extrabold tracking-wide">Thao tác</span>
                 <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
             `;
@@ -1124,12 +1121,12 @@ async function taiDuLieuTKB(coCache = false, nguonTruyXuat = 'TKB_HIEN_TAI', epD
     let nhanNguon = nguonTruyXuat === 'DATA_TKB' ? 'Dữ liệu quá khứ' : (nguonTruyXuat === 'TKB_CoDinh' ? ('Dự kiến – ' + window.nhanTkbCoDinhTheoTuan(tuanMucTieu)) : 'Hệ thống hiện tại');
 
     if (!coCache) {
-        vungHienThi.innerHTML = `<tr><td class="text-center text-blue-600 font-bold py-10 reactbits-fade-in text-lg" style="font-family:'Times New Roman',Times,serif;"><div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>Đang tải TKB Tuần ${tuanMucTieu} từ [${nhanNguon}]...</td></tr>`;
+        vungHienThi.innerHTML = `<tr><td class="text-center text-blue-600 font-bold py-10 reactbits-fade-in text-lg" style="font-family:'Times New Roman',Times,serif;"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang tải TKB Tuần ${tuanMucTieu} từ [${nhanNguon}]...</td></tr>`;
     } else if (hienThiTuan) {
         if (hienThiTuan.tagName === 'INPUT') {
             if (spinnerTuan) spinnerTuan.classList.remove('hidden');
-        } else if (!hienThiTuan.innerHTML.includes('animate-spin')) {
-            hienThiTuan.innerHTML = `Tuần ${tuanMucTieu} <svg class="inline w-4 h-4 text-blue-500 animate-spin ml-1.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.219-8.56"></path></svg>`;
+        } else if (!hienThiTuan.innerHTML.includes('dong-ho-quay')) {
+            hienThiTuan.innerHTML = `Tuần ${tuanMucTieu} <span class="dong-ho-quay dhq-nho inline-block text-blue-500 ml-1.5 opacity-80"></span>`;
         }
     }
     
@@ -1337,7 +1334,7 @@ async function goiThuatToanXepLich() {
     }
     if (typeof window.khoaNutThaoTacTKB === 'function') window.khoaNutThaoTacTKB(true, 'Đang xếp tự động');
     const vungHienThi = document.getElementById('vungHienThiDuLieu');
-    if (vungHienThi) vungHienThi.innerHTML = `<tr><td class="text-center text-orange-600 font-bold py-10 reactbits-fade-in text-lg" style="font-family:'Times New Roman',Times,serif;"><div class="w-10 h-10 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-3"></div>Đang chạy Động cơ phân bổ cho Tuần ${tuanDangXem}...</td></tr>`;
+    if (vungHienThi) vungHienThi.innerHTML = `<tr><td class="text-center text-orange-600 font-bold py-10 reactbits-fade-in text-lg" style="font-family:'Times New Roman',Times,serif;"><div class="dong-ho-quay dhq-lon text-orange-600 mx-auto mb-3"></div>Đang chạy Động cơ phân bổ cho Tuần ${tuanDangXem}...</td></tr>`;
     try {
         const phanHoi = await fetchVoiCoCheThuLai(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=xepLichTuDong&tuan=${tuanDangXem}`);
         duLieuTkbHienTai = await phanHoi.json(); 
@@ -3029,7 +3026,7 @@ async function luuDuLieu(event, loaiLuu, tuDongLuu = false) {
     const btn = event ? (event.currentTarget || event.target) : null; 
     const textGoc = btn ? btn.innerHTML : '';
     if (btn && btn.disabled !== undefined) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Đang xử lý...`; 
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div> Đang xử lý...`; 
         btn.disabled = true;
     }
 
@@ -3546,7 +3543,7 @@ function khoiDongDangNhap() {
 
     if (typeof google === 'undefined' || typeof SKT_GOOGLE_CLIENT_ID === 'undefined') {
         if (nutDangNhap) {
-            nutDangNhap.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span class="text-sm font-semibold ml-2">Đang nạp thư viện...</span>`;
+            nutDangNhap.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span class="text-sm font-semibold ml-2">Đang nạp thư viện...</span>`;
             nutDangNhap.classList.add('cursor-wait', 'opacity-80');
         }
         setTimeout(() => {
@@ -3557,7 +3554,7 @@ function khoiDongDangNhap() {
     }
 
     dangXuLyDangNhap = true;
-    if (nutDangNhap) nutDangNhap.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span class="text-sm font-semibold ml-2">Đang kết nối...</span>`;
+    if (nutDangNhap) nutDangNhap.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span class="text-sm font-semibold ml-2">Đang kết nối...</span>`;
 
     if (!clientDangNhapG) {
         clientDangNhapG = google.accounts.oauth2.initTokenClient({
@@ -4234,7 +4231,7 @@ async function luuSuaCucBoTKB(event) {
 
     if (typeof window.khoaNutThaoTacTKB === 'function') window.khoaNutThaoTacTKB(true, 'Đang lưu sửa TKB');
     if (btn && btn.disabled !== undefined) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>`; 
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div>`; 
         btn.disabled = true;
     }
 
@@ -4426,7 +4423,7 @@ window.dongBoChuanHoaDuLieuUI = async function() {
     let btn = document.getElementById('btnDongBoChuan');
     let textGoc = btn ? btn.innerHTML : '';
     if (btn) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin inline-block mr-1"></div> Đang đồng bộ...`;
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white inline-block mr-1"></div> Đang đồng bộ...`;
         btn.disabled = true;
     }
 
@@ -4721,7 +4718,7 @@ async function thucThiChuyenTuanTiepTheo(event) {
     const btn = event ? (event.currentTarget || event.target) : null;
     const textGoc = btn ? btn.innerHTML : '';
     if (btn && btn.disabled !== undefined) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span class="ml-2">Đang đồng bộ...</span>`;
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span class="ml-2">Đang đồng bộ...</span>`;
         btn.disabled = true;
     }
 
@@ -4899,9 +4896,7 @@ function hienThiThongBaoTaiNgam(dangTai) {
         theThongBao.id = 'thongBaoTaiNgamHT';
         theThongBao.className = 'fixed bottom-5 right-5 bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-3 z-[9999] transition-all duration-500 transform translate-y-20 opacity-0 pointer-events-none';
         theThongBao.innerHTML = `
-            <svg class="w-4 h-4 text-blue-400 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-            </svg>
+            <span class="dong-ho-quay dhq-nho inline-block text-blue-400"></span>
             <span class="text-sm font-bold tracking-wide">Đang đồng bộ dữ liệu mới...</span>
         `;
         document.body.appendChild(theThongBao);
@@ -5039,7 +5034,7 @@ window.thaoTacKhoaMoTKB = async function() {
     let btn = document.getElementById('btnKhoaTKB');
     let textGoc = btn ? btn.innerHTML : '';
     if (btn) {
-        btn.innerHTML = `<div class="w-4 h-4 border-2 border-rose-600 border-t-transparent rounded-full animate-spin"></div> <span>Đang xử lý...</span>`;
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-rose-600"></div> <span>Đang xử lý...</span>`;
         btn.disabled = true;
     }
 

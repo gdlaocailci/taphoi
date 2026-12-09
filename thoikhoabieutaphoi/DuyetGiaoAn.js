@@ -680,7 +680,7 @@ async function xuLyChonFileGiaoAn1Cham(event) {
         thongBaoTai.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 bg-blue-900 text-white px-5 py-3 rounded-xl shadow-2xl z-[10050] flex items-center gap-3 font-bold text-sm';
         document.body.appendChild(thongBaoTai);
     }
-    thongBaoTai.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang tải "${tenFileChuan}" lên hệ thống...</span>`;
+    thongBaoTai.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span>Đang tải "${tenFileChuan}" lên hệ thống...</span>`;
     thongBaoTai.classList.remove('hidden');
 
     try {
@@ -1747,7 +1747,7 @@ window.dungLaiGiaoAnChoTuanGA = async function(fileIdGoc, tenFileGoc, dsTuanDich
         thongBao.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 bg-blue-900 text-white px-5 py-3 rounded-xl shadow-2xl z-[10050] flex items-center gap-3 font-bold text-sm';
         document.body.appendChild(thongBao);
     }
-    thongBao.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang gắn giáo án cho Tuần ${dsTuanDich.join(', ')}...</span>`;
+    thongBao.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span>Đang gắn giáo án cho Tuần ${dsTuanDich.join(', ')}...</span>`;
     thongBao.classList.remove('hidden');
 
     try {
@@ -2111,7 +2111,7 @@ window.taiVaHienThiNoiDungBaiHocGA = async function(fileId, thongTinBai) {
     let data = window.boNhoNoiDungGiaoAn[fileId];
     if (!data) {
         noiDungWrap.innerHTML = `<div class="bg-white rounded-lg shadow p-10 text-center text-slate-600 font-bold">
-            <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-700 rounded-full animate-spin mx-auto mb-3"></div>
+            <div class="dong-ho-quay dhq-lon text-blue-700 mx-auto mb-3"></div>
             <p class="text-sm text-blue-900">Đang trích xuất nội dung giáo án và định vị đúng bài dạy...</p>
             <p class="text-xs text-slate-400 font-normal mt-1">Lần mở tiếp theo cùng giáo án tuần sẽ hiển thị tức thì.</p>
         </div>`;
@@ -3657,7 +3657,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
     if (!boQuaCanhBao && typeof _trangThaiTimKiemGA === 'object' && _trangThaiTimKiemGA.cheDoHienTai !== 'bai_hoc') {
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang chuyển sang PDF...</span>`;
+            btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span>Đang chuyển sang PDF...</span>`;
         }
         await window.chuyenVaChayAiDuyetGA(giaoAnId, epChayLai);
         return;
@@ -3676,7 +3676,7 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
     }
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Đang kiểm tra...</span>`;
+        btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span>Đang kiểm tra...</span>`;
     }
     if (vungKQ) {
         vungKQ.classList.remove('hidden');

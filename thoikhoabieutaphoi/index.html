@@ -681,6 +681,35 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             border-color: #cbd5e1;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.18);
         }
+
+        /* ===== ĐỒNG HỒ QUAY: biểu tượng chờ tải dùng chung (thay cho vòng tròn quay) =====
+           Cách dùng: <div class="dong-ho-quay dhq-nho text-white"></div>
+           - Màu lấy theo màu chữ (text-*); kích thước: dhq-nho 16px (nút bấm), dhq-vua 20px,
+             dhq-lon 40px (vùng bảng/khung nội dung), dhq-rat-lon 56px (khung xem lớn).
+           - Thẻ <span> cần thêm inline-block. */
+        .dong-ho-quay {
+            position: relative; box-sizing: border-box; flex: none;
+            width: 16px; height: 16px;
+            border: 2px solid currentColor; border-radius: 9999px;
+            background: radial-gradient(circle closest-side, currentColor 0 17%, transparent 21%);
+            background: radial-gradient(circle closest-side, currentColor 0 17%, transparent 21%), color-mix(in srgb, currentColor 12%, transparent);
+        }
+        .dong-ho-quay::before, .dong-ho-quay::after {
+            content: ""; position: absolute; left: 50%; bottom: 50%;
+            width: 2px; margin-left: -1px;
+            background: currentColor; border-radius: 9999px;
+            transform-origin: 50% 100%;
+            animation: dhqXoay linear infinite;
+        }
+        .dong-ho-quay::before { height: 30%; animation-duration: 12s; } /* kim giờ */
+        .dong-ho-quay::after  { height: 42%; animation-duration: 1s; }  /* kim phút */
+        @keyframes dhqXoay { to { transform: rotate(360deg); } }
+        .dhq-nho     { width: 16px; height: 16px; border-width: 2px; }
+        .dhq-vua     { width: 20px; height: 20px; border-width: 2px; }
+        .dhq-lon     { width: 40px; height: 40px; border-width: 3px; }
+        .dhq-rat-lon { width: 56px; height: 56px; border-width: 4px; }
+        .dhq-lon::before, .dhq-lon::after { width: 3px; margin-left: -1.5px; }
+        .dhq-rat-lon::before, .dhq-rat-lon::after { width: 4px; margin-left: -2px; }
 </style>
     <!-- PWA: cài như ứng dụng trên điện thoại/máy tính -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -909,7 +938,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
                             
                             <!-- Biểu tượng quay quay tải ngầm (Mặc định ẩn) -->
                             <span id="spinnerTaiTuan" class="absolute -right-4 hidden">
-                                <svg class="w-4 h-4 text-blue-500 animate-spin opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.219-8.56"></path></svg>
+                                <span class="dong-ho-quay dhq-nho inline-block text-blue-500 opacity-80"></span>
                             </span>
                         </div>
                         
@@ -1098,7 +1127,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
                         </thead>
                         <tbody id="vungHienThiDuLieu">
                             <tr><td class="px-6 py-10 text-center text-slate-500">
-                                <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                                <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>
                                 <p class="font-bold text-base">Đang kết nối máy chủ đồng bộ dữ liệu...</p>
                             </td></tr>
                         </tbody>
@@ -1573,22 +1602,22 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     </script>
     <!-- CÁC FILE SCRIPT -->
     <script src="KetNoi.js?v=20261209a"></script>
-    <script src="LuuTruNamHoc.js?v=20261208a"></script>
-    <script src="app.js?v=20261209e"></script>
-    <script src="ThongKe.js?v=20261209a"></script>
-    <script src="PhanCong.js?v=20261209a"></script>
+    <script src="LuuTruNamHoc.js?v=20261209dhq"></script>
+    <script src="app.js?v=20261209dhq"></script>
+    <script src="ThongKe.js?v=20261209dhq"></script>
+    <script src="PhanCong.js?v=20261209dhq"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="KhungChuongChinh.js?v=20261209a"></script>
-    <script src="DanhMucGV.js?v=20261209a"></script>
+    <script src="KhungChuongChinh.js?v=20261209dhq"></script>
+    <script src="DanhMucGV.js?v=20261209dhq"></script>
     <script src="CaiDat.js?v=20261209a"></script>
-    <script src="DanhMucLop.js?v=20261209a"></script>
-    <script src="PhanPhoiChuongTrinh.js?v=20261209a"></script>
-    <script src="XemTruocSGK.js?v=20261118"></script>
-    <script src="QuanLyDanhMucSGK.js?v=20261118"></script>
-    <script src="KySoTichHop.js?v=20261206c"></script>
-    <script src="SoDauBai.js?v=20261209e"></script>
-    <script src="DuyetGiaoAn.js?v=20261207b"></script>
-    <script src="TongHopSiSo.js?v=20261118"></script>
+    <script src="DanhMucLop.js?v=20261209dhq"></script>
+    <script src="PhanPhoiChuongTrinh.js?v=20261209dhq"></script>
+    <script src="XemTruocSGK.js?v=20261209dhq"></script>
+    <script src="QuanLyDanhMucSGK.js?v=20261209dhq"></script>
+    <script src="KySoTichHop.js?v=20261209dhq"></script>
+    <script src="SoDauBai.js?v=20261209dhq"></script>
+    <script src="DuyetGiaoAn.js?v=20261209dhq"></script>
+    <script src="TongHopSiSo.js?v=20261209dhq"></script>
     <script>
         function moTabTongHopSiSo() {
             if (typeof kichHoatTab === 'function') {
@@ -1627,10 +1656,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             });
         });
     </script>
-    <script src="DoiChieuTkbSdb.js?v=20261118"></script>
+    <script src="DoiChieuTkbSdb.js?v=20261209dhq"></script>
     <script src="PhanQuyenAdmin.js?v=20261209a"></script>
-    <script src="KiemTraSoDauBai.js?v=20261118"></script>
-    <script src="TienDoDayHoc.js?v=20261118"></script>
+    <script src="KiemTraSoDauBai.js?v=20261209dhq"></script>
+    <script src="TienDoDayHoc.js?v=20261209dhq"></script>
     <script src="audit-socal.js?v=20261118"></script>
    <script>
  async function thucThiLamMoiNgam() {

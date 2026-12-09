@@ -759,7 +759,7 @@
             const tbody = document.getElementById('tbodyKetQuaDoiChieu');
             if (tbody) {
                 tbody.innerHTML = `<tr><td colspan="7" class="p-10 text-center text-teal-700 font-bold">
-                    <div class="w-8 h-8 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-2"></div>
+                    <div class="dong-ho-quay dhq-lon text-teal-600 mx-auto mb-2"></div>
                     Đang đồng bộ kho dữ liệu Sổ đầu bài lần đầu...
                 </td></tr>`;
             }

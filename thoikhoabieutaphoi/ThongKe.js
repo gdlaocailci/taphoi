@@ -168,7 +168,7 @@ function xuLyThoatOChonTk(el) {
 // =========================================================================
 async function taiCayDanhMucThongKe() {
     const btn = document.querySelector('button[onclick="goiTraCuuThongKe()"]');
-    if (btn) btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Đang tải...`;
+    if (btn) btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div> Đang tải...`;
     
     try {
         // [NÂNG CẤP]: Áp dụng fetchVoiCoCheThuLai
@@ -267,7 +267,7 @@ async function goiTraCuuThongKe() {
     const vungKetQua = document.getElementById('vungKetQuaThongKe');
     vungKetQua.classList.remove('p-4', 'overflow-auto');
     vungKetQua.classList.add('p-0', 'overflow-hidden');
-    vungKetQua.innerHTML = `<div class="m-auto text-center text-blue-600 font-bold w-full"><div class="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>Đang truy xuất CSDL...</div>`;
+    vungKetQua.innerHTML = `<div class="m-auto text-center text-blue-600 font-bold w-full"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang truy xuất CSDL...</div>`;
 
     try {
         let mangDinhMucChuan = {};

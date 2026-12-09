@@ -5,7 +5,7 @@ const TIEU_DE_DM_LOP = ['MaLop', 'TenLop', 'GVCN', 'SiSo'];
 
 async function taiDuLieuDanhMucLop() {
     const tbody = document.getElementById('vungDuLieuDanhMucLop');
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-slate-500 font-bold"><div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>Đang tải Danh mục Lớp...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-slate-500 font-bold"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang tải Danh mục Lớp...</td></tr>`;
     
     try {
         const urlAPI = `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDanhMucLop`;
@@ -179,7 +179,7 @@ function diChuyenLop(index, huong) {
 async function luuDuLieuDanhMucLopSangMayChu() {
     const btn = document.querySelector('#khungDanhMucLop button[onclick="luuDuLieuDanhMucLopSangMayChu()"]');
     let textGoc = btn.innerHTML;
-    btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Đang lưu...`; 
+    btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div> Đang lưu...`; 
     btn.disabled = true;
 
     try {

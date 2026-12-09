@@ -11,7 +11,7 @@ async function taiDuLieuPhanCongTuMayChu() {
         const tbody = document.getElementById('duLieuLopHoc');
         if (tbody) {
             tbody.innerHTML = `<tr><td colspan="15" class="text-center py-10 text-slate-500 font-bold">
-                <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
+                <div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>
                 Đang kết nối Cổng API máy chủ để lấy Cấu hình Môn học...
             </td></tr>`;
         }
@@ -589,7 +589,7 @@ async function xuLyLuuTru() {
   let textGoc = btnLuu ? btnLuu.innerHTML : 'Lưu Phân Công';
   
   if (btnLuu) {
-      btnLuu.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Đang xử lý...`;
+      btnLuu.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div> Đang xử lý...`;
       btnLuu.disabled = true;
   }
   
@@ -780,7 +780,7 @@ async function xuatExcelThongKePhanCong() {
     const btn = document.querySelector('button[onclick="xuatExcelThongKePhanCong()"]');
     let textGoc = btn ? btn.innerHTML : 'Xuất File';
     
-    if (btn) { btn.innerHTML = `<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>`; btn.disabled = true; }
+    if (btn) { btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div>`; btn.disabled = true; }
     
     try {
         if (typeof ExcelJS === 'undefined') {
