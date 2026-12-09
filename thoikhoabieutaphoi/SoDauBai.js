@@ -4401,6 +4401,23 @@ window.capNhatDanhSachLopTheoTuanSDB = function(tuanChon) {
         window.dongBoHienThiTuSelect('chonLopSo');
     }
 
+    // [CHỐNG LƯỚI CŨ TỒN ĐỌNG]: Nếu trên màn hình đang còn lưới của một lớp mà tài khoản hiện tại không còn quyền (vd: vừa đăng nhập,
+    // email chưa nhận diện / không có tiết dạy) thì xoá lưới đó, hiện thông báo thay vì để người dùng nhìn thấy lưới không đúng quyền.
+    try {
+        let vungLuoiCu = document.getElementById('vungHienThiSoDauBai');
+        let coLuoiTrenManHinh = !!(vungLuoiCu && vungLuoiCu.querySelector('.bang-so-dau-bai-container'));
+        if (coLuoiTrenManHinh && (!elementLop.value || (giaTriLopCu && elementLop.value !== giaTriLopCu))) {
+            if (!elementLop.value) {
+                vungLuoiCu.innerHTML = (mangLop.length === 0)
+                    ? window.taoThongBaoKhongCoLopSDB(tuanDangXet)
+                    : `<div class="p-4"><p class="text-center py-10 text-slate-500 font-bold">Vui lòng chọn Lớp học được phân công dạy ở Tuần ${String(tuanDangXet).replace(/\D/g, '')} để xem Sổ đầu bài.</p></div>`;
+            } else if (!window._dangVeLaiLuoiTheoQuyenSDB && typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
+                window._dangVeLaiLuoiTheoQuyenSDB = true;
+                try { thucThiKetXuatSoDauBaiLenLuoi(); } finally { window._dangVeLaiLuoiTheoQuyenSDB = false; }
+            }
+        }
+    } catch (eLuoiCu) {}
+
     return mangLop;
 };
 
