@@ -432,6 +432,42 @@
   window.SCV_FOLDER_TREE_CACHE = {}; 
   window.SCV_DATA_READY = false;
 
+  // Dòng mới được máy chủ chèn lên ĐẦU sheet, nên phần tử đầu mảng là mới nhất.
+  // Bộ nhớ cục bộ giữ N bản ghi mới nhất để mở ứng dụng tức thì ở lần sau.
+  const SCV_LOCAL_CACHE_MAX = 1000;
+
+  // Danh mục công văn: chỉ gọi máy chủ 1 lần dù nhiều tab cùng cần
+  window.SCV_DM_PROMISE = null;
+  function SCV_setDmCongVan(dm) {
+      if (dm && (dm.loaiCQ || dm.coQuan || dm.loaiVB)) window.SCV_DM_CONGVAN_CACHE = dm;
+  }
+  function SCV_loadDmCongVan() {
+      if (window.SCV_DM_CONGVAN_CACHE) return Promise.resolve(window.SCV_DM_CONGVAN_CACHE);
+      if (!window.SCV_DM_PROMISE) {
+          window.SCV_DM_PROMISE = new Promise((resolve, reject) => {
+              google.script.run
+                  .withSuccessHandler(data => { window.SCV_DM_CONGVAN_CACHE = data; resolve(data); })
+                  .withFailureHandler(err => { window.SCV_DM_PROMISE = null; reject(err); })
+                  .SCV_getDmCongVan();
+          });
+      }
+      return window.SCV_DM_PROMISE;
+  }
+
+  // Cập nhật dữ liệu trong bộ nhớ cục bộ sau khi đồng bộ (lưu/xóa)
+  function SCV_updateLocalCacheData() {
+      try {
+          const id = window.SYS_ACTIVE_ID || sessionStorage.getItem("SCV_ACTIVE_ID");
+          if (!id) return;
+          const raw = localStorage.getItem('SCV_APP_CACHE_' + id);
+          if (!raw) return;
+          const obj = JSON.parse(raw);
+          obj.cacheLich = (window.SCV_CACHE_LICH || []).slice(0, SCV_LOCAL_CACHE_MAX);
+          obj.cacheCV = (window.SCV_CACHE_CONGVAN || []).slice(0, SCV_LOCAL_CACHE_MAX);
+          localStorage.setItem('SCV_APP_CACHE_' + id, JSON.stringify(obj));
+      } catch (e) {}
+  }
+
   let SYS_ACTIVE_ACCOUNT = "";
   let GLOBAL_PERM = false;
   let GLOBAL_ADMIN = false;
@@ -495,6 +531,7 @@
           window.SCV_CACHE_LICH = Array.isArray(res.cacheLich) ? res.cacheLich : [];
           window.SCV_CACHE_CONGVAN = Array.isArray(res.cacheCV) ? res.cacheCV : [];
           window.SCV_DATA_READY = true;
+          SCV_setDmCongVan(res.dm);
           
           SYS_ACTIVE_ACCOUNT = sysId;
           GLOBAL_PERM = !!res.canInput;
@@ -614,13 +651,15 @@
         try {
             let cacheObj = {
                 config: res.config, canInput: false, canAdmin: false, canView: res.canView,
-                cacheLich: (res.cache && Array.isArray(res.cache.lich)) ? res.cache.lich.slice(-300) : [],
-                cacheCV: (res.cache && Array.isArray(res.cache.congvan)) ? res.cache.congvan.slice(-300) : []
+                cacheLich: (res.cache && Array.isArray(res.cache.lich)) ? res.cache.lich.slice(0, SCV_LOCAL_CACHE_MAX) : [],
+                cacheCV: (res.cache && Array.isArray(res.cache.congvan)) ? res.cache.congvan.slice(0, SCV_LOCAL_CACHE_MAX) : [],
+                dm: res.dm || null
             };
             localStorage.setItem('SCV_APP_CACHE_Khách', JSON.stringify(cacheObj));
         } catch(e) {}
 
         applySystemConfig(res.config); 
+        SCV_setDmCongVan(res.dm);
         
         if (res.canView) {
           SYS_ACTIVE_ACCOUNT = "Khách"; GLOBAL_PERM = false; GLOBAL_ADMIN = false; window.GLOBAL_ADMIN = false;
@@ -702,6 +741,7 @@
         }
 
         applySystemConfig(res.config); 
+        SCV_setDmCongVan(res.dm);
         SYS_ACTIVE_ACCOUNT = res.sysId || targetAccount; 
         GLOBAL_PERM = !!res.canInput; 
         GLOBAL_ADMIN = !!res.canAdmin; 
@@ -721,8 +761,9 @@
         try {
             let cacheObj = {
                 config: res.config, canInput: res.canInput, canAdmin: res.canAdmin, canView: res.canView,
-                cacheLich: (res.cache && Array.isArray(res.cache.lich)) ? res.cache.lich.slice(-300) : window.SCV_CACHE_LICH.slice(-300),
-                cacheCV: (res.cache && Array.isArray(res.cache.congvan)) ? res.cache.congvan.slice(-300) : window.SCV_CACHE_CONGVAN.slice(-300)
+                cacheLich: (res.cache && Array.isArray(res.cache.lich)) ? res.cache.lich.slice(0, SCV_LOCAL_CACHE_MAX) : window.SCV_CACHE_LICH.slice(0, SCV_LOCAL_CACHE_MAX),
+                cacheCV: (res.cache && Array.isArray(res.cache.congvan)) ? res.cache.congvan.slice(0, SCV_LOCAL_CACHE_MAX) : window.SCV_CACHE_CONGVAN.slice(0, SCV_LOCAL_CACHE_MAX),
+                dm: res.dm || null
             };
             localStorage.setItem('SCV_APP_CACHE_' + targetAccount, JSON.stringify(cacheObj));
         } catch(e) { console.warn("Lỗi lưu cache:", e); }
@@ -857,6 +898,7 @@
                  window.SCV_CACHE_LICH = Array.isArray(res.lich) ? res.lich : [];
                  window.SCV_CACHE_CONGVAN = Array.isArray(res.congvan) ? res.congvan : [];
                  window.SCV_DATA_READY = true;
+                 SCV_updateLocalCacheData();
                  
                  if(typeof SCV_UpdateBadges === 'function') {
                      SCV_UpdateBadges();
@@ -924,7 +966,7 @@
   }
 
   function SCV_UpdateBadges() {
-      let latestCV = (window.SCV_CACHE_CONGVAN || []).slice(-200).map(r => r ? r.id : null).filter(Boolean);
+      let latestCV = (window.SCV_CACHE_CONGVAN || []).slice(0, 200).map(r => r ? r.id : null).filter(Boolean);
       let seenCV = SCV_GetSeenIDs('CV');
       
       let newCV = (window.SCV_CACHE_CONGVAN || []).filter(r => r && r.id && latestCV.includes(r.id) && !seenCV.includes(r.id));
@@ -938,7 +980,7 @@
           }
       }
 
-      let latestLich = (window.SCV_CACHE_LICH || []).slice(-200).map(r => r ? r[7] : null).filter(Boolean);
+      let latestLich = (window.SCV_CACHE_LICH || []).slice(0, 200).map(r => r ? r[7] : null).filter(Boolean);
       let seenLich = SCV_GetSeenIDs('LICH');
       
       let newLich = (window.SCV_CACHE_LICH || []).filter(r => r && r[7] && latestLich.includes(r[7]) && !seenLich.includes(r[7]));

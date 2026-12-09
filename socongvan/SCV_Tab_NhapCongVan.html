@@ -95,6 +95,16 @@
             return;
         }
 
+        if (typeof SCV_loadDmCongVan === 'function') {
+            // Dùng chung 1 lượt gọi máy chủ với tab Tra cứu công văn
+            SCV_loadDmCongVan().then(data => {
+                fillCombo('dl_cbLoaiCQ', data.loaiCQ); 
+                fillCombo('dl_cbCoQuan', data.coQuan); 
+                fillCombo('dl_cbLoaiVB', data.loaiVB);
+            }).catch(err => toast("❌ Lỗi tải danh mục Công văn: " + err));
+            return;
+        }
+
         google.script.run
             .withSuccessHandler(data => {
                 window.SCV_DM_CONGVAN_CACHE = data; // Lưu bộ nhớ đệm
