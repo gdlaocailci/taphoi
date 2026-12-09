@@ -22,7 +22,7 @@
     <tbody id="bodyLich">
        <tr class="input-row">
          <td><button onclick="delRowLich(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
-         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDateKhoangLich(this); autoResize(this)" placeholder="dd/mm/yyyy đến dd/mm/yyyy" title="Nhiều ngày: gõ tiếp ngày kết thúc, sẽ hiện dạng dd/mm/yyyy đến dd/mm/yyyy" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDateKhoangLich(this, event); autoResize(this)" onblur="hoanTatThoiGianLich(this)" placeholder="dd/mm/yyyy đến dd/mm/yyyy" title="Chỉ gõ số. Gõ đủ ngày bắt đầu sẽ tự điền ngày kết thúc giống vậy; nếu nhiều ngày, gõ tiếp ngày kết thúc." style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" placeholder="HH:mm" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" style="text-align: left; padding-left: 8px; min-height:40px; overflow:hidden; resize:none; line-height:1.5;" rows="1" oninput="autoResize(this)" placeholder="Nhập nội dung..."></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
@@ -121,34 +121,55 @@
  
   function autoResize(elm) { elm.style.height = 'auto'; elm.style.height = elm.scrollHeight + 'px'; }
   
-  // Định dạng ô Thời gian: "dd/mm/yyyy" hoặc khoảng "dd/mm/yyyy đến dd/mm/yyyy" (gõ tiếp 8 số sau ngày thứ nhất)
-  // Tên riêng: tab Tra cứu cũng khai báo formatDate (1 ngày) trên cùng trang, tránh bị ghi đè
-  function formatDateKhoangLich(elm) { 
-    let v = elm.value.replace(/\D/g,''); 
-    if (v.length > 16) v = v.substring(0,16); 
-    const fmt = s => {
-      let o = ""; 
-      if (s.length > 0) o += s.substring(0,2); 
-      if (s.length > 2) o += '/' + s.substring(2,4);
-      if (s.length > 4) o += '/' + s.substring(4,8); 
-      return o;
-    };
-    elm.value = v.length > 8 ? fmt(v.substring(0,8)) + ' đến ' + fmt(v.substring(8)) : fmt(v); 
+  // ===== Ô THỜI GIAN: luôn dạng "dd/mm/yyyy đến dd/mm/yyyy", người dùng chỉ gõ số =====
+  // - Gõ đủ 8 số ngày bắt đầu -> tự điền ngày kết thúc bằng chính ngày đó (sự kiện 1 ngày)
+  //   và bôi chọn phần kết thúc, nên nếu nhiều ngày chỉ cần gõ tiếp 8 số để thay.
+  // - Xoá lùi về đúng 8 số thì không tự điền lại (để còn xoá tiếp được ngày bắt đầu).
+  // Tên riêng: tab Tra cứu cũng khai báo formatDate (1 ngày) trên cùng trang, tránh bị ghi đè.
+  function dinhDangSoNgayLich(s) {
+    let o = "";
+    if (s.length > 0) o += s.substring(0,2);
+    if (s.length > 2) o += '/' + s.substring(2,4);
+    if (s.length > 4) o += '/' + s.substring(4,8);
+    return o;
   }
 
-  // Chuẩn hóa ô Thời gian. Trả về {val} hợp lệ hoặc {err} mô tả lỗi.
+  function formatDateKhoangLich(elm, e) {
+    let v = elm.value.replace(/\D/g,'');
+    if (v.length > 16) v = v.substring(0,16);
+    const dangXoa = !!(e && e.inputType && e.inputType.indexOf('delete') === 0);
+    const tu = dinhDangSoNgayLich(v.substring(0,8));
+    if (v.length < 8 || (v.length === 8 && dangXoa)) {
+      elm.value = dinhDangSoNgayLich(v);
+    } else if (v.length === 8) {
+      elm.value = tu + ' đến ' + tu;
+      try { elm.setSelectionRange(tu.length, elm.value.length); } catch (err) {}
+    } else {
+      elm.value = tu + ' đến ' + dinhDangSoNgayLich(v.substring(8));
+    }
+  }
+
+  // Rời ô: nếu mới có ngày bắt đầu thì điền ngày kết thúc bằng chính ngày đó
+  function hoanTatThoiGianLich(elm) {
+    const tg = chuanHoaThoiGianLich(elm.value);
+    if (tg.val) elm.value = tg.val;
+  }
+
+  // Chuẩn hóa ô Thời gian về "dd/mm/yyyy đến dd/mm/yyyy". Trả về {val} hợp lệ hoặc {err}.
+  // Nhận cả dữ liệu cũ chỉ có 1 ngày (-> "ngày đến ngày") và dạng "dd/mm/yyyy - dd/mm/yyyy".
   function chuanHoaThoiGianLich(str) {
     const s = String(str || "").trim();
     if (!s) return { val: "" };
     const cacNgay = s.match(/\d{1,2}\/\d{1,2}\/\d{4}/g) || [];
-    if (cacNgay.length === 0 || cacNgay.length > 2) return { err: "Thời gian phải có dạng dd/mm/yyyy hoặc dd/mm/yyyy đến dd/mm/yyyy" };
+    if (cacNgay.length === 0 || cacNgay.length > 2) return { err: "Thời gian phải đủ dạng dd/mm/yyyy đến dd/mm/yyyy" };
+    const hopLe = d => { const p = d.split('/').map(Number); const t = new Date(p[2], p[1] - 1, p[0]); return t.getFullYear() === p[2] && t.getMonth() === p[1] - 1 && t.getDate() === p[0]; };
     const chuan = d => d.split('/').map((x, i) => i < 2 ? x.padStart(2, '0') : x).join('/');
     const so = d => { const p = d.split('/'); return (+p[2]) * 10000 + (+p[1]) * 100 + (+p[0]); };
+    if (!cacNgay.every(hopLe)) return { err: "Ngày tháng không hợp lệ" };
     const tu = chuan(cacNgay[0]);
-    if (cacNgay.length === 1) return { val: tu };
-    const den = chuan(cacNgay[1]);
+    const den = cacNgay.length > 1 ? chuan(cacNgay[1]) : tu;
     if (so(den) < so(tu)) return { err: "Ngày kết thúc không được trước ngày bắt đầu" };
-    return { val: so(den) === so(tu) ? tu : tu + " đến " + den };
+    return { val: tu + " đến " + den };
   }
 
   function openUploadLich(btn) {
@@ -184,7 +205,7 @@ YÊU CẦU BẮT BUỘC:
 3. TUYỆT ĐỐI KHÔNG GỘP thông tin sự kiện của nhiều file.
 4. TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON PHẲNG với các khóa sau:
 {
-  "ngay": "Thời gian tổ chức sự kiện của VĂN BẢN CHÍNH. Nếu diễn ra trong 01 ngày: BẮT BUỘC dạng dd/MM/yyyy. Nếu kéo dài nhiều ngày (tập huấn, hội nghị...): BẮT BUỘC dạng dd/MM/yyyy đến dd/MM/yyyy (ngày bắt đầu đến ngày kết thúc).",
+  "ngay": "Thời gian tổ chức sự kiện của VĂN BẢN CHÍNH, LUÔN LUÔN dạng dd/MM/yyyy đến dd/MM/yyyy (ngày bắt đầu đến ngày kết thúc). Nếu chỉ diễn ra trong 01 ngày thì hai ngày giống nhau, ví dụ 09/11/2026 đến 09/11/2026. Nếu kéo dài nhiều ngày (tập huấn, hội nghị...), ví dụ 08/12/2026 đến 12/12/2026.",
   "gio": "Giờ tổ chức (nếu có).",
   "noidung": "Nội dung sự kiện hoặc phần trích yếu của VĂN BẢN CHÍNH.",
   "chutri": "Cơ quan/người chủ trì VĂN BẢN CHÍNH.",
@@ -291,7 +312,7 @@ function fillFormLich(rowData) {
     const r = tbody.rows[0];
     const inputs = r.querySelectorAll('textarea');
     
-    inputs[0].value = rowData[0] || ""; 
+    inputs[0].value = chuanHoaThoiGianLich(rowData[0]).val || rowData[0] || ""; // Dữ liệu cũ 1 ngày -> "ngày đến ngày" 
     inputs[1].value = rowData[1] || ""; 
     inputs[2].value = rowData[2] || "";
     inputs[3].value = rowData[3] || ""; 
