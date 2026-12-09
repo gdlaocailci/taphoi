@@ -16,6 +16,9 @@
  *   Lưu ý: trình duyệt chỉ cho cài sau khi người dùng đã chạm vào trang và ở trang khoảng 30 giây, và không bao giờ
  *   cho khi app đã cài sẵn; vì vậy nút OK sẽ chờ tới khi trình duyệt sẵn sàng.
  * - iPhone/iPad, Firefox: trình duyệt không cho trang web tự cài, chỉ hiện thao tác ngắn gọn.
+ * - Đã cài nhưng mở bằng trình duyệt: Android bấm OK để chuyển sang app (intent của Android, cần thử trên máy thật);
+ *   máy tính chỉ có thể bấm "Mở trong ứng dụng" ở thanh địa chỉ (trang web không được tự mở app).
+ * - Không có lựa chọn dùng tiếp trên trình duyệt (theo yêu cầu bắt buộc dùng app).
  * - Đang mở bằng app (display-mode standalone…) hoặc trong khung nhúng (iframe) thì không hiện gì. */
 (function () {
   if (window.top !== window.self) return;
@@ -28,11 +31,11 @@
 
   var ua = navigator.userAgent || '';
   var laIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var laAndroid = /Android/i.test(ua);
   var trongZaloFb = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(ua);
   var hoTroCai = 'onbeforeinstallprompt' in window; // Chrome, Edge, Cốc Cốc, Samsung Internet…
   var thuMuc = location.pathname.replace(/[^\/]*$/, '');
   var KHOA_DA_CAI = 'pwaDaCai:' + thuMuc;
-  var KHOA_DE_SAU = 'pwaDeSau:' + thuMuc;
   var luu = function (kho, khoa, gt) { try { if (gt === undefined) return kho.getItem(khoa); if (gt === null) kho.removeItem(khoa); else kho.setItem(khoa, gt); } catch (e) { return null; } };
   var the = document.querySelector('meta[name="apple-mobile-web-app-title"]');
   var ten = '«' + ((the && the.content) || document.title || 'ứng dụng').replace(/[<>&"]/g, '') + '»';
@@ -47,13 +50,17 @@
     '#pwa-cai .pc-noidung{margin:0 0 16px;color:#475569}#pwa-cai b{font-weight:700;color:#1e293b}' +
     '#pwa-cai svg{display:inline-block;vertical-align:-5px;margin:0 2px}' +
     '#pwa-cai .pc-ok{display:block;width:100%;font:inherit;font-size:17px;font-weight:700;border:0;border-radius:12px;padding:13px;background:#2563eb;color:#fff;cursor:pointer}' +
-    '#pwa-cai .pc-ok[disabled]{background:#94a3b8;cursor:wait}' +
-    '#pwa-cai .pc-bo{display:inline-block;margin-top:12px;font:inherit;font-size:13px;background:none;border:0;color:#64748b;text-decoration:underline;cursor:pointer}';
+    '#pwa-cai .pc-ok[disabled]{background:#94a3b8;cursor:wait}';
 
-  var dong = function () { luu(sessionStorage, KHOA_DE_SAU, '1'); if (hop) { hop.remove(); hop = null; } };
+  // Android: chuyển trang hiện tại sang app đã cài qua intent; nếu Android không tìm thấy app thì tải lại trang như cũ
+  var moApp = function () {
+    location.href = 'intent://' + location.host + location.pathname + location.search +
+      '#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+  };
+  var NUT_MO = '<button type="button" class="pc-ok" data-pc="mo">OK</button>';
 
   var ve = function (trangThai) {
-    if (dangLaApp() || luu(sessionStorage, KHOA_DE_SAU)) return;
+    if (dangLaApp()) return;
     var noiDung, nut = '', bieuTuong = '📲', tieuDe = 'Yêu cầu cài ứng dụng ' + ten;
     if (trangThai === 'cai') {
       noiDung = 'Để phần mềm chạy ổn định, vui lòng cài ứng dụng. Bấm <b>OK</b> rồi chọn <b>Cài đặt</b>.';
@@ -63,10 +70,19 @@
       nut = '<button type="button" class="pc-ok" data-pc="ok"' + (choOk ? ' disabled>Đang chuẩn bị cài…' : '>OK') + '</button>';
     } else if (trangThai === 'dang-cai') {
       bieuTuong = '⏳'; tieuDe = 'Đang cài ứng dụng…';
-      noiDung = 'Biểu tượng ' + ten + ' sẽ có trên màn hình chính. Trên máy tính, cửa sổ ứng dụng tự mở.';
+      noiDung = 'Vui lòng chờ trong giây lát.';
+    } else if (trangThai === 'xong') {
+      bieuTuong = '✅'; tieuDe = 'Đã cài xong ' + ten;
+      if (laAndroid) { noiDung = 'Bấm <b>OK</b> để mở bằng ứng dụng.'; nut = NUT_MO; }
+      else noiDung = 'Ứng dụng đã mở trong cửa sổ riêng. Có thể đóng tab trình duyệt này.';
     } else if (trangThai === 'da-cai') {
       bieuTuong = '✅'; tieuDe = 'Máy đã có ứng dụng ' + ten;
-      noiDung = 'Hãy mở bằng biểu tượng ' + ten + ' trên màn hình chính' + (laIOS ? '' : ', hoặc nút <b>Mở trong ứng dụng</b> ở thanh địa chỉ') + '.';
+      if (laAndroid) {
+        noiDung = 'Bấm <b>OK</b> để mở bằng ứng dụng. Nếu chưa mở được, hãy chạm biểu tượng ' + ten + ' trên màn hình chính.';
+        nut = NUT_MO;
+      } else {
+        noiDung = 'Hãy mở bằng biểu tượng ' + ten + (laIOS ? ' trên màn hình chính.' : ' hoặc bấm nút <b>Mở trong ứng dụng</b> ở thanh địa chỉ.');
+      }
     } else if (trangThai === 'ios') {
       noiDung = 'Bấm ' + ICON_CHIA_SE + ' <b>Chia sẻ</b> → ' + ICON_THEM + ' <b>Thêm vào MH chính</b>.<br><small>(iPhone/iPad không cho cài tự động.)</small>';
     } else if (trangThai === 'zalo') {
@@ -79,8 +95,7 @@
     }
     if (!hop) { hop = document.createElement('div'); hop.id = 'pwa-cai'; hop.setAttribute('role', 'dialog'); hop.setAttribute('aria-modal', 'true'); document.body.appendChild(hop); }
     hop.innerHTML = '<div class="pc-hop"><div class="pc-bieutuong">' + bieuTuong + '</div><p class="pc-tieude">' + tieuDe + '</p>' +
-      '<div class="pc-noidung">' + noiDung + '</div>' + nut +
-      '<button type="button" class="pc-bo" data-pc="bo">Tạm dùng trên trình duyệt</button></div>';
+      '<div class="pc-noidung">' + noiDung + '</div>' + nut + '</div>';
   };
 
   var moHopCai = function () {
@@ -103,7 +118,7 @@
   document.addEventListener('click', function (e) {
     var nut = e.target && e.target.closest && e.target.closest('#pwa-cai [data-pc]');
     if (!nut) return;
-    if (nut.getAttribute('data-pc') === 'ok') bamOk(); else dong();
+    if (nut.getAttribute('data-pc') === 'ok') bamOk(); else moApp();
   });
 
   // Trình duyệt chỉ phát sự kiện này khi app CHƯA được cài
@@ -117,7 +132,7 @@
   window.addEventListener('appinstalled', function () {
     suKienCai = null;
     luu(localStorage, KHOA_DA_CAI, '1');
-    ve('dang-cai');
+    ve('xong');
   });
 
   var batDau = function () {
