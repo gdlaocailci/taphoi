@@ -206,6 +206,15 @@
     @media screen and (max-width: 768px) {
       #cumDieuKhienCuaSo { display: none !important; }
     }
+
+    /* NÚT TẢI LẠI TRANG: đặt cùng cụm bên phải đầu trang, cạnh thẻ System Architect */
+    .header-right { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 10px; z-index: 1002; }
+    .header-right .dev-badge { position: relative; right: auto; top: auto; transform: none; }
+    .btn-tai-lai { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; border-radius: 50px; padding: 7px 14px; font-family: "Times New Roman", serif; font-size: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.12); transition: background 0.2s; white-space: nowrap; }
+    .btn-tai-lai:hover { background: #eff6ff; }
+    .btn-tai-lai:disabled { cursor: wait; opacity: 0.85; }
+    .btn-tai-lai .dong-ho-quay.dhq-nho { width: 16px; height: 16px; border-width: 2px; }
+    @media screen and (max-width: 768px) { .btn-tai-lai .chu-tai-lai { display: none; } }
 </style>
 </head>
 <body>
@@ -254,12 +263,15 @@
     <div class="school-name" id="header_ten_truong">ĐANG TẢI...</div>
     <div class="app-title" id="header-title-main">ĐANG TẢI...</div>
   </div>
+  <div class="header-right">
+  <button type="button" id="btnTaiLaiTrang" class="btn-tai-lai" onclick="taiLaiTrang(this)" title="Tải lại trang để cập nhật dữ liệu mới nhất">🔄 <span class="chu-tai-lai">Tải lại</span></button>
   <div class="dev-badge">
       <div class="dev-icon-box">💎</div>
       <div class="dev-text-box">
           <span class="dev-label-top">System Architect</span>
           <span class="dev-name-main" id="header-author-main">ĐANG TẢI...</span>
       </div>
+  </div>
   </div>
 </div>
 
@@ -715,6 +727,15 @@
           document.getElementById('blockedSysId').innerText = "Tài khoản Khách";
         }
       }).SCV_getInitialData("Khách"); 
+  }
+
+  // Nút "Tải lại": hiện đồng hồ quay rồi tải lại trang (giữ phiên đăng nhập)
+  function taiLaiTrang(btn) {
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="dong-ho-quay dhq-nho"></span> <span class="chu-tai-lai">Đang tải lại...</span>';
+    }
+    setTimeout(() => location.reload(), 50);
   }
 
   function logoutGoogle() {
