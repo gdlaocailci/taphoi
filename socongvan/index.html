@@ -871,13 +871,16 @@
         const sysVersion = typeof SCV_PHIEN_BAN !== 'undefined' && SCV_PHIEN_BAN ? SCV_PHIEN_BAN : "1.0";
         const cacheBuster = "?v=" + encodeURIComponent(sysVersion); 
         
+        // cache: 'no-cache' -> trình duyệt luôn hỏi lại máy chủ (304 nếu không đổi, rất nhẹ),
+        // tránh dùng bản giao diện cũ trong bộ nhớ đệm khi phiên bản (?v=) chưa được tăng.
+        const layTab = ten => fetch('./' + ten + cacheBuster, { cache: 'no-cache' });
         const [res1, res2, res3, res4, res5, res6] = await Promise.all([
-            fetch('./SCV_Tab_TraCuuLich.html' + cacheBuster),
-            fetch('./SCV_Tab_TraCuuCongVan.html' + cacheBuster),
-            fetch('./SCV_Tab_NhapLich.html' + cacheBuster),
-            fetch('./SCV_Tab_NhapCongVan.html' + cacheBuster),
-            fetch('./SCV_MinhChung_CongVan.html' + cacheBuster),
-            fetch('./SCV_Tab_PhanQuyen.html' + cacheBuster)
+            layTab('SCV_Tab_TraCuuLich.html'),
+            layTab('SCV_Tab_TraCuuCongVan.html'),
+            layTab('SCV_Tab_NhapLich.html'),
+            layTab('SCV_Tab_NhapCongVan.html'),
+            layTab('SCV_MinhChung_CongVan.html'),
+            layTab('SCV_Tab_PhanQuyen.html')
         ]);
         
         document.getElementById('tabSearch').innerHTML = await res1.text();
