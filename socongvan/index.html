@@ -19,9 +19,14 @@
   <style>
     /* CSS giao diện hệ thống */
     #loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.5s ease; }
-    .spinner { width: 72px; height: 72px; box-sizing: border-box; border: 7px solid #dbe4f3; border-top-color: #1e3a8a; border-right-color: #3557b7; border-radius: 50%; animation: spin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite; margin-bottom: 24px; filter: drop-shadow(0 4px 10px rgba(30, 58, 138, 0.18)); }
+    .spinner { position: relative; width: 80px; height: 80px; box-sizing: border-box; border: 6px solid #1e3a8a; border-radius: 50%; background: #fff; margin-bottom: 24px; box-shadow: 0 6px 18px rgba(30, 58, 138, 0.2), inset 0 0 0 3px #dbe4f3; }
+    .spinner::before { content: ''; position: absolute; inset: 5px; background: linear-gradient(#1e3a8a, #1e3a8a) top center / 3px 8px no-repeat, linear-gradient(#1e3a8a, #1e3a8a) bottom center / 3px 8px no-repeat, linear-gradient(#1e3a8a, #1e3a8a) left center / 8px 3px no-repeat, linear-gradient(#1e3a8a, #1e3a8a) right center / 8px 3px no-repeat; }
+    .spinner::after { content: ''; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #1e3a8a; border: 2px solid #fff; box-sizing: border-box; border-radius: 50%; z-index: 3; }
+    .spinner .hand { position: absolute; left: 50%; bottom: 50%; border-radius: 3px; transform-origin: 50% 100%; }
+    .spinner .hand-hour { width: 5px; height: 18px; margin-left: -2.5px; background: #1e3a8a; animation: spin 12s linear infinite; z-index: 1; }
+    .spinner .hand-minute { width: 3px; height: 26px; margin-left: -1.5px; background: #3557b7; animation: spin 1.5s linear infinite; z-index: 2; }
     .loading-text { font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; color: #1e3a8a; font-weight: 600; letter-spacing: 0.3px; text-align: center; padding: 0 20px; line-height: 1.4; }
-    @media (max-width: 600px) { .spinner { width: 60px; height: 60px; border-width: 6px; } .loading-text { font-size: 18px; } }
+    @media (max-width: 600px) { .spinner { transform: scale(0.85); margin-bottom: 18px; } .loading-text { font-size: 18px; } }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
     #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f0fdf4; z-index: 999999; display: flex; flex-direction: column; justify-content: center; align-items: center; font-family: "Times New Roman", serif; }
@@ -233,7 +238,7 @@
 </div>
 
 <div id="loading-overlay">
-  <div class="spinner"></div>
+  <div class="spinner"><span class="hand hand-hour"></span><span class="hand hand-minute"></span></div>
   <div class="loading-text">Đang thiết lập định tuyến và dữ liệu...</div>
 </div>
 
