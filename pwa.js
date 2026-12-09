@@ -99,10 +99,11 @@
     return navigator.getInstalledRelatedApps().then(function (ds) { return !!(ds && ds.length); }).catch(function () { return false; });
   };
 
-  // Mở app đã cài. Android: intent (không tìm thấy app thì tải lại trang như cũ).
+  // Bấm OK mở app: đóng hộp ngay rồi mở app đã cài. Android: intent (không tìm thấy app thì tải lại trang như cũ).
   // Máy tính: bấm liên kết mở tab mới tới trang này → Chrome/Edge chuyển vào cửa sổ app đã cài.
   var moApp = function () {
-    if (dangLaApp()) return dongHop();
+    dongHop(); // đóng hộp ngay khi bấm OK
+    if (dangLaApp()) return;
     if (laAndroid) {
       location.href = 'intent://' + location.host + location.pathname + location.search +
         '#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
@@ -111,6 +112,8 @@
     var a = document.createElement('a');
     a.href = location.href; a.target = '_blank'; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
+    // Thử đóng tab trình duyệt cũ (trình duyệt chỉ cho đóng tab do script mở; không được thì tab ở lại, không lỗi)
+    setTimeout(function () { try { window.close(); } catch (e) { /* bỏ qua */ } }, 300);
   };
 
   var moHopCai = function () {
