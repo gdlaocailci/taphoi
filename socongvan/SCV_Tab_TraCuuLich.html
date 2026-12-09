@@ -114,7 +114,9 @@
 
               matchedData = dataLich.filter(r => {
                   let timeVal = parseDateTime(r[0], r[1] || "00:00");
-                  if (fTu > 0 && timeVal < fTu) return false;
+                  // Sự kiện nhiều ngày: hiện nếu khoảng [Từ ngày, Đến ngày] giao với khoảng đang xem
+                  let timeEnd = r[8] ? Math.max(parseDateTime(r[8], "23:59"), timeVal) : timeVal;
+                  if (fTu > 0 && timeEnd < fTu) return false;
                   if (filtersObj.denNgay && timeVal > fDen) return false;
 
                   if (contentWords.length > 0) {
@@ -206,7 +208,7 @@
        <tr class="${classNew}" style="${styleBg}" onmousedown="if(typeof SCV_MarkAsSeen === 'function') SCV_MarkAsSeen('LICH', '${idLich}', this)" title="${isNew ? 'Click vào dòng này để đánh dấu đã xem lịch' : ''}">
            ${htmlSua}
            <td style="${centerStyle}">${i+1}</td>
-           <td style="${centerStyle}">${r[0] || ""}</td>
+           <td style="${centerStyle}">${r[0] || ""}${r[8] ? `<br><span style="font-size:12px; color:#64748b;">đến</span><br>${r[8]}` : ""}</td>
            <td style="${centerStyle}">${r[1] || ""}</td>
            <td style="${leftStyle}">${r[2] || ""}</td>
            <td style="${centerStyle}">${r[3] || ""}</td>

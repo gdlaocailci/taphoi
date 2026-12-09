@@ -17,12 +17,13 @@
     <thead>
       <tr>
         <th style="width:40px">Xóa</th>
-        <th style="width:110px">Thời gian<br>(dd/mm/yyyy)</th> <th style="width:70px">Giờ</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
+        <th style="width:110px">Từ ngày<br>(dd/mm/yyyy)</th> <th style="width:110px" title="Chỉ nhập khi sự kiện kéo dài nhiều ngày">Đến ngày<br>(nếu nhiều ngày)</th> <th style="width:70px">Giờ</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
     </thead>
     <tbody id="bodyLich">
        <tr class="input-row">
          <td><button onclick="delRowLich(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDate(this); autoResize(this)" placeholder="dd/mm/yyyy" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="formatDate(this); autoResize(this)" placeholder="dd/mm/yyyy" title="Để trống nếu chỉ diễn ra trong 1 ngày" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" placeholder="HH:mm" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" style="text-align: left; padding-left: 8px; min-height:40px; overflow:hidden; resize:none; line-height:1.5;" rows="1" oninput="autoResize(this)" placeholder="Nhập nội dung..."></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
@@ -53,7 +54,7 @@
     const tbody = document.getElementById('bodyLich');
     const newRow = tbody.rows[0].cloneNode(true);
     newRow.querySelectorAll('textarea').forEach(t => { t.value = ""; t.style.height = 'auto'; });
-    const container = newRow.cells[7].querySelector('div');
+    const container = newRow.cells[8].querySelector('div');
     container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
     container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
     container.querySelector('.link-display-area').innerHTML = '';
@@ -69,8 +70,8 @@
       const row = btn.closest('tr');
       const tbody = document.getElementById('bodyLich');
       
-      const valIdInput = row.cells[7].querySelector('.val-id');
-      const valLinkInput = row.cells[7].querySelector('.val-link');
+      const valIdInput = row.cells[8].querySelector('.val-id');
+      const valLinkInput = row.cells[8].querySelector('.val-link');
       const id = valIdInput ? valIdInput.value : "";
       const linkFiles = valLinkInput ? valLinkInput.value : "";
 
@@ -91,7 +92,7 @@
                           row.remove();
                       } else {
                           row.querySelectorAll('textarea').forEach(e => { e.value = ''; e.style.height = 'auto'; });
-                          const container = row.cells[7].querySelector('div');
+                          const container = row.cells[8].querySelector('div');
                           container.querySelector('.link-display-area').innerHTML = '';
                           container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
                           container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
@@ -164,7 +165,8 @@ YÊU CẦU BẮT BUỘC:
 3. TUYỆT ĐỐI KHÔNG GỘP thông tin sự kiện của nhiều file.
 4. TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON PHẲNG với các khóa sau:
 {
-  "ngay": "Ngày tổ chức sự kiện của VĂN BẢN CHÍNH (BẮT BUỘC định dạng dd/MM/yyyy).",
+  "ngay": "Ngày BẮT ĐẦU tổ chức sự kiện của VĂN BẢN CHÍNH (BẮT BUỘC định dạng dd/MM/yyyy).",
+  "denngay": "Ngày KẾT THÚC (dd/MM/yyyy) nếu sự kiện/tập huấn kéo dài nhiều ngày; để chuỗi rỗng nếu chỉ diễn ra trong 01 ngày.",
   "gio": "Giờ tổ chức (nếu có).",
   "noidung": "Nội dung sự kiện hoặc phần trích yếu của VĂN BẢN CHÍNH.",
   "chutri": "Cơ quan/người chủ trì VĂN BẢN CHÍNH.",
@@ -186,12 +188,17 @@ YÊU CẦU BẮT BUỘC:
 
                   const inputs = tr.querySelectorAll('textarea');
                   
-                  if (aiData.ngay) inputs[0].value = aiData.ngay;
-                  if (aiData.gio) inputs[1].value = aiData.gio;
-                  if (aiData.noidung) inputs[2].value = aiData.noidung; 
-                  if (aiData.chutri) inputs[3].value = aiData.chutri;
-                  if (aiData.diadiem) inputs[4].value = aiData.diadiem;
-                  if (aiData.thanhphan) inputs[5].value = aiData.thanhphan;
+                  // Phòng khi AI vẫn ghi cả khoảng ngày vào "ngay" (vd: "08/12/2026 - 12/12/2026")
+                  const cacNgay = String(aiData.ngay || "").match(/\d{1,2}\/\d{1,2}\/\d{4}/g) || [];
+                  const tuNgay = cacNgay[0] || aiData.ngay;
+                  const denNgay = aiData.denngay || cacNgay[1] || "";
+                  if (tuNgay) inputs[0].value = tuNgay;
+                  inputs[1].value = (denNgay && denNgay !== tuNgay) ? denNgay : "";
+                  if (aiData.gio) inputs[2].value = aiData.gio;
+                  if (aiData.noidung) inputs[3].value = aiData.noidung; 
+                  if (aiData.chutri) inputs[4].value = aiData.chutri;
+                  if (aiData.diadiem) inputs[5].value = aiData.diadiem;
+                  if (aiData.thanhphan) inputs[6].value = aiData.thanhphan;
                   
                   inputs.forEach(t => autoResize(t));
                   toast("✨ AI đã phân tích sự kiện chính thành công!");
@@ -208,22 +215,38 @@ YÊU CẦU BẮT BUỘC:
       }).SCV_extractLichFromDocument(linkStr, query, "");
   }
 
+  // Đổi "dd/mm/yyyy" sang số so sánh được (yyyymmdd); trả về 0 nếu sai định dạng
+  function soNgayLich(str) {
+    const m = String(str || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return m ? (+m[3]) * 10000 + (+m[2]) * 100 + (+m[1]) : 0;
+  }
+
   function handleSaveLich() {
     const rows = document.querySelectorAll('.input-row');
     const data = [];
-    rows.forEach(tr => {
+    let loiNgay = "";
+    rows.forEach((tr, idx) => {
       const inputs = tr.querySelectorAll('textarea');
-      const chutri = tr.cells[4].querySelector('textarea').value;    
-      const diadiem = tr.cells[5].querySelector('textarea').value;   
-      const thanhphan = tr.cells[6].querySelector('textarea').value; 
+      const chutri = tr.cells[5].querySelector('textarea').value;    
+      const diadiem = tr.cells[6].querySelector('textarea').value;   
+      const thanhphan = tr.cells[7].querySelector('textarea').value; 
       const url = tr.querySelector('.val-link').value;
       const id = tr.querySelector('.val-id').value; 
+      const tuNgay = inputs[0].value.trim();
+      let denNgay = inputs[1].value.trim();
       
-      if (inputs[2].value.trim() !== "") {
-        data.push([ inputs[0].value, inputs[1].value, inputs[2].value, chutri, diadiem, thanhphan, url, id ]);
+      if (inputs[3].value.trim() !== "") {
+        if (denNgay) {
+          const tu = soNgayLich(tuNgay), den = soNgayLich(denNgay);
+          if (!tu || !den) { loiNgay = loiNgay || `⚠️ Dòng ${idx + 1}: Từ ngày/Đến ngày phải đủ dạng dd/mm/yyyy!`; return; }
+          if (den < tu) { loiNgay = loiNgay || `⚠️ Dòng ${idx + 1}: "Đến ngày" không được trước "Từ ngày"!`; return; }
+          if (den === tu) denNgay = ""; // Cùng một ngày thì không cần lưu
+        }
+        data.push([ tuNgay, inputs[2].value, inputs[3].value, chutri, diadiem, thanhphan, url, id, denNgay ]);
       }
     });
     
+    if (loiNgay) return toast(loiNgay);
     if (data.length === 0) return toast("⚠️ Nhập ít nhất một nội dung công việc để lưu!");
     
     const btn = document.querySelector('.btn-save');
@@ -240,7 +263,7 @@ YÊU CẦU BẮT BUỘC:
          const r = tbody.rows[0];
          r.querySelectorAll('textarea').forEach(t => { t.value = ""; t.style.height = 'auto'; });
          
-         const container = r.cells[7].querySelector('div');
+         const container = r.cells[8].querySelector('div');
          container.querySelector('.btn-upload-icon').innerHTML = '📎 Đính kèm';
          container.querySelector('.btn-upload-icon').style.borderColor = "#ccc";
          container.querySelector('.link-display-area').innerHTML = '';
@@ -263,11 +286,12 @@ function fillFormLich(rowData) {
     const inputs = r.querySelectorAll('textarea');
     
     inputs[0].value = rowData[0] || ""; 
-    inputs[1].value = rowData[1] || ""; 
-    inputs[2].value = rowData[2] || "";
-    inputs[3].value = rowData[3] || ""; 
-    inputs[4].value = rowData[4] || ""; 
-    inputs[5].value = rowData[5] || ""; 
+    inputs[1].value = rowData[8] || ""; // Đến ngày (dòng cũ không có -> để trống)
+    inputs[2].value = rowData[1] || ""; 
+    inputs[3].value = rowData[2] || "";
+    inputs[4].value = rowData[3] || ""; 
+    inputs[5].value = rowData[4] || ""; 
+    inputs[6].value = rowData[5] || ""; 
     
     let rawLink = rowData[6];
     let finalUrl = "";
@@ -275,7 +299,7 @@ function fillFormLich(rowData) {
     else { finalUrl = rawLink || ""; }
 
     const id = rowData[7] || ""; 
-    const container = r.cells[7].querySelector('div');
+    const container = r.cells[8].querySelector('div');
     container.querySelector('.val-link').value = finalUrl;
     let inputId = container.querySelector('.val-id');
     if(!inputId) {
