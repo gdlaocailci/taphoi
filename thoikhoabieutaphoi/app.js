@@ -3365,8 +3365,8 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
             nut.insertAdjacentElement('afterend', box);
         }
         // Khung sát liền nút Đăng xuất, căn giữa
-        nut.style.borderBottomLeftRadius = '0'; nut.style.borderBottomRightRadius = '0';
-        box.style.cssText = 'margin:0;font-size:12px;line-height:1.45;border-radius:0 0 6px 6px;padding:7px 8px;overflow-wrap:anywhere;text-align:center;width:100%;box-sizing:border-box;color:#fff;';
+        nut.style.borderBottomLeftRadius = '0'; nut.style.borderBottomRightRadius = '0'; nut.style.marginBottom = '0';
+        box.style.cssText = 'margin:0 0 16px 0;font-size:12px;line-height:1.45;border-radius:0 0 6px 6px;padding:7px 8px;overflow-wrap:anywhere;text-align:center;width:100%;box-sizing:border-box;color:#fff;';
         const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const coQuyenRieng = (typeof quyenSuaChua !== 'undefined' && quyenSuaChua) ||
             (typeof quyenChiTiet !== 'undefined' && quyenChiTiet &&
