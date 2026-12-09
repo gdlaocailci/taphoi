@@ -1203,6 +1203,14 @@ window.taiXuongGiaoAnKhongMoTab = function(fileId) {
     khungTai.src = url;
 };
 
+// Lớp CSS 2 chế độ của cửa sổ xem giáo án; mặc định mở TOÀN MÀN HÌNH (cả máy tính lẫn điện thoại)
+const LOP_MODAL_GA = {
+    phuToan: 'fixed inset-0 z-[10020] bg-black/80 flex items-center justify-center p-0 font-sans',
+    hopToan: 'bg-white w-screen max-w-none h-[100dvh] rounded-none shadow-2xl border-0 flex flex-col overflow-hidden',
+    phuThuGon: 'fixed inset-0 z-[10020] bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-2 md:p-3 font-sans',
+    hopThuGon: 'bg-white w-full max-w-[96vw] h-[94dvh] max-h-[94dvh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden'
+};
+
 window.chuyenDoiToanManHinhModalGA = function() {
     let modal = document.getElementById('modalXemDuyetGiaoAn');
     let box = document.getElementById('khungNoiDungModalGA');
@@ -1212,13 +1220,13 @@ window.chuyenDoiToanManHinhModalGA = function() {
     let dangFull = box.getAttribute('data-fullscreen') === 'true';
     if (dangFull) {
         box.setAttribute('data-fullscreen', 'false');
-        modal.className = 'fixed inset-0 z-[10020] bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-2 md:p-3 font-sans';
-        box.className = 'bg-white w-full max-w-[96vw] h-[94dvh] max-h-[94dvh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden';
+        modal.className = LOP_MODAL_GA.phuThuGon;
+        box.className = LOP_MODAL_GA.hopThuGon;
         if (btn) btn.innerHTML = '⛶ Toàn màn hình';
     } else {
         box.setAttribute('data-fullscreen', 'true');
-        modal.className = 'fixed inset-0 z-[10020] bg-black/80 flex items-center justify-center p-0 font-sans';
-        box.className = 'bg-white w-screen max-w-none h-[100dvh] rounded-none shadow-2xl border-0 flex flex-col overflow-hidden';
+        modal.className = LOP_MODAL_GA.phuToan;
+        box.className = LOP_MODAL_GA.hopToan;
         if (btn) btn.innerHTML = '🗗 Thu gọn';
     }
 };
@@ -1429,17 +1437,18 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     let modal = document.createElement('div');
     modal.id = 'modalXemDuyetGiaoAn';
     modal.setAttribute('data-file-id', ga.fileId || '');
-    modal.className = 'fixed inset-0 z-[10020] bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-2 md:p-3 font-sans';
+    modal.className = LOP_MODAL_GA.phuToan;
     modal.onclick = () => window.dongModalXemGiaoAnSDB();
 
     modal.innerHTML = `
-        <div id="khungNoiDungModalGA" data-fullscreen="false" class="bg-white w-full max-w-[96vw] h-[94dvh] max-h-[94dvh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden" onclick="event.stopPropagation()">
-            <div id="tieuDeKeoModalGA" title="Giữ chuột trái để kéo di chuyển cửa sổ" class="bg-blue-900 text-white px-4 py-2.5 flex items-center justify-between flex-none cursor-move select-none">
-                <div class="flex items-center gap-2 min-w-0">
+        <div id="khungNoiDungModalGA" data-fullscreen="true" class="${LOP_MODAL_GA.hopToan}" onclick="event.stopPropagation()">
+            <div id="tieuDeKeoModalGA" title="Giữ chuột trái để kéo di chuyển cửa sổ" class="bg-blue-900 text-white px-3 md:px-4 py-2 flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1.5 flex-none cursor-move select-none" style="padding-top: max(0.5rem, env(safe-area-inset-top));">
+                <div class="order-1 flex-1 flex items-center gap-2 min-w-0">
                     <span class="font-extrabold text-sm truncate">${ga.tenFile}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${uiChung.mauBadge} flex-none">${uiChung.nhan}</span>
                 </div>
-                <div class="flex items-center gap-1.5 md:gap-2 flex-none flex-wrap justify-end">
+                <button type="button" onclick="dongModalXemGiaoAnSDB()" title="Đóng" aria-label="Đóng" class="order-2 lg:order-3 flex-none w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/15 hover:bg-white/30 text-white text-2xl font-bold leading-none cursor-pointer">&times;</button>
+                <div class="order-3 lg:order-2 w-full lg:w-auto min-w-0 flex items-center gap-1.5 md:gap-2 flex-nowrap overflow-x-auto lg:overflow-visible lg:justify-end [scrollbar-width:none] [&>*]:flex-none [&>*]:whitespace-nowrap">
                     <div class="inline-flex rounded overflow-hidden border border-white/25 bg-white/10">
                         <button type="button" id="btnCheDoXemBaiGA" onclick="chuyenCheDoXemGiaoAnGA('bai_hoc')" class="px-2.5 py-1 text-xs font-bold transition cursor-pointer bg-white text-blue-900" title="Hiển thị nội dung và tự động cuộn tới đúng bài học">📄 Xem đúng bài</button>
                         <button type="button" id="btnCheDoXemDriveGA" onclick="chuyenCheDoXemGiaoAnGA('drive')" class="px-2.5 py-1 text-xs font-bold transition cursor-pointer text-white hover:bg-white/15" title="Chuyển sang trình xem Google Drive">☁️ Xem trên Drive</button>
@@ -1451,14 +1460,13 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         <option value="0.65" class="text-slate-900">65%</option>
                     </select>
                     <button type="button" id="btnAnHienCotDuyetGA" onclick="chuyenDoiAnHienCotDuyetGA()" class="px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded transition cursor-pointer hidden lg:inline-flex items-center">⇥ Ẩn bảng duyệt</button>
-                    <button type="button" id="btnToanManHinhGA" onclick="chuyenDoiToanManHinhModalGA()" class="px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded transition cursor-pointer">⛶ Toàn màn hình</button>
+                    <button type="button" id="btnToanManHinhGA" onclick="chuyenDoiToanManHinhModalGA()" class="hidden md:inline-block px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded transition cursor-pointer">🗗 Thu gọn</button>
                     <button type="button" onclick="taiXuongGiaoAnKhongMoTab('${String(ga.fileId || '').replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded transition inline-flex items-center gap-1 cursor-pointer">⬇ Tải xuống</button>
                     ${(laNguoiTai || coQuyenDuyet) ? `<a href="${urlMoTab}" target="_blank" rel="noopener" class="px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded transition">Mở tab mới</a>` : ''}
-                    <button type="button" onclick="dongModalXemGiaoAnSDB()" class="text-white/80 hover:text-white text-2xl font-bold leading-none px-1 cursor-pointer">&times;</button>
                 </div>
             </div>
-            <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-                <div class="flex-none h-[36dvh] lg:flex-1 lg:h-full min-w-0 bg-slate-100 border-b lg:border-b-0 lg:border-r border-slate-300 relative overflow-hidden">
+            <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+                <div class="flex-none h-[72dvh] lg:flex-1 lg:h-full min-w-0 bg-slate-100 border-b lg:border-b-0 lg:border-r border-slate-300 relative overflow-hidden">
                     <div id="vungXemDriveGA" class="w-full h-full relative">
                         ${(!laNguoiTai && !coQuyenDuyet) ? `<div class="absolute top-2.5 right-4 w-11 h-11 z-20 rounded-md select-none cursor-not-allowed" style="background-color: transparent;" title="Đã khóa mở cửa sổ ngoài ở chế độ chỉ xem"></div>` : ''}
                         <iframe id="iframeXemGiaoAnGA" src="${urlPreview}" class="w-full h-full border-0" allow="autoplay"></iframe>
@@ -1483,7 +1491,7 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
                         </div>
                     </div>
                 </div>
-                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-1 min-h-0 lg:flex-none lg:h-full overflow-hidden pb-12 lg:pb-0 bg-slate-50 flex flex-col">
+                <div id="cotThongTinDuyetGA" class="w-full lg:w-[320px] xl:w-[350px] flex-none lg:h-full overflow-hidden pb-12 lg:pb-0 bg-slate-50 flex flex-col">
                     <div id="vungCuonCotDuyetGA" class="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col justify-between">
                     <div>
                         <div class="bg-white p-1.5 rounded border border-slate-200 text-[11px] space-y-0.5 mb-1.5">
