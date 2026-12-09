@@ -4359,7 +4359,7 @@ window.taoThongBaoKhongCoLopSDB = function(tuanChon) {
     let emailDn = String((typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc) ? window.dinhDanhGiaoVienToanCuc : (window.emailGiaoVienToanCuc || '')).trim();
     if (!maGv || maGv.includes('@')) {
         let tk = emailDn ? ` <b>${emailDn.replace(/[<>&"]/g, '')}</b>` : '';
-        return `<div class="p-6 text-center"><p class="py-8 text-red-600 font-bold text-base">⚠️ Chưa nhận diện được Mã giáo viên của tài khoản${tk}.<br><span class="text-sm font-semibold text-slate-600">Email đăng nhập chưa trùng cột "Hộp thư điện tử" trong Danh mục giáo viên. Vui lòng báo quản trị viên kiểm tra lại email của đồng chí. Sau khi quản trị sửa xong, đồng chí đăng xuất rồi đăng nhập lại (hoặc nhấn Ctrl+F5).</span></p></div>`;
+        return `<div class="p-6 text-center"><p class="py-8 text-red-600 font-bold text-base">⚠️ Chưa nhận diện được Mã giáo viên của tài khoản${tk}.<br><span class="text-sm font-semibold text-slate-600">Email đăng nhập chưa trùng "Hộp thư điện tử" trong Danh mục giáo viên. Vui lòng báo quản trị viên kiểm tra lại email của đồng chí. Sau khi quản trị sửa xong, đồng chí đăng xuất rồi đăng nhập lại (hoặc nhấn Ctrl+F5).</span></p></div>`;
     }
     return `<div class="p-6 text-center"><p class="py-8 text-orange-600 font-bold text-base">⚠️ Đồng chí (Mã GV: ${maGv.replace(/[<>&"]/g, '')}) không có tiết phân công giảng dạy ở Tuần ${tuanSo} (theo dữ liệu Thời khóa biểu).</p></div>`;
 };

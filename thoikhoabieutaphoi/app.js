@@ -3375,7 +3375,7 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
             box.style.background = '#dc2626';
             box.innerHTML = `<div style="font-weight:800"><span class="htBieuTuong sai">✕</span>Email chưa có trong Danh mục giáo viên</div>` +
                 `<div style="font-weight:700">${esc(p.email)}</div>` +
-                `<div style="opacity:.95">Chỉ xem được, <b>không ghi/ký được</b>. Báo quản trị viên kiểm tra cột "Hộp thư điện tử" hoặc đăng nhập đúng tài khoản Google đã khai.</div>`;
+                `<div style="opacity:.95">Chỉ xem được, <b>không ghi/ký được</b>. Báo quản trị viên kiểm tra "Hộp thư điện tử" hoặc đăng nhập đúng tài khoản Google đã khai.</div>`;
             try {
                 const k = 'HT_DA_CANH_BAO_EMAIL_' + p.email;
                 if (!sessionStorage.getItem(k)) {
