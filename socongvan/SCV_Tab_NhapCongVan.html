@@ -50,7 +50,7 @@
         <tbody id="bodyCongVan">
             <tr>
                 <td><button onclick="delRowCV(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
-                <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" placeholder="dd/mm/yyyy" oninput="formatDate(this); autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
+                <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" placeholder="dd/mm/yyyy" oninput="formatDate(this); autoResize(this)" onblur="chuanHoaONgay(this)" inputmode="numeric" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
                 <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" oninput="autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
                 <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" rows="1" oninput="autoResize(this)" style="text-align: left; vertical-align: middle; min-height: 40px; overflow:hidden; resize: none; line-height: 1.5;"></textarea></td>
                 <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input" oninput="autoResize(this)" style="text-align:center; resize:none; overflow:hidden;" rows="1"></textarea></td>
@@ -364,15 +364,7 @@ YÊU CẦU BẮT BUỘC:
       setTimeout(() => { elm.style.backgroundColor = "white"; elm.style.border = "1px solid #ccc"; }, 2000);
     }
 
-    function formatDate(elm) { 
-      let v = elm.value.replace(/\D/g,''); 
-      if (v.length > 8) v = v.substring(0,8);
-      let o = ""; 
-      if (v.length > 0) o += v.substring(0,2); 
-      if (v.length > 2) o += '/' + v.substring(2,4);
-      if (v.length > 4) o += '/' + v.substring(4,8); 
-      elm.value = o;
-    }
+    // formatDate / chuanHoaONgay dùng chung: khai báo một lần trong index.html
     function autoResize(elm) { elm.style.height = 'auto'; elm.style.height = (elm.scrollHeight) + 'px'; }
 
     function fillFormCongVan(dataObj) {
