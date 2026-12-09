@@ -1065,6 +1065,47 @@
       }, 1500);
   }
 
+  // ===== Ô NGÀY dd/mm/yyyy DÙNG CHUNG (tra cứu lịch, tra cứu/nhập công văn) =====
+  // Gõ nối tiếp ở cuối ô: tự thêm "/" (gõ "/" sau 1 chữ số cũng được). Sửa ở GIỮA ô (đặt con trỏ vào ngày/tháng/năm):
+  // để nguyên, không định dạng lại, nên không làm hỏng các phần khác; chuẩn hoá khi rời ô.
+  function formatDate(elm) {
+    const viTri = elm.selectionStart;
+    if (viTri !== null && viTri !== undefined && viTri < elm.value.length) return;
+    // Tách ngày/tháng/năm theo số chữ số (2/2/4); nếu người dùng tự gõ "/" sau 1 chữ số thì thêm số 0 ("1/" -> "01/")
+    const gioiHan = [2, 2, 4];
+    const phan = [''];
+    for (const c of elm.value) {
+      let i = phan.length - 1;
+      if (/\d/.test(c)) {
+        if (phan[i].length >= gioiHan[i]) { if (i >= 2) continue; phan.push(''); i++; }
+        phan[i] += c;
+      } else if (phan[i] && i < 2) {
+        phan[i] = phan[i].padStart(2, '0');
+        phan.push('');
+      }
+    }
+    elm.value = phan.join('/');
+  }
+
+  // Chuẩn hoá ô ngày về dd/mm/yyyy (nhận cả "2/9/2026", "02092026"). Ô trống là hợp lệ.
+  // Trả về true nếu hợp lệ; sai thì tô đỏ ô và trả về false.
+  function chuanHoaONgay(elm) {
+    if (!elm) return true;
+    const s = String(elm.value || '').trim();
+    let m = s.match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{4})$/);
+    if (!m && /^\d{8}$/.test(s)) m = [s, s.substring(0, 2), s.substring(2, 4), s.substring(4)];
+    let hopLe = !s;
+    if (m) {
+      const d = +m[1], t = +m[2], n = +m[3];
+      const kt = new Date(n, t - 1, d);
+      hopLe = kt.getFullYear() === n && kt.getMonth() === t - 1 && kt.getDate() === d;
+      if (hopLe) elm.value = String(d).padStart(2, '0') + '/' + String(t).padStart(2, '0') + '/' + n;
+    }
+    elm.style.color = hopLe ? '' : '#dc2626';
+    elm.title = hopLe ? '' : 'Ngày không hợp lệ, cần dạng dd/mm/yyyy';
+    return hopLe;
+  }
+
   function toast(msg) {
     const d = document.getElementById('global_msg');
     d.innerText = msg; d.style.display = 'block';

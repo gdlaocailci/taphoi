@@ -10,9 +10,9 @@
 <div style="background:#e0f2fe; padding:10px; border:1px solid #bae6fd; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
   <div style="display:flex; align-items:center; gap:5px; background:white; padding:3px; border-radius:4px; border:1px solid #ccc;">
       <span style="font-family:'Times New Roman'; font-size:16px; font-weight:bold; padding-left:5px;">Từ:</span>
-      <input type="text" id="dFrom" placeholder="dd/mm/yyyy" maxlength="10" oninput="formatDate(this)" onkeydown="checkEnterLich(event)" style="font-family:'Times New Roman'; font-size:16px; border:none; outline:none; padding:4px; width:90px; text-align:center;">
+      <input type="text" id="dFrom" placeholder="dd/mm/yyyy" maxlength="10" oninput="formatDate(this)" onblur="chuanHoaONgay(this)" onkeydown="checkEnterLich(event)" inputmode="numeric" autocomplete="off" style="font-family:'Times New Roman'; font-size:16px; border:none; outline:none; padding:4px; width:90px; text-align:center;">
       <span style="font-family:'Times New Roman'; font-size:16px; font-weight:bold;">Đến:</span>
-      <input type="text" id="dTo" placeholder="dd/mm/yyyy" maxlength="10" oninput="formatDate(this)" onkeydown="checkEnterLich(event)" style="font-family:'Times New Roman'; font-size:16px; border:none; outline:none; padding:4px; width:90px; text-align:center;">
+      <input type="text" id="dTo" placeholder="dd/mm/yyyy" maxlength="10" oninput="formatDate(this)" onblur="chuanHoaONgay(this)" onkeydown="checkEnterLich(event)" inputmode="numeric" autocomplete="off" style="font-family:'Times New Roman'; font-size:16px; border:none; outline:none; padding:4px; width:90px; text-align:center;">
   </div>
   <input type="text" id="f_ContentLich" placeholder="🔍 Tìm nội dung, chủ trì, địa điểm..." style="flex:1; min-width:200px; padding:6px; font-family:'Times New Roman'; font-size:15px; border:1px solid #ccc; border-radius:4px;" onkeydown="checkEnterLich(event)">
   <input type="text" id="f_ThanhPhan" placeholder="👤 Tổng hợp theo tên..." style="flex:1; min-width:160px; padding:6px; font-family:'Times New Roman'; font-size:15px; border:1px solid #1e3a8a; border-radius:4px; background:#f8fafc;" onkeydown="checkEnterLich(event)">
@@ -66,6 +66,10 @@
 
   function loadDataServer(showOnlyNew = false) {
       const tbody = document.getElementById('bodyView');
+      if (!showOnlyNew && (!chuanHoaONgay(document.getElementById('dFrom')) | !chuanHoaONgay(document.getElementById('dTo')))) {
+          tbody.innerHTML = '<tr><td colspan="9" class="text-center" style="padding:20px; color:red; font-weight:bold; border: 1px solid #ccc !important;">⚠️ Ngày tra cứu không hợp lệ, vui lòng nhập đúng dạng dd/mm/yyyy!</td></tr>';
+          return;
+      }
       const filtersObj = {
           tuNgay: document.getElementById('dFrom').value,
           denNgay: document.getElementById('dTo').value,
@@ -239,15 +243,7 @@
        } catch(e) { console.error(e); if(typeof toast === 'function') toast("❌ Lỗi đọc dữ liệu!"); }
   }
 
-  function formatDate(elm) { 
-      let v = elm.value.replace(/\D/g,'');
-      if (v.length > 8) v = v.substring(0,8); 
-      let o = ""; 
-      if (v.length > 0) o += v.substring(0,2);
-      if (v.length > 2) o += '/' + v.substring(2,4); 
-      if (v.length > 4) o += '/' + v.substring(4,8);
-      elm.value = o; 
-  }
+  // formatDate / chuanHoaONgay dùng chung: khai báo một lần trong index.html
   
   initTabLich();
 </script>
