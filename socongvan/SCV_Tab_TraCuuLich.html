@@ -102,7 +102,7 @@
 
           if (showOnlyNew) {
               // Chỉ lấy 200 lịch mới nhất để lọc
-              let latestLich = dataLich.slice(-200).map(r => r[7]);
+              let latestLich = dataLich.slice(0, 200).map(r => r[7]); // Dòng mới được chèn lên đầu sheet
               matchedData = dataLich.filter(r => r[7] && latestLich.includes(r[7]) && !seenLich.includes(r[7]));
               matchedData.sort((a, b) => parseDateTime(b[0], b[1]) - parseDateTime(a[0], a[1]));
           } else {
@@ -173,7 +173,7 @@
     }
     
    let seenLich = typeof SCV_GetSeenIDs === 'function' ? SCV_GetSeenIDs('LICH') : [];
-    let latestLich = window.SCV_CACHE_LICH.slice(-200).map(r => r[7]); // Khai báo Active Zone
+    let latestLich = window.SCV_CACHE_LICH.slice(0, 200).map(r => r[7]); // Khai báo Active Zone
 
     data.forEach((r, i) => {
        let idLich = r[7];

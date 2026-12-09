@@ -105,6 +105,13 @@
             fillComboFilter('dl_LoaiCQ', window.SCV_DM_CONGVAN_CACHE.loaiCQ);
             fillComboFilter('dl_CoQuan', window.SCV_DM_CONGVAN_CACHE.coQuan);
             fillComboFilter('dl_LoaiVB', window.SCV_DM_CONGVAN_CACHE.loaiVB);
+        } else if (typeof SCV_loadDmCongVan === 'function') {
+            // Dùng chung 1 lượt gọi máy chủ với tab Nhập công văn
+            SCV_loadDmCongVan().then(data => {
+                fillComboFilter('dl_LoaiCQ', data.loaiCQ);
+                fillComboFilter('dl_CoQuan', data.coQuan);
+                fillComboFilter('dl_LoaiVB', data.loaiVB);
+            }).catch(err => toast("❌ Không tải được danh mục lọc: " + err));
         } else {
             google.script.run
                 .withSuccessHandler(data => {
@@ -167,7 +174,7 @@
             }
           if (showOnlyNew) {
                 // Chỉ lấy 200 văn bản mới nhất để lọc
-                let latestCV = dataCV.slice(-200).map(r => r.id);
+                let latestCV = dataCV.slice(0, 200).map(r => r.id); // Dòng mới được chèn lên đầu sheet
                 matchedData = dataCV.filter(r => r.id && latestCV.includes(r.id) && !seenCV.includes(r.id));
                 matchedData.sort((a, b) => parseDateToInt(b.ngayBH) - parseDateToInt(a.ngayBH));
             } else {
@@ -232,7 +239,7 @@
         }
 
         let seenCV = typeof SCV_GetSeenIDs === 'function' ? SCV_GetSeenIDs('CV') : [];
-        let latestCV = window.SCV_CACHE_CONGVAN.slice(-200).map(r => r.id); // Khai báo Active Zone
+        let latestCV = window.SCV_CACHE_CONGVAN.slice(0, 200).map(r => r.id); // Khai báo Active Zone
 
         data.forEach((r, i) => {
             // Logic mới: Đủ 2 điều kiện mới được tô màu vàng
