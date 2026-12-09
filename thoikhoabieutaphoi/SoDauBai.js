@@ -4391,29 +4391,71 @@ window.capNhatDanhSachLopTheoTuanSDB = function(tuanChon) {
     // [ƯU TIÊN LỚP ĐƯỢC PHÂN CÔNG DẠY]: Tài khoản BGH/Admin xem được nhiều lớp nhưng nếu có tiết dạy ở lớp nào trong tuần
     // thì khi mở Sổ đầu bài ưu tiên hiển thị lớp đó (lớp do người dùng tự chọn thì luôn được giữ nguyên).
     let lopToiDayUuTien = '';
+    let maToiUuTien = '';
     try {
         let maToi = window.chuanHoaDinhDanhGiaoVien(maGvDangNhapHeThong || '');
+        maToiUuTien = maToi;
         if (maToi && !String(maGvDangNhapHeThong).includes('@') && mangLop.length > 0) {
-            let tuanSoUT = parseInt(String(tuanDangXet || '').replace(/\D/g, ''), 10) || 0;
-            let tapLopToiDay = new Set();
-            [...(Array.isArray(duLieuTKBGopDaMap) ? duLieuTKBGopDaMap : []),
-             ...(mapTkbToanTapToanCuc && typeof mapTkbToanTapToanCuc === 'object' ? Object.values(mapTkbToanTapToanCuc) : [])].forEach(dong => {
+            let tuanSoUT = parseInt(String(tuanDangXet || '').replace(/\D/g, '') || '0', 10) || 0;
+            let nguonUT = [...(Array.isArray(duLieuTKBGopDaMap) ? duLieuTKBGopDaMap : []),
+                ...(mapTkbToanTapToanCuc && typeof mapTkbToanTapToanCuc === 'object' ? Object.values(mapTkbToanTapToanCuc) : [])];
+            const hom = new Date();
+            const homNay = String(hom.getDate()).padStart(2, '0') + '/' + String(hom.getMonth() + 1).padStart(2, '0') + '/' + hom.getFullYear();
+            const chuanNgay = (n) => {
+                let m = String(n || '').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+                return m ? (m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[3]) : '';
+            };
+            // Các tiết của tôi trong tuần (loại trùng theo thứ-buổi-tiết-lớp)
+            let tietCuaToi = [], daThay = new Set();
+            nguonUT.forEach(dong => {
                 let t = dong._tuanSo !== undefined ? dong._tuanSo : (parseInt(String(dong['Tuần'] || '').replace(/\D/g, ''), 10) || 0);
                 if (tuanSoUT > 0 && t !== tuanSoUT) return;
                 let mon = String(dong['Môn Học'] || '').trim();
                 if (!mon || mon === '--' || mon === '---') return;
                 let dsGv = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV'] || '').split(/[,;&]/).map(g => g.trim()).filter(Boolean);
-                if (dsGv.includes(maToi)) tapLopToiDay.add(String(dong['Mã Lớp'] || '').trim().toUpperCase());
+                if (!dsGv.includes(maToi)) return;
+                let lop = String(dong['Mã Lớp'] || '').trim().toUpperCase();
+                if (!lop || !mangLop.includes(lop)) return;
+                let thu = String(dong['Thứ'] || '').trim().toLowerCase();
+                let buoi = String(dong['Buổi'] || '').trim().toLowerCase() === 'sáng' ? 0 : 1;
+                let tiet = parseInt(String(dong['Tiết'] || '').replace(/\D/g, ''), 10) || 0;
+                let khoaT = thu + '|' + buoi + '|' + tiet + '|' + lop;
+                if (daThay.has(khoaT)) return;
+                daThay.add(khoaT);
+                tietCuaToi.push({ lop: lop, thu: thu, buoi: buoi, tiet: tiet, ngay: chuanNgay(dong['Ngày']),
+                    thuOrder: window.tinhTimelineKeySDB ? window.tinhTimelineKeySDB({ 'Thứ': dong['Thứ'] }) : 0 });
             });
-            lopToiDayUuTien = mangLop.find(l => tapLopToiDay.has(l)) || '';
+            const daKyTiet = (x) => {
+                let d = (Array.isArray(duLieuTKBGopDaMap) ? duLieuTKBGopDaMap : []).find(r2 =>
+                    (r2._tuanSo !== undefined ? r2._tuanSo : (parseInt(String(r2['Tuần'] || '').replace(/\D/g, ''), 10) || 0)) === tuanSoUT &&
+                    String(r2['Mã Lớp'] || '').trim().toUpperCase() === x.lop &&
+                    String(r2['Thứ'] || '').trim().toLowerCase() === x.thu &&
+                    ((String(r2['Buổi'] || '').trim().toLowerCase() === 'sáng') ? 0 : 1) === x.buoi &&
+                    (parseInt(String(r2['Tiết'] || '').replace(/\D/g, ''), 10) || 0) === x.tiet);
+                return !!(d && String(d['ChuKy_Thuc'] || '').trim() !== '');
+            };
+            const sapXepTiet = (a2, b2) => (a2.thuOrder - b2.thuOrder) || (a2.buoi - b2.buoi) || (a2.tiet - b2.tiet);
+            // 1. Có tiết dạy trong ngày hôm nay: lớp có tiết đầu tiên; lớp đã ký xong thì chuyển sang lớp kế tiếp trong ngày
+            let tietHomNay = tietCuaToi.filter(x => x.ngay === homNay).sort(sapXepTiet);
+            if (tietHomNay.length > 0) {
+                let thuTuLop = [];
+                tietHomNay.forEach(x => { if (!thuTuLop.includes(x.lop)) thuTuLop.push(x.lop); });
+                let lopChuaKy = thuTuLop.find(l => tietHomNay.filter(x => x.lop === l).some(x => !daKyTiet(x)));
+                lopToiDayUuTien = lopChuaKy || thuTuLop[0];
+            } else if (tietCuaToi.length > 0) {
+                // 2. Hôm nay không có tiết (hoặc đang xem tuần khác): lớp có tiết sớm nhất trong tuần
+                lopToiDayUuTien = tietCuaToi.slice().sort(sapXepTiet)[0].lop;
+            }
         }
     } catch (eUuTien) {}
-    let lopCuLaTuDong = !!giaTriLopCu && window._lopTuDongChonSDB === giaTriLopCu;
+    // Lớp đang chọn là lớp do hệ thống tự chọn từ trước khi biết tài khoản (hoặc của tài khoản khác) -> cho phép chọn lại theo phân công
+    let lopCuLaTuDong = !!giaTriLopCu && window._lopTuDongChonSDB === giaTriLopCu && window._lopTuDongTheoMaSDB !== maToiUuTien;
     if (giaTriLopCu && mangLop.includes(giaTriLopCu) && !(lopCuLaTuDong && lopToiDayUuTien && lopToiDayUuTien !== giaTriLopCu)) {
         elementLop.value = giaTriLopCu;
     } else if (mangLop.length > 0 && tuanDangXet) {
         elementLop.value = lopToiDayUuTien || mangLop[0];
         window._lopTuDongChonSDB = elementLop.value;
+        window._lopTuDongTheoMaSDB = maToiUuTien;
     } else {
         elementLop.value = '';
     }
