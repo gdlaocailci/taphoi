@@ -3551,6 +3551,7 @@ function khoiDongDangNhap() {
 
 async function xuLyLayThongTin(maTokenTruyCap) {
     let nutDangNhap = document.getElementById('nutDangNhapG');
+    let buocDangNhap = 'google';
     try {
         const phanHoi = await fetchVoiCoCheThuLai('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${maTokenTruyCap}` } });
         const duLieuXacThuc = await phanHoi.json();
@@ -3562,6 +3563,7 @@ async function xuLyLayThongTin(maTokenTruyCap) {
         } else {
             goiDangNhap.accessToken = maTokenTruyCap;
         }
+        buocDangNhap = 'maychu';
         const phanHoiPhien = await fetch(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', body: JSON.stringify(goiDangNhap) });
         const kqPhien = await phanHoiPhien.json();
         if (!kqPhien || kqPhien.trangThai !== 'thanh_cong' || !kqPhien.phien) {
@@ -3611,7 +3613,11 @@ async function xuLyLayThongTin(maTokenTruyCap) {
     } catch (loi) { 
         console.error("Xác thực không thành công.", loi); 
         if (nutDangNhap) nutDangNhap.innerHTML = `<span class="text-sm font-bold text-red-200">Lỗi kết nối</span>`;
-        if (maTokenTruyCap !== '__HT_SSO_BRIDGE__') alert('Đăng nhập không thành công: ' + (loi && loi.message ? loi.message : loi));
+        if (maTokenTruyCap !== '__HT_SSO_BRIDGE__') {
+            const moTa = window.moTaLoiMangHeThong(loi);
+            const noiXay = (buocDangNhap === 'google') ? 'Bước lấy thông tin tài khoản từ Google không thành công.' : 'Bước xác thực với máy chủ của trường không thành công (có thể máy chủ Google Apps Script đang lỗi hoặc chưa được triển khai lại đúng cách).';
+            alert('Đăng nhập không thành công.\n' + noiXay + '\n\n' + moTa + '\n\nChi tiết kỹ thuật: ' + (loi && loi.message ? loi.message : loi));
+        }
     }
 }
 
