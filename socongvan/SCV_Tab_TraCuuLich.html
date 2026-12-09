@@ -21,8 +21,8 @@
 </div>
 
 <div class="table-scroll">
-  <table id="tblView" style="table-layout: fixed !important; width: 100% !important; min-width: 1205px !important;">
-    <colgroup> <col id="colSuaLich" style="width: 50px; display: none;"> <col style="width: 50px;"> <col style="width: 215px;"> <col style="width: 70px;"> <col style="width: 300px;"> <col style="width: 200px;"> <col style="width: 200px;"> <col style="width: 150px;"> <col style="width: 110px;"> </colgroup>
+  <table id="tblView" style="table-layout: fixed !important; width: 100% !important; min-width: 1245px !important;">
+    <colgroup> <col id="colSuaLich" style="width: 50px; display: none;"> <col style="width: 50px;"> <col style="width: 215px;"> <col style="width: 110px;"> <col style="width: 300px;"> <col style="width: 200px;"> <col style="width: 200px;"> <col style="width: 150px;"> <col style="width: 110px;"> </colgroup>
     <thead>
       <tr> <th id="thSuaLich" style="display: none;">Sửa</th> <th>STT</th> <th>Thời gian<br>(dd/mm/yyyy đến dd/mm/yyyy)</th> <th>Giờ</th> <th>Nội dung công việc</th> <th>Chủ trì</th> <th>Địa điểm</th> <th>Thành phần</th> <th>File đính kèm</th> </tr>
     </thead>
@@ -212,7 +212,7 @@
            ${htmlSua}
            <td style="${centerStyle}">${i+1}</td>
            <td style="${centerStyle} white-space: nowrap;">${r[0] || ""}</td>
-           <td style="${centerStyle}">${r[1] || ""}</td>
+           <td style="${centerStyle}">${String(r[1] || "").split(/\s*,\s*/).join("<br>")}</td>
            <td style="${leftStyle}">${r[2] || ""}</td>
            <td style="${centerStyle}">${r[3] || ""}</td>
            <td style="${centerStyle}">${r[4] || ""}</td>

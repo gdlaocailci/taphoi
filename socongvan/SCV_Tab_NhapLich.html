@@ -17,13 +17,13 @@
     <thead>
       <tr>
         <th style="width:40px">Xóa</th>
-        <th style="width:210px" title="Một ngày: dd/mm/yyyy. Nhiều ngày: dd/mm/yyyy đến dd/mm/yyyy (gõ liền 16 chữ số)">Thời gian<br>(dd/mm/yyyy đến dd/mm/yyyy)</th> <th style="width:80px" title="Chỉ gõ số, ví dụ 0730 -> 07:30">Giờ<br>(hh:mm)</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
+        <th style="width:210px" title="Một ngày: dd/mm/yyyy. Nhiều ngày: dd/mm/yyyy đến dd/mm/yyyy (gõ liền 16 chữ số)">Thời gian<br>(dd/mm/yyyy đến dd/mm/yyyy)</th> <th style="width:130px" title="Chỉ gõ số, ví dụ 0730 -> 07:30. Nhiều khung giờ: gõ liên tiếp 07301400 -> 07:30, 14:00">Giờ<br>(hh:mm, hh:mm)</th> <th>Nội dung công việc <span style="color:red">*</span></th> <th style="width:130px">Chủ trì</th> <th style="width:200px">Địa điểm</th> <th style="width:150px">Thành phần</th> <th style="width:130px">File & AI</th> </tr>
     </thead>
     <tbody id="bodyLich">
        <tr class="input-row">
          <td><button onclick="delRowLich(this)" style="color:red;border:none;background:none;cursor:pointer; font-size: 16px;">🗑️</button></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" inputmode="numeric" autocomplete="off" oninput="formatDateKhoangLich(this, event); autoResize(this)" onblur="hoanTatThoiGianLich(this)" placeholder="dd/mm/yyyy đến dd/mm/yyyy" title="Chỉ gõ số. Gõ đủ ngày bắt đầu sẽ tự điền ngày kết thúc giống vậy; nếu nhiều ngày, gõ tiếp ngày kết thúc." style="resize:none; overflow:hidden;"></textarea></td>
-         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" placeholder="hh:mm" inputmode="numeric" autocomplete="off" oninput="formatGioLich(this); autoResize(this)" onblur="hoanTatGioLich(this)" title="Chỉ gõ số, ví dụ 0730 -> 07:30" style="resize:none; overflow:hidden;"></textarea></td>
+         <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" placeholder="hh:mm, hh:mm" inputmode="numeric" autocomplete="off" oninput="formatGioLich(this); autoResize(this)" onblur="hoanTatGioLich(this)" title="Chỉ gõ số, ví dụ 0730 -> 07:30. Nhiều khung giờ: gõ liên tiếp 07301400 -> 07:30, 14:00" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: left !important; vertical-align: middle !important; padding: 1px;"><textarea class="cell-input" style="text-align: left; padding-left: 8px; min-height:40px; overflow:hidden; resize:none; line-height:1.5;" rows="1" oninput="autoResize(this)" placeholder="Nhập nội dung..."></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
          <td style="text-align: center; vertical-align: middle;"><textarea class="cell-input text-center" rows="1" oninput="autoResize(this)" style="resize:none; overflow:hidden;"></textarea></td>
@@ -172,27 +172,49 @@
     return { val: tu + " đến " + den };
   }
 
-  // ===== Ô GIỜ: chỉ gõ số, tự thành "hh:mm" =====
-  // Chỉ áp dụng khi ô chỉ có số và dấu ":"; giờ cũ ghi dạng khác (vd "7h30", "Từ 07h45' - 09h15'") giữ nguyên.
+  // ===== Ô GIỜ: chỉ gõ số, tự thành "hh:mm"; nhiều khung giờ thì gõ liên tiếp =====
+  // Mỗi 4 chữ số là một khung giờ: gõ "07301400" -> "07:30, 14:00" (tối đa 4 khung).
+  // Chỉ áp dụng khi ô chỉ có số, ":", "," và khoảng trắng; giờ cũ ghi dạng chữ
+  // (vd "7h30", "Từ 07h45' - 09h15'") giữ nguyên.
   function formatGioLich(elm) {
-    const s = elm.value;
-    if (!/^[\d:\s]*$/.test(s)) return;
-    let v = s.replace(/\D/g, '');
-    if (v.length > 0 && +v[0] > 2) v = '0' + v; // gõ "7" -> "07"
-    v = v.substring(0, 4);
-    elm.value = v.length > 2 ? v.substring(0, 2) + ':' + v.substring(2) : v;
+    if (!/^[\d:,\s]*$/.test(elm.value)) return;
+    const so = elm.value.replace(/\D/g, '');
+    const cacKhung = [];
+    let khung = '';
+    for (const c of so) {
+      if (khung === '' && +c > 2) khung = '0';   // đầu khung gõ "7" -> "07"
+      khung += c;
+      if (khung.length === 4) { cacKhung.push(khung); khung = ''; }
+      if (cacKhung.length === 4) break;
+    }
+    if (khung && cacKhung.length < 4) cacKhung.push(khung);
+    elm.value = cacKhung.map(k => k.length > 2 ? k.substring(0, 2) + ':' + k.substring(2) : k).join(', ');
   }
 
-  // Chuẩn hoá giờ về "hh:mm". Trả {val} nếu đọc được, {err} nếu sai, {giuNguyen:true} nếu là chữ tự do (giờ cũ).
-  function chuanHoaGioLich(str) {
+  // Chuẩn hoá MỘT khung giờ về "hh:mm". Trả {val}, {err} hoặc {giuNguyen:true} nếu là chữ tự do.
+  function chuanHoaMotGioLich(str) {
     const s = String(str || '').trim();
-    if (!s) return { val: '' };
     let m = s.match(/^(\d{1,2})(?:\s*(?::|h|giờ|g)\s*(\d{0,2})['phút\s]*)?$/i);
     if (!m) m = /^\d{3,4}$/.test(s) ? [s, s.slice(0, -2), s.slice(-2)] : null;
     if (!m) return /^[\d:]+$/.test(s) ? { err: 'Giờ phải có dạng hh:mm' } : { giuNguyen: true };
     const h = +m[1], p = m[2] ? +m[2] : 0;
-    if (h > 23 || p > 59) return { err: 'Giờ không hợp lệ (giờ 00-23, phút 00-59)' };
+    if (h > 23 || p > 59) return { err: 'Giờ "' + s + '" không hợp lệ (giờ 00-23, phút 00-59)' };
     return { val: String(h).padStart(2, '0') + ':' + String(p).padStart(2, '0') };
+  }
+
+  // Chuẩn hoá ô Giờ (một hoặc nhiều khung, cách nhau bởi dấu phẩy/chấm phẩy) về "hh:mm, hh:mm".
+  function chuanHoaGioLich(str) {
+    const s = String(str || '').trim();
+    if (!s) return { val: '' };
+    const cacPhan = s.split(/[,;]/).map(x => x.trim()).filter(Boolean);
+    const kq = [];
+    for (const phan of cacPhan) {
+      const g = chuanHoaMotGioLich(phan);
+      if (g.err) return g;
+      if (g.giuNguyen) return { giuNguyen: true };
+      kq.push(g.val);
+    }
+    return { val: kq.join(', ') };
   }
 
   function hoanTatGioLich(elm) {
@@ -234,7 +256,7 @@ YÊU CẦU BẮT BUỘC:
 4. TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON PHẲNG với các khóa sau:
 {
   "ngay": "Thời gian tổ chức sự kiện của VĂN BẢN CHÍNH, LUÔN LUÔN dạng dd/MM/yyyy đến dd/MM/yyyy (ngày bắt đầu đến ngày kết thúc). Nếu chỉ diễn ra trong 01 ngày thì hai ngày giống nhau, ví dụ 09/11/2026 đến 09/11/2026. Nếu kéo dài nhiều ngày (tập huấn, hội nghị...), ví dụ 08/12/2026 đến 12/12/2026.",
-  "gio": "Giờ bắt đầu, BẮT BUỘC dạng HH:mm theo 24 giờ (ví dụ 07:30, 14:00). Để chuỗi rỗng nếu văn bản không ghi giờ.",
+  "gio": "Giờ bắt đầu, BẮT BUỘC dạng HH:mm theo 24 giờ (ví dụ 07:30). Nếu trong ngày có nhiều khung giờ (vd sáng và chiều) thì liệt kê giờ bắt đầu của từng khung, cách nhau bởi dấu phẩy (ví dụ 07:30, 14:00). Để chuỗi rỗng nếu văn bản không ghi giờ.",
   "noidung": "Nội dung sự kiện hoặc phần trích yếu của VĂN BẢN CHÍNH.",
   "chutri": "Cơ quan/người chủ trì VĂN BẢN CHÍNH.",
   "diadiem": "Địa điểm tổ chức.",
