@@ -10,7 +10,8 @@ window.kiemTraTuanDaKhoa = function(tuan) {
 // =========================================================================
 window.chuanHoaDinhDanhGiaoVien = function(tenGV) {
     if (!tenGV) return '';
-    let tenChuan = String(tenGV).trim().toLowerCase().normalize('NFC');
+    // Gộp mọi loại khoảng trắng (kể cả NBSP) và bỏ ký tự vô hình để "Phương B1" khớp dù gõ thừa/thiếu dấu cách
+    let tenChuan = String(tenGV).replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFC');
     const tuDienDau = {
         'òa': 'oà', 'óa': 'oá', 'ỏa': 'oả', 'õa': 'oã', 'ọa': 'oạ',
         'òe': 'oè', 'óe': 'oé', 'ỏe': 'oẻ', 'õe': 'oẽ', 'ọe': 'oẹ',
@@ -1830,7 +1831,7 @@ function ketXuatSoDauBaiLenLuoi() {
         if (vungHienThi && tuanChon && !lopChon) {
             let soLopCoQuyen = theSelectLop ? Array.from(theSelectLop.options).filter(o => !o.disabled && o.value !== '').length : 0;
             if (soLopCoQuyen === 0) {
-                vungHienThi.innerHTML = `<div class="p-6 text-center"><p class="py-8 text-orange-600 font-bold text-base">⚠️ Đồng chí không có tiết phân công giảng dạy ở Tuần ${String(tuanChon).replace(/\D/g, '')} (theo dữ liệu Thời khóa biểu).</p></div>`;
+                vungHienThi.innerHTML = window.taoThongBaoKhongCoLopSDB(tuanChon);
             } else {
                 vungHienThi.innerHTML = `<div class="p-4"><p class="text-center py-10 text-slate-500 font-bold">Vui lòng chọn Lớp học được phân công dạy ở Tuần ${String(tuanChon).replace(/\D/g, '')} để xem Sổ đầu bài.</p></div>`;
             }
@@ -2335,7 +2336,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         if (vungHienThi && tuanChon && !lopChon) {
             let soLopCoQuyen = theSelectLop ? Array.from(theSelectLop.options).filter(o => !o.disabled && o.value !== '').length : 0;
             if (soLopCoQuyen === 0) {
-                vungHienThi.innerHTML = `<div class="p-6 text-center"><p class="py-8 text-orange-600 font-bold text-base">⚠️ Đồng chí không có tiết phân công giảng dạy ở Tuần ${String(tuanChon).replace(/\D/g, '')} (theo dữ liệu Thời khóa biểu).</p></div>`;
+                vungHienThi.innerHTML = window.taoThongBaoKhongCoLopSDB(tuanChon);
             } else {
                 vungHienThi.innerHTML = `<div class="p-4"><p class="text-center py-10 text-slate-500 font-bold">Vui lòng chọn Lớp học được phân công dạy ở Tuần ${String(tuanChon).replace(/\D/g, '')} để xem Sổ đầu bài.</p></div>`;
             }
@@ -3778,13 +3779,13 @@ function xuatWordSoDauBai() {
     
     let coQuyenTaiXuong = quyenQuanTri;
     if (!coQuyenTaiXuong && madinhdanhGV) {
-        let maGvDangNhapLC = madinhdanhGV.trim().toLowerCase().normalize('NFC');
+        let maGvDangNhapLC = window.chuanHoaDinhDanhGiaoVien(madinhdanhGV);
         let tkbTuanNay = duLieuTKBGopDaMap.filter(d => String(d['Tuần']).trim() === tuanChon && String(d['Mã Lớp']).trim().toUpperCase() === lopChon.toUpperCase());
         
         coQuyenTaiXuong = tkbTuanNay.some(dong => {
             let monHoc = String(dong['Môn Học']).trim();
             if (monHoc === '') return false;
-            let gvTkb = String(dong['Mã GV']).trim().toLowerCase().normalize('NFC');
+            let gvTkb = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV']);
             let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
             return tapHopGvTkb.includes(maGvDangNhapLC);
         });
@@ -3929,13 +3930,13 @@ async function xuatExcelSoDauBai() {
     
     let coQuyenTaiXuong = quyenQuanTri;
     if (!coQuyenTaiXuong && madinhdanhGV) {
-        let maGvDangNhapLC = madinhdanhGV.trim().toLowerCase().normalize('NFC');
+        let maGvDangNhapLC = window.chuanHoaDinhDanhGiaoVien(madinhdanhGV);
         let tkbTuanNay = duLieuTKBGopDaMap.filter(d => String(d['Tuần']).trim() === tuanChon && String(d['Mã Lớp']).trim().toUpperCase() === lopChon.toUpperCase());
         
         coQuyenTaiXuong = tkbTuanNay.some(dong => {
             let monHoc = String(dong['Môn Học']).trim();
             if (monHoc === '') return false;
-            let gvTkb = String(dong['Mã GV']).trim().toLowerCase().normalize('NFC');
+            let gvTkb = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV']);
             let tapHopGvTkb = gvTkb.split(/[,;&]/).map(g => g.trim());
             return tapHopGvTkb.includes(maGvDangNhapLC);
         });
@@ -4348,6 +4349,19 @@ window.layDanhSachLopDuocDayTheoTuanSDB = function(tuanChon) {
     });
 
     return Array.from(tapHopLopDuocDay).sort(sapXepTenLop);
+};
+
+// Thông báo khi không có lớp nào để chọn: phân biệt "chưa nhận diện được Mã GV" với "tuần này không có tiết"
+window.taoThongBaoKhongCoLopSDB = function(tuanChon) {
+    let tuanSo = String(tuanChon || '').replace(/\D/g, '');
+    let theChot = document.getElementById('theChotQuyenSDB');
+    let maGv = String(maGvDangNhapHeThong || (theChot ? theChot.getAttribute('data-madinhdanh') || '' : '')).trim();
+    let emailDn = String((typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc) ? window.dinhDanhGiaoVienToanCuc : (window.emailGiaoVienToanCuc || '')).trim();
+    if (!maGv || maGv.includes('@')) {
+        let tk = emailDn ? ` <b>${emailDn.replace(/[<>&"]/g, '')}</b>` : '';
+        return `<div class="p-6 text-center"><p class="py-8 text-red-600 font-bold text-base">⚠️ Chưa nhận diện được Mã giáo viên của tài khoản${tk}.<br><span class="text-sm font-semibold text-slate-600">Email đăng nhập chưa trùng cột "Hộp thư điện tử" trong Danh mục giáo viên. Vui lòng báo quản trị viên kiểm tra lại email của đồng chí.</span></p></div>`;
+    }
+    return `<div class="p-6 text-center"><p class="py-8 text-orange-600 font-bold text-base">⚠️ Đồng chí (Mã GV: ${maGv.replace(/[<>&"]/g, '')}) không có tiết phân công giảng dạy ở Tuần ${tuanSo} (theo dữ liệu Thời khóa biểu).</p></div>`;
 };
 
 // Hàm cập nhật lại hộp chọn Lớp (#chonLopSo) mỗi khi chọn Tuần hoặc đổi tài khoản đăng nhập
@@ -4894,7 +4908,7 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
     let theChotQuyen = document.getElementById('theChotQuyenSDB');
     let madinhdanhGV = maGvDangNhapHeThong || (theChotQuyen ? theChotQuyen.getAttribute('data-madinhdanh') || '' : '');
     let quyenQuanTri = coToanQuyenSDB || (theChotQuyen ? (theChotQuyen.getAttribute('data-quantri') === 'true' || theChotQuyen.getAttribute('data-quantri') === true) : false);
-    let maGvDangNhapLC = madinhdanhGV.trim().toLowerCase().normalize('NFC');
+    let maGvDangNhapLC = window.chuanHoaDinhDanhGiaoVien(madinhdanhGV);
 
     // 3. Cập nhật DOM cục bộ
     let cacBang = document.querySelectorAll('#vungHienThiSoDauBai .bang-so-dau-bai-container');
@@ -4934,7 +4948,7 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
                     // let isLockedMoi = isDaLuuMoi && chuKyMoi.trim() !== '';
                     let isLockedMoi = window.kiemTraTuanDaKhoa(tuanChon);
 
-                    let gvTkb = String(dongDuLieuMoi['Mã GV']).trim().toLowerCase().normalize('NFC');
+                    let gvTkb = window.chuanHoaDinhDanhGiaoVien(dongDuLieuMoi['Mã GV']);
                     let quyenNhapThuCong = false;
                     if (quyenQuanTri) {
                         quyenNhapThuCong = true;
