@@ -457,6 +457,12 @@ function xulyPhienDn(phanho) {
   </script>
 
   <style>
+    /* Đồng hồ quay: biểu tượng chờ trong nút bấm, màu theo màu chữ */
+    .dong-ho-quay { position: relative; display: inline-block; box-sizing: border-box; width: 16px; height: 16px; border: 2px solid currentColor; border-radius: 50%; background: radial-gradient(circle closest-side, currentColor 0 17%, transparent 21%); vertical-align: -3px; }
+    .dong-ho-quay::before, .dong-ho-quay::after { content: ""; position: absolute; left: 50%; bottom: 50%; width: 2px; margin-left: -1px; background: currentColor; border-radius: 2px; transform-origin: 50% 100%; animation: dhqXoay linear infinite; }
+    .dong-ho-quay::before { height: 30%; animation-duration: 12s; } /* kim giờ */
+    .dong-ho-quay::after { height: 42%; animation-duration: 1s; } /* kim phút */
+    @keyframes dhqXoay { to { transform: rotate(360deg); } }
     body, input, select, textarea, button, table { font-family: 'Times New Roman', Times, serif !important; font-size: 14px; }
     body { background-color: transparent; min-height: 100vh; overflow: hidden; margin: 0; padding: 0; }
     body::after { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(255, 251, 240, 0.6); z-index: -1; pointer-events: none; }
@@ -2375,7 +2381,7 @@ function taiDlNhacBaoCao(batBuoc = false) {
         dangDongBoNgamNhacBaoCao = true;
         let btnLamMoi = document.getElementById('btnLamMoiNhacBaoCao');
         if (btnLamMoi) {
-            btnLamMoi.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang cập nhật...';
+            btnLamMoi.innerHTML = '<span class="dong-ho-quay me-1"></span> Đang cập nhật...';
         }
     }
 

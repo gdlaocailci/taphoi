@@ -3405,15 +3405,9 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
             b.style.marginBottom = '8px';
             b.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Tải lại trang</span>';
             b.onclick = function() {
-                b.querySelector('svg').style.animation = 'htXoayTaiLai .8s linear infinite';
+                b.querySelector('svg').outerHTML = '<span class="dong-ho-quay dhq-vua inline-block"></span>';
                 window.location.reload();
             };
-            if (!document.getElementById('kieuNutTaiLaiHT')) {
-                const st = document.createElement('style');
-                st.id = 'kieuNutTaiLaiHT';
-                st.textContent = '@keyframes htXoayTaiLai{to{transform:rotate(360deg)}}';
-                document.head.appendChild(st);
-            }
             nut.parentNode.insertBefore(b, nut);
         } catch (e) {}
     }
