@@ -15,7 +15,7 @@
  * - Chrome/Edge/Cốc Cốc: bấm OK → hộp cài của trình duyệt (sự kiện beforeinstallprompt) → "Đang cài…" → cài xong hiện
  *   biểu tượng app + chỉ dẫn mở bằng lối tắt lần sau + nút OK mở app.
  * - prompt() chỉ gọi được ngay sau khi người dùng bấm (Chrome báo NotAllowedError nếu không), nên bấm OK mà sự kiện chưa tới
- *   thì chờ tối đa 4 giây. Trình duyệt KHÔNG phát beforeinstallprompt khi app đã cài → coi như máy đã có app.
+ *   thì chờ 2,5 giây. Trình duyệt KHÔNG phát beforeinstallprompt khi app đã cài → coi như máy đã có app và mở app luôn.
  *   Mỗi index.html bắt sự kiện sớm bằng một dòng script trong <head> (window.__pwaSuKienCai) để không lỡ sự kiện.
  * - Mở app từ trang: máy tính bấm một liên kết target=_blank tới trang này, Chrome/Edge mở bằng cửa sổ app đã cài;
  *   Android dùng intent (cần thử trên máy thật).
@@ -139,10 +139,11 @@
   var bamOk = function () {
     if (trangThaiHienTai === 'xong' || trangThaiHienTai === 'da-cai') return moApp();
     if (suKienCai) return moHopCai();
-    // Sự kiện chưa tới: chờ tối đa 4 giây (lượt bấm còn hiệu lực), không tới thì máy đã có app
+    // Sự kiện chưa tới: chờ 2,5 giây (lượt bấm còn hiệu lực ~5 giây). Không tới nghĩa là máy đã có app
+    // → mở app luôn trong cùng lượt bấm, không bắt bấm OK thêm lần nữa.
     ve('dang-cai');
     clearTimeout(henCho);
-    henCho = setTimeout(function () { henCho = null; if (!suKienCai) ve('da-cai'); }, 4000);
+    henCho = setTimeout(function () { henCho = null; if (!suKienCai) { luu(KHOA_DA_CAI, '1'); moApp(); } }, 2500);
   };
 
   document.addEventListener('click', function (e) {
