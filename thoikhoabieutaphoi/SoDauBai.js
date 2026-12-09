@@ -4364,6 +4364,11 @@ window.taoThongBaoKhongCoLopSDB = function(tuanChon) {
     return `<div class="p-6 text-center"><p class="py-8 text-orange-600 font-bold text-base">⚠️ Đồng chí (Mã GV: ${maGv.replace(/[<>&"]/g, '')}) không có tiết phân công giảng dạy ở Tuần ${tuanSo} (theo dữ liệu Thời khóa biểu).</p></div>`;
 };
 
+// Người dùng tự chọn lớp -> không còn là lớp tự động chọn (không bị ghi đè bởi lớp ưu tiên)
+document.addEventListener('change', function(e) {
+    if (e && e.target && e.target.id === 'chonLopSo') window._lopTuDongChonSDB = '';
+});
+
 // Hàm cập nhật lại hộp chọn Lớp (#chonLopSo) mỗi khi chọn Tuần hoặc đổi tài khoản đăng nhập
 window.capNhatDanhSachLopTheoTuanSDB = function(tuanChon) {
     let elementTuan = document.getElementById('chonTuanSo');
@@ -4383,10 +4388,32 @@ window.capNhatDanhSachLopTheoTuanSDB = function(tuanChon) {
 
     // Nếu lớp đang chọn trước đó vẫn nằm trong danh sách lớp được dạy ở tuần mới thì giữ nguyên;
     // Nếu không có quyền dạy lớp cũ ở tuần này, tự động chọn lớp đầu tiên được phân công (hoặc để trống nếu không có lớp nào)
-    if (giaTriLopCu && mangLop.includes(giaTriLopCu)) {
+    // [ƯU TIÊN LỚP ĐƯỢC PHÂN CÔNG DẠY]: Tài khoản BGH/Admin xem được nhiều lớp nhưng nếu có tiết dạy ở lớp nào trong tuần
+    // thì khi mở Sổ đầu bài ưu tiên hiển thị lớp đó (lớp do người dùng tự chọn thì luôn được giữ nguyên).
+    let lopToiDayUuTien = '';
+    try {
+        let maToi = window.chuanHoaDinhDanhGiaoVien(maGvDangNhapHeThong || '');
+        if (maToi && !String(maGvDangNhapHeThong).includes('@') && mangLop.length > 0) {
+            let tuanSoUT = parseInt(String(tuanDangXet || '').replace(/\D/g, ''), 10) || 0;
+            let tapLopToiDay = new Set();
+            [...(Array.isArray(duLieuTKBGopDaMap) ? duLieuTKBGopDaMap : []),
+             ...(mapTkbToanTapToanCuc && typeof mapTkbToanTapToanCuc === 'object' ? Object.values(mapTkbToanTapToanCuc) : [])].forEach(dong => {
+                let t = dong._tuanSo !== undefined ? dong._tuanSo : (parseInt(String(dong['Tuần'] || '').replace(/\D/g, ''), 10) || 0);
+                if (tuanSoUT > 0 && t !== tuanSoUT) return;
+                let mon = String(dong['Môn Học'] || '').trim();
+                if (!mon || mon === '--' || mon === '---') return;
+                let dsGv = window.chuanHoaDinhDanhGiaoVien(dong['Mã GV'] || '').split(/[,;&]/).map(g => g.trim()).filter(Boolean);
+                if (dsGv.includes(maToi)) tapLopToiDay.add(String(dong['Mã Lớp'] || '').trim().toUpperCase());
+            });
+            lopToiDayUuTien = mangLop.find(l => tapLopToiDay.has(l)) || '';
+        }
+    } catch (eUuTien) {}
+    let lopCuLaTuDong = !!giaTriLopCu && window._lopTuDongChonSDB === giaTriLopCu;
+    if (giaTriLopCu && mangLop.includes(giaTriLopCu) && !(lopCuLaTuDong && lopToiDayUuTien && lopToiDayUuTien !== giaTriLopCu)) {
         elementLop.value = giaTriLopCu;
     } else if (mangLop.length > 0 && tuanDangXet) {
-        elementLop.value = mangLop[0];
+        elementLop.value = lopToiDayUuTien || mangLop[0];
+        window._lopTuDongChonSDB = elementLop.value;
     } else {
         elementLop.value = '';
     }
