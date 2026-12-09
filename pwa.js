@@ -14,10 +14,11 @@
 /* Yêu cầu cài / mở ứng dụng: hiện khi trang đang mở bằng trình duyệt; không có lối dùng tiếp trên trình duyệt.
  * - Chrome/Edge/Cốc Cốc: bấm OK → hộp cài của trình duyệt (sự kiện beforeinstallprompt) → "Đang cài…" → cài xong hiện
  *   biểu tượng app + chỉ dẫn mở bằng lối tắt lần sau + nút OK mở app.
- * - Trình duyệt KHÔNG phát beforeinstallprompt khi app đã cài, hoặc khi người dùng chưa ở trang đủ lâu. Khi đó: nếu biết
- *   máy đã cài (getInstalledRelatedApps, cờ localStorage) thì nhắc mở app; nếu không thì chỉ thao tác cài bằng menu.
- * - Mở app từ trang: Android dùng intent (cần thử trên máy thật); máy tính: Chrome/Edge tự chuyển tab vào cửa sổ app khi cài,
- *   trang tự nhận ra và đóng hộp; trang web không có quyền tự mở app đã cài từ trước.
+ * - prompt() chỉ gọi được ngay sau khi người dùng bấm (Chrome báo NotAllowedError nếu không), nên bấm OK mà sự kiện chưa tới
+ *   thì chờ tối đa 4 giây. Trình duyệt KHÔNG phát beforeinstallprompt khi app đã cài → coi như máy đã có app.
+ *   Mỗi index.html bắt sự kiện sớm bằng một dòng script trong <head> (window.__pwaSuKienCai) để không lỡ sự kiện.
+ * - Mở app từ trang: máy tính bấm một liên kết target=_blank tới trang này, Chrome/Edge mở bằng cửa sổ app đã cài;
+ *   Android dùng intent (cần thử trên máy thật).
  * - iPhone/iPad, Firefox, Zalo/Facebook: trình duyệt không cho trang tự cài, chỉ hiện thao tác ngắn.
  * - Đang mở bằng app hoặc trong iframe: không hiện gì. */
 (function () {
@@ -41,7 +42,7 @@
   var ten = '«' + ((the && the.content) || document.title || 'ứng dụng').replace(/[<>&"]/g, '') + '»';
   var theIcon = document.querySelector('link[rel="apple-touch-icon"]');
   var iconApp = theIcon ? theIcon.href : '';
-  var suKienCai = null, hop = null, trangThaiHienTai = '';
+  var suKienCai = window.__pwaSuKienCai || null, hop = null, trangThaiHienTai = '', henCho = null;
 
   var SVG = function (noiDung) { return '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + noiDung + '</svg>'; };
   var HINH_THIET_BI = laDienThoai
@@ -73,13 +74,7 @@
       noiDung = 'Chọn <b>Cài đặt</b> trong hộp của trình duyệt (nếu có) và chờ trong giây lát.';
     } else if (trangThai === 'xong' || trangThai === 'da-cai') {
       hinh = HINH_APP; tieuDe = trangThai === 'xong' ? 'Đã cài xong ' + ten : 'Máy đã có ứng dụng ' + ten;
-      noiDung = 'Lần sau, hãy mở bằng biểu tượng này trên ' + NOI_MO + '.';
-      if (laAndroid || trangThai === 'xong') { noiDung += ' Bấm <b>OK</b> để mở ứng dụng ngay.'; nut = NUT_OK; }
-      else if (!laIOS) noiDung += ' Hoặc bấm nút <b>Mở trong ứng dụng</b> ở cuối thanh địa chỉ.';
-    } else if (trangThai === 'thu-cong') {
-      noiDung = laDienThoai
-        ? 'Bấm <b>⋮</b> ở góc trên của trình duyệt → <b>Cài đặt ứng dụng</b> (hoặc <b>Thêm vào màn hình chính</b>).'
-        : 'Bấm biểu tượng <b>Cài đặt</b> ở cuối thanh địa chỉ, hoặc <b>⋮</b> / <b>…</b> → <b>Cài đặt trang này dưới dạng ứng dụng</b>.';
+      noiDung = 'Lần sau, hãy mở bằng biểu tượng này trên ' + NOI_MO + '. Bấm <b>OK</b> để mở ứng dụng ngay.';
       nut = NUT_OK;
     } else if (trangThai === 'ios') {
       noiDung = 'Bấm ' + ICON_CHIA_SE + ' <b>Chia sẻ</b> → ' + ICON_THEM + ' <b>Thêm vào MH chính</b>.<br><small>(iPhone/iPad không cho cài tự động.)</small>';
@@ -104,13 +99,18 @@
     return navigator.getInstalledRelatedApps().then(function (ds) { return !!(ds && ds.length); }).catch(function () { return false; });
   };
 
-  // Android: chuyển trang hiện tại sang app đã cài; không tìm thấy app thì Android tải lại trang như cũ
+  // Mở app đã cài. Android: intent (không tìm thấy app thì tải lại trang như cũ).
+  // Máy tính: bấm liên kết mở tab mới tới trang này → Chrome/Edge chuyển vào cửa sổ app đã cài.
   var moApp = function () {
     if (dangLaApp()) return dongHop();
     if (laAndroid) {
       location.href = 'intent://' + location.host + location.pathname + location.search +
         '#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
-    } else ve('da-cai');
+      return;
+    }
+    var a = document.createElement('a');
+    a.href = location.href; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
   };
 
   var moHopCai = function () {
@@ -118,16 +118,19 @@
     ve('dang-cai');
     try {
       var kq = sk.prompt();
-      if (kq && kq.catch) kq.catch(function () { suKienCai = sk; ve('cai'); });
-      sk.userChoice.then(function (c) { if (!c || c.outcome !== 'accepted') { suKienCai = sk; ve('cai'); } });
-    } catch (e) { suKienCai = sk; ve('cai'); }
+      if (kq && kq.catch) kq.catch(function () { ve('cai'); });
+      // Huỷ cài: mỗi sự kiện chỉ prompt() được 1 lần; trình duyệt sẽ phát sự kiện mới ngay sau đó
+      sk.userChoice.then(function (c) { if (!c || c.outcome !== 'accepted') ve('cai'); });
+    } catch (e) { ve('cai'); }
   };
 
   var bamOk = function () {
     if (trangThaiHienTai === 'xong' || trangThaiHienTai === 'da-cai') return moApp();
     if (suKienCai) return moHopCai();
-    // Trình duyệt chưa cho cài tự động: máy đã cài sẵn, hoặc chưa ở trang đủ lâu
-    kiemTraDaCai().then(function (daCai) { if (!suKienCai) ve(daCai ? 'da-cai' : 'thu-cong'); });
+    // Sự kiện chưa tới: chờ tối đa 4 giây (lượt bấm còn hiệu lực), không tới thì máy đã có app
+    ve('dang-cai');
+    clearTimeout(henCho);
+    henCho = setTimeout(function () { henCho = null; if (!suKienCai) ve('da-cai'); }, 4000);
   };
 
   document.addEventListener('click', function (e) {
@@ -140,6 +143,7 @@
     e.preventDefault();
     suKienCai = e;
     luu(KHOA_DA_CAI, null);
+    if (henCho) { clearTimeout(henCho); henCho = null; return moHopCai(); }
     if (trangThaiHienTai !== 'dang-cai') ve('cai');
   });
   window.addEventListener('appinstalled', function () {

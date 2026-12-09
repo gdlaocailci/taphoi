@@ -716,7 +716,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <link rel="apple-touch-icon" href="../icons/sodaubai-192.png">
     <meta name="application-name" content="Sổ đầu bài">
     <meta name="apple-mobile-web-app-title" content="Sổ đầu bài">
-    <script src="../pwa.js?v=5" defer></script>
+    <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__pwaSuKienCai=e;});</script>
+    <script src="../pwa.js?v=6" defer></script>
 </head>
 <body class="bg-gray-100 text-slate-800 h-[100dvh] flex overflow-hidden">
 
