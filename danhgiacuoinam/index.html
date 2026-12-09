@@ -131,7 +131,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
         .hop-xac-thuc { text-align: center; padding: 35px; background: white; border-radius: 12px; border: 1px solid #ddd; width: 100%; max-width: 450px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
 
         #o-luu-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.9); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 10001; }
-        .vong-xoay { width: 50px; height: 50px; border: 5px solid #f3f3f3; border-top: 5px solid var(--mau-c); border-radius: 50%; animation: xoay 1s linear infinite; margin-bottom: 15px; }
+        /* Đang lưu: đồng hồ quay */
+        .vong-xoay { position: relative; display: inline-block; box-sizing: border-box; width: 50px; height: 50px; border: 4px solid var(--mau-c); border-radius: 50%; background: radial-gradient(circle closest-side, var(--mau-c) 0 17%, transparent 21%); animation: none; margin-bottom: 15px; }
+        .vong-xoay::before, .vong-xoay::after { content: ""; position: absolute; left: 50%; bottom: 50%; width: 4px; margin-left: calc(4px / -2); background: var(--mau-c); border-radius: 4px; transform-origin: 50% 100%; animation: dhqXoay linear infinite; }
+        .vong-xoay::before { height: 30%; animation-duration: 12s; } /* kim giờ */
+        .vong-xoay::after { height: 42%; animation-duration: 1s; } /* kim phút */
+        @keyframes dhqXoay { to { transform: rotate(360deg); } }
         @keyframes xoay { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         
         @keyframes hienDan {

@@ -152,7 +152,7 @@
         }
 
         const colSpanNum = IS_AUTH_CV ? 8 : 7;
-        tbody.innerHTML = `<tr><td colspan="${colSpanNum}" class="text-center" style="padding:30px; border: 1px solid #ccc !important;"><div class="spinner" style="width:30px; height:30px; border:4px solid #ccc; border-top:4px solid #1e3a8a; border-radius:50%; animation:spin 1s linear infinite; margin:0 auto;"></div><div style="margin-top:10px; color:#1e3a8a; font-weight:bold;">Đang xuất dữ liệu từ bộ nhớ...</div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colSpanNum}" class="text-center" style="padding:30px; border: 1px solid #ccc !important;"><div class="dong-ho-quay" style="width:30px; height:30px; color:#1e3a8a; display:block; margin:0 auto;"></div><div style="margin-top:10px; color:#1e3a8a; font-weight:bold;">Đang xuất dữ liệu từ bộ nhớ...</div></td></tr>`;
             
         setTimeout(() => {
             let dataCV = window.SCV_CACHE_CONGVAN || [];

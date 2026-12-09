@@ -11,10 +11,7 @@
 
   const KQKT_SPINNER_HTML = `
     <span class="kqkt-loading-wrap">
-      <svg class="kqkt-spin-red" viewBox="0 0 16 16" width="22" height="22" fill="#dc2626" aria-hidden="true">
-        <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/>
-        <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/>
-      </svg>
+      <span class="kqkt-spin-red"></span>
       <span>Đang tổng hợp kết quả kiểm tra...</span>
     </span>
   `;
@@ -53,10 +50,11 @@
         font-weight: bold;
         font-style: normal;
       }
-      .kqkt-spin-red {
-        animation: kqkt-spin-cw 0.85s linear infinite;
-        flex-shrink: 0;
-      }
+      /* Đồng hồ quay (thay mũi tên vòng quay) */
+      .kqkt-spin-red { position: relative; display: inline-block; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid #dc2626; border-radius: 50%; background: radial-gradient(circle closest-side, #dc2626 0 17%, transparent 21%); animation: none; flex-shrink: 0; }
+      .kqkt-spin-red::before, .kqkt-spin-red::after { content: ""; position: absolute; left: 50%; bottom: 50%; width: 2px; margin-left: calc(2px / -2); background: #dc2626; border-radius: 2px; transform-origin: 50% 100%; animation: kqkt-spin-cw linear infinite; }
+      .kqkt-spin-red::before { height: 30%; animation-duration: 12s; } /* kim giờ */
+      .kqkt-spin-red::after { height: 42%; animation-duration: 1s; } /* kim phút */
 
       .kqkt-layout {
         display: flex;
