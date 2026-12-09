@@ -89,8 +89,10 @@
           function parseDateTime(dStr, tStr) {
               if(!dStr) return 0;
               try {
-                  const d = String(dStr).split('/');
-                  if(d.length < 3) return 0;
+                  // Ô có thể là "dd/mm/yyyy" hoặc khoảng "dd/mm/yyyy đến dd/mm/yyyy" -> lấy ngày bắt đầu
+                  const md = String(dStr).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+                  if(!md) return 0;
+                  const d = [md[1], md[2], md[3]];
                   let h = 0, m = 0;
                   if(tStr && String(tStr).includes(':')) {
                       const t = String(tStr).split(':');
@@ -114,7 +116,10 @@
 
               matchedData = dataLich.filter(r => {
                   let timeVal = parseDateTime(r[0], r[1] || "00:00");
-                  if (fTu > 0 && timeVal < fTu) return false;
+                  // Sự kiện nhiều ngày: hiện nếu khoảng [bắt đầu, kết thúc] giao với khoảng đang xem
+                  let cacNgay = String(r[0] || "").match(/\d{1,2}\/\d{1,2}\/\d{4}/g) || [];
+                  let timeEnd = cacNgay.length > 1 ? Math.max(parseDateTime(cacNgay[1], "23:59"), timeVal) : timeVal;
+                  if (fTu > 0 && timeEnd < fTu) return false;
                   if (filtersObj.denNgay && timeVal > fDen) return false;
 
                   if (contentWords.length > 0) {
