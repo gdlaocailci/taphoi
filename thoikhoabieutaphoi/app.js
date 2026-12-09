@@ -3394,6 +3394,36 @@ window.capNhatDaiDanhTinhTaiKhoan = function() {
     } catch (e) {}
 };
 
+// Nút "Tải lại trang" (thay cho F5, tiện khi chạy dạng ứng dụng cài đặt không có thanh trình duyệt)
+(function() {
+    function taoNutTaiLaiTrang() {
+        try {
+            const nut = document.getElementById('nutDangNhapG');
+            if (!nut || document.getElementById('nutTaiLaiTrangHT')) return;
+            const b = document.createElement('button');
+            b.id = 'nutTaiLaiTrangHT';
+            b.type = 'button';
+            b.title = 'Tải lại trang (tương đương F5)';
+            b.className = 'w-full bg-slate-700 hover:bg-slate-600 border border-slate-500 text-white font-bold py-2 px-4 rounded shadow-md flex items-center justify-center gap-2 transition duration-200';
+            b.style.marginBottom = '8px';
+            b.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Tải lại trang</span>';
+            b.onclick = function() {
+                b.querySelector('svg').style.animation = 'htXoayTaiLai .8s linear infinite';
+                window.location.reload();
+            };
+            if (!document.getElementById('kieuNutTaiLaiHT')) {
+                const st = document.createElement('style');
+                st.id = 'kieuNutTaiLaiHT';
+                st.textContent = '@keyframes htXoayTaiLai{to{transform:rotate(360deg)}}';
+                document.head.appendChild(st);
+            }
+            nut.parentNode.insertBefore(b, nut);
+        } catch (e) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', taoNutTaiLaiTrang);
+    else taoNutTaiLaiTrang();
+})();
+
 window.luuPhienDangNhap = function(thongTin) {
     if (!thongTin || !thongTin.email) return;
     try {
