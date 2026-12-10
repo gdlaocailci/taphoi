@@ -11,7 +11,12 @@
   <div style="font-family:'Times New Roman'; font-weight:bold; color:#1e3a8a; font-size:16px;">
     📝 NHẬP LỊCH CÔNG TÁC
   </div>
+  <div>
+    <input type="file" id="fileNhapLichAI" accept="image/*,.pdf,.doc,.docx,.txt,.csv" style="display:none" onchange="chonTepNhapLichAI(this)">
+    <button type="button" id="btnNhapLichAI" onclick="document.getElementById('fileNhapLichAI').click()" class="btn-icon btn-ai-icon" style="height:34px; padding:6px 14px; font-weight:bold;" title="Tải ảnh chụp hoặc file (PDF, Word, TXT, CSV) chứa lịch; AI đọc và điền vào bảng bên dưới để bạn kiểm tra">📷 Nhập lịch từ ảnh/file</button>
+  </div>
 </div>
+<div id="ghiChuNhapAI" style="display:none; margin-bottom:10px; padding:8px 12px; border:1px solid #fde047; background:#fefce8; border-radius:6px; font-size:13px; line-height:1.5;"></div>
 <div class="table-scroll">
   <table id="tblLich">
     <thead>
@@ -301,6 +306,109 @@ YÊU CẦU BẮT BUỘC:
           btn.disabled = false;
           toast("❌ Lỗi kết nối Google Script: " + err.message);
       }).SCV_extractLichFromDocument(linkStr, query, "");
+  }
+
+  // ==========================================================
+  // NHẬP LỊCH TỪ ẢNH/FILE TẢI LÊN (AI điền BẢN NHÁP vào bảng, người dùng kiểm tra rồi bấm Lưu)
+  // ==========================================================
+  function docTepNhapLichAI(file) {
+    return new Promise((resolve, reject) => {
+      const rd = new FileReader();
+      rd.onerror = () => reject(new Error("Không đọc được tệp"));
+      if (/^image\//.test(file.type)) {
+        // Thu nhỏ ảnh (cạnh dài tối đa 2200px) để tải lên nhanh, vẫn đủ rõ chữ
+        rd.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Không mở được ảnh"));
+          img.onload = () => {
+            const k = Math.min(1, 2200 / Math.max(img.width, img.height));
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+            const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+            resolve({ name: file.name, mime: 'image/jpeg', base64: cv.toDataURL('image/jpeg', 0.85).split(',')[1] });
+          };
+          img.src = rd.result;
+        };
+      } else {
+        if (file.size > 12 * 1024 * 1024) return reject(new Error("Tệp quá lớn (tối đa 12MB)"));
+        rd.onload = () => resolve({ name: file.name, mime: file.type || '', base64: String(rd.result).split(',')[1] });
+      }
+      rd.readAsDataURL(file);
+    });
+  }
+
+  function chonTepNhapLichAI(input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const btn = document.getElementById('btnNhapLichAI');
+    const goc = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '⏳ AI đang đọc lịch...';
+    const xong = () => { btn.disabled = false; btn.innerHTML = goc; };
+    docTepNhapLichAI(file).then(fd => {
+      google.script.run.withSuccessHandler(res => {
+        xong();
+        if (res && res.success) doDuLieuNhapLichAI(res.items, file.name);
+        else toast((res && res.message) || "❌ Không đọc được lịch từ tệp");
+      }).withFailureHandler(err => {
+        xong(); toast("❌ Lỗi kết nối: " + (err && err.message ? err.message : err));
+      }).SCV_extractLichFromUpload(fd);
+    }).catch(e => { xong(); toast("⚠️ " + e.message); });
+  }
+
+  function doDuLieuNhapLichAI(items, tenTep) {
+    const tbody = document.getElementById('bodyLich');
+    const trong = tr => !tr.cells[3].querySelector('textarea').value.trim() && !tr.querySelector('.val-id').value;
+    // Dòng đang trống thì dùng lại, còn lại thêm dòng mới; không đụng vào dòng đã nhập
+    const choTrong = Array.from(tbody.rows).filter(trong);
+    const CHUA = '[Chưa cập nhật]';
+    const dongMoi = [];
+    items.forEach(it => {
+      const nd = String(it.noidung || '').trim();
+      if (!nd) return;
+      let tr = choTrong.shift();
+      if (!tr) { addRowLich(); tr = tbody.rows[tbody.rows.length - 1]; }
+      const t = tr.querySelectorAll('textarea');
+      const tg = chuanHoaThoiGianLich(it.ngay || '');
+      t[0].value = tg.err ? String(it.ngay || '') : (tg.val || '');
+      const g = chuanHoaGioLich(it.gio || '');
+      t[1].value = g.err ? String(it.gio || '') : (g.val !== undefined ? g.val : String(it.gio || ''));
+      t[2].value = nd;
+      t[3].value = String(it.chutri || '').trim() || CHUA;
+      t[4].value = String(it.diadiem || '').trim() || CHUA;
+      t[5].value = String(it.thanhphan || '').trim() || CHUA;
+      t.forEach(autoResize);
+      tr.style.background = '#fffbeb';
+      dongMoi.push(tr);
+    });
+    const canhBao = kiemTraTrungLichAI(dongMoi);
+    const box = document.getElementById('ghiChuNhapAI');
+    box.style.display = 'block';
+    box.innerHTML = '✨ <b>Bản nháp từ "' + String(tenTep).replace(/</g, '&lt;') + '": ' + dongMoi.length + ' dòng lịch</b> (nền vàng). AI có thể đọc sai: hãy đối chiếu từng dòng với bản gốc, sửa ô nào cần (ô thiếu ghi ' + CHUA + '), rồi bấm <b>LƯU LỊCH CÔNG TÁC</b>. Chưa bấm Lưu thì chưa có gì được ghi vào lịch.' +
+      (canhBao.length ? '<div style="color:#b91c1c; margin-top:6px;">' + canhBao.map(x => '⚠️ ' + x).join('<br>') + '</div>' : '');
+    if (dongMoi[0]) dongMoi[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(dongMoi.length ? "✨ Đã điền " + dongMoi.length + " dòng nháp, hãy kiểm tra rồi Lưu" : "⚠️ Không có dòng lịch nào để điền");
+  }
+
+  // Cảnh báo trùng: cùng ngày bắt đầu + cùng giờ (trong bản nháp hoặc với lịch đã có), hoặc đã có dòng cùng ngày + cùng nội dung
+  function kiemTraTrungLichAI(dongMoi) {
+    const ngayDau = v => (String(v || '').match(/\d{1,2}\/\d{1,2}\/\d{4}/) || [''])[0];
+    const chuan = v => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const cu = (window.SCV_CACHE_LICH || []).map(r => ({ ngay: ngayDau(r[0]), gio: chuan(r[1]), nd: chuan(r[2]), ct: chuan(r[3]), dd: chuan(r[4]) }));
+    const nhat = [];
+    const kq = [];
+    dongMoi.forEach((tr, i) => {
+      const t = tr.querySelectorAll('textarea');
+      const m = { ngay: ngayDau(t[0].value), gio: chuan(t[1].value), nd: chuan(t[2].value), ct: chuan(t[3].value), dd: chuan(t[4].value) };
+      const ten = 'Dòng nháp ' + (i + 1);
+      cu.concat(nhat).forEach(o => {
+        if (!m.ngay || o.ngay !== m.ngay) return;
+        if (o.nd && o.nd === m.nd) kq.push(ten + ': có vẻ đã tồn tại cùng ngày, cùng nội dung [Cảnh báo: có thể trùng dòng đã có].');
+        else if (m.gio && o.gio === m.gio) kq.push(ten + ': [Cảnh báo: Trùng thời gian] ' + m.ngay + ' ' + m.gio + ' với "' + o.nd.slice(0, 50) + '".');
+      });
+      nhat.push(m);
+    });
+    return kq.slice(0, 10);
   }
 
   function handleSaveLich() {
