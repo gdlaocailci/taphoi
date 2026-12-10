@@ -546,9 +546,11 @@ window.anhXaQuyenNhanhKhiDoiTaiKhoan = function(dinhDanhMoi) {
         let tenGvCached = cachedQ.tenGV || window.layHoTenDayDuGiaoVienSDB(maGvDangNhapHeThong) || maGvDangNhapHeThong;
         coToanQuyenSDB = !!cachedQ.toanQuyen;
         quyenKhoaSdbServer = !!(cachedQ.quyenKhoaSdb || cachedQ.toanQuyen);
-        tuDienQuyenPhanCong = (cachedQ.quyenTheoLop && Object.keys(cachedQ.quyenTheoLop).length > 0)
-            ? cachedQ.quyenTheoLop
-            : window.tinhPhanCongTuTkbDaCoSDB(maGvDangNhapHeThong);
+        // Luôn tính lại theo TKB đang có trên máy (TKB có thể vừa thay đổi); chỉ dùng bản ghi nhớ khi chưa có TKB
+        let quyenTheoTkbMoi = window.tinhPhanCongTuTkbDaCoSDB(maGvDangNhapHeThong);
+        tuDienQuyenPhanCong = (Object.keys(quyenTheoTkbMoi).length > 0 || duLieuTKBGopDaMap.length > 0)
+            ? quyenTheoTkbMoi
+            : (cachedQ.quyenTheoLop || {});
 
         if (tenGvCached && tenGvCached.trim() !== '') {
             danhSachGiaoVienToanCuc = [tenGvCached.trim()];
@@ -893,7 +895,7 @@ setInterval(() => {
         : ((typeof window.emailGiaoVienToanCuc !== 'undefined' && window.emailGiaoVienToanCuc !== '') ? String(window.emailGiaoVienToanCuc).trim() : '');
     if (daTaiDuLieuSoDauBai && dinhDanhDaNapSDB !== null && dinhDanhHienTai !== dinhDanhDaNapSDB) {
         dinhDanhDaNapSDB = dinhDanhHienTai;
-        if (duLieuTKBGopDaMap.length > 0 && !epLamMoiNen) {
+        if (duLieuTKBGopDaMap.length > 0) {
             // Dữ liệu SĐB, TKB, PPCT đã có sẵn -> Đối chiếu quyền trực tiếp trên RAM (0ms), không tải lại dữ liệu đã có!
             let ketQuaDoiChieu = window.anhXaQuyenNhanhKhiDoiTaiKhoan(dinhDanhHienTai);
             let khungSDB = document.getElementById('khungSoDauBai');
@@ -915,6 +917,33 @@ setInterval(() => {
         }
     }
 }, 250);
+
+// [QUYỀN KÝ THEO TKB MỚI NHẤT]: Tải lại ngầm TKB + Sổ đầu bài khi dữ liệu trên máy đã cũ, để giáo viên vừa được
+// phân công trên TKB nhận quyền ký ngay mà không cần đăng nhập lại. Không chạy khi đang gõ dở hoặc đang tải.
+const SDB_KHOANG_CACH_LAM_MOI_TOI_THIEU_MS = 60 * 1000;   // Mở tab / quay lại ứng dụng: tải lại nếu cũ hơn 60 giây
+const SDB_CHU_KY_LAM_MOI_KHI_DANG_MO_MS = 2 * 60 * 1000;   // Đang mở Sổ đầu bài liên tục: tải lại mỗi khi cũ hơn 2 phút
+window.lamMoiNenSoDauBaiNeuCu = function(soMsToiThieu) {
+    let nguong = (typeof soMsToiThieu === 'number') ? soMsToiThieu : SDB_KHOANG_CACH_LAM_MOI_TOI_THIEU_MS;
+    if (!daTaiDuLieuSoDauBai || dangTaiDuLieuSoDauBai || coThayDoiChuaLuu_SDB) return false;
+    if (duLieuTKBGopDaMap.length === 0) return false;
+    if (Date.now() - (window._lanTaiCuoiSDB || 0) < nguong) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false; // Mất mạng: dùng bản đã lưu lần cuối
+    window._lanTaiCuoiSDB = Date.now(); // Chặn gọi dồn dập trong lúc đang tải
+    thucThiTaiDuLieuVaVeLuoi(document.getElementById('vungHienThiSoDauBai'), true, true);
+    return true;
+};
+(function() {
+    const dangXemSoDauBai = () => {
+        if (document.visibilityState && document.visibilityState !== 'visible') return false;
+        let khungSDB = document.getElementById('khungSoDauBai');
+        return !!(khungSDB && !khungSDB.classList.contains('hidden')); // Chỉ làm mới khi đang mở Sổ đầu bài
+    };
+    const khiQuayLaiUngDung = () => { if (dangXemSoDauBai()) window.lamMoiNenSoDauBaiNeuCu(); };
+    setInterval(() => { if (dangXemSoDauBai()) window.lamMoiNenSoDauBaiNeuCu(SDB_CHU_KY_LAM_MOI_KHI_DANG_MO_MS); }, 30 * 1000);
+    document.addEventListener('visibilitychange', khiQuayLaiUngDung);
+    window.addEventListener('pageshow', khiQuayLaiUngDung);
+    window.addEventListener('online', khiQuayLaiUngDung);
+})();
 
 async function taiDuLieuSoDauBaiTuMayChu() {
     let coDangNhapSDB = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '')
@@ -947,11 +976,8 @@ async function taiDuLieuSoDauBaiTuMayChu() {
         } else if (elTuan && elTuan.value && elLop && elLop.value && !coThayDoiChuaLuu_SDB) {
             thucThiKetXuatSoDauBaiLenLuoi();
         }
-        // [STALE-WHILE-REVALIDATE]: Nếu dữ liệu đã quá 4 phút -> âm thầm đồng bộ lại cửa sổ 3 tuần gần nhất ở nền
-        if (!coThayDoiChuaLuu_SDB && (Date.now() - (window._lanTaiCuoiSDB || 0) > 4 * 60 * 1000)) {
-            const vungHienThiNen = document.getElementById('vungHienThiSoDauBai');
-            setTimeout(() => thucThiTaiDuLieuVaVeLuoi(vungHienThiNen, true, true), 150);
-        }
+        // [STALE-WHILE-REVALIDATE]: Dữ liệu đã cũ -> âm thầm tải lại cửa sổ 3 tuần gần nhất ở nền để nhận TKB mới (quyền ký theo tiết)
+        setTimeout(() => window.lamMoiNenSoDauBaiNeuCu(), 150);
         return;
     }
     
@@ -1151,7 +1177,7 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
     }
 
     let daHienThiTuCache = false;
-    if (duLieuTKBGopDaMap.length > 0) {
+    if (duLieuTKBGopDaMap.length > 0 && !epLamMoiNen) {
         // Dữ liệu SĐB, TKB, PPCT đã có sẵn trong RAM -> Không tải lại, chỉ đối chiếu xác định quyền và tải bổ sung thông tin chưa có (nếu thiếu)
         dinhDanhDaNapSDB = dinhDanhGoiLen;
         daTaiDuLieuSoDauBai = true;
@@ -1631,9 +1657,11 @@ function khoiTaoDuLieuSoDauBai(duLieuSever) {
         let khoaTuanLop = `${tuanStr}_${lopStr}`;
 
         if (!mapDuiLieuHopNhat[khoa]) {
-            // Chỉ tự động điền tiết từ TKB vào nếu tuần đó của lớp đó CHƯA TỪNG LƯU Sổ đầu bài.
-            // Nếu tuần đó đã lưu SĐB mà ở tiết này SĐB trống còn TKB có môn, giữ nguyên trạng thái trống của SĐB để đối chiếu phát hiện thay đổi!
-            if (!tapHopTuanLopDaLuu.has(khoaTuanLop)) {
+            // Tự động điền tiết từ TKB nếu tuần đó của lớp đó CHƯA TỪNG LƯU Sổ đầu bài.
+            // Tuần đã lưu SĐB (chưa khoá) mà TKB có thêm tiết mới -> cũng tự nhận theo TKB để GV mới ký được ngay.
+            let coMonTkbMoi = String(dongTkb['Môn Học'] || '').trim() !== '';
+            let laTietTkbMoiCuaTuanDaLuu = tapHopTuanLopDaLuu.has(khoaTuanLop) && coMonTkbMoi && !window.kiemTraTuanDaKhoa(tuanStr);
+            if (!tapHopTuanLopDaLuu.has(khoaTuanLop) || laTietTkbMoiCuaTuanDaLuu) {
                 mapDuiLieuHopNhat[khoa] = {
                     'Tuần': tuanStr,
                     'Mã Lớp': lopStr,
@@ -1649,15 +1677,32 @@ function khoiTaoDuLieuSoDauBai(duLieuSever) {
                     'ChiTietChuyenCan': (window.duLieuDiemDanhSDB && window.duLieuDiemDanhSDB[khoa]) ? window.duLieuDiemDanhSDB[khoa] : null,
                     'DaLuu': false 
                 };
+                if (laTietTkbMoiCuaTuanDaLuu) {
+                    // Tiết mới có trên TKB của tuần đã lưu sổ -> tự nhận theo TKB (đánh dấu thay đổi để lưu lên máy chủ)
+                    mapDuiLieuHopNhat[khoa].TrangThaiThayDoi = true;
+                    mapDuiLieuHopNhat[khoa].DaDongBoTKB = true;
+                }
             }
         } else {
-            // Chỉ gán Mã GV từ TKB nếu đúng cùng môn học
-            let monSdbHienTai = String(mapDuiLieuHopNhat[khoa]['Môn Học'] || '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
+            let dongSdb = mapDuiLieuHopNhat[khoa];
+            let monSdbHienTai = String(dongSdb['Môn Học'] || '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
             let monTkbHienTai = String(dongTkb['Môn Học'] || '').trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
             if (monSdbHienTai === monTkbHienTai) {
-                if (!mapDuiLieuHopNhat[khoa]['Mã GV'] || mapDuiLieuHopNhat[khoa]['Mã GV'].trim() === '') {
-                    mapDuiLieuHopNhat[khoa]['Mã GV'] = dongTkb['Mã GV'] || '';
+                // Cùng môn: GV dạy lấy theo TKB của đúng tuần đó
+                if (!dongSdb['Mã GV'] || dongSdb['Mã GV'].trim() === '') {
+                    dongSdb['Mã GV'] = dongTkb['Mã GV'] || '';
                 }
+            } else if (monTkbHienTai !== '' && String(dongSdb['ChuKy_Thuc'] || '').trim() === '' && !window.kiemTraTuanDaKhoa(dongTkb['Tuần'])) {
+                // TKB đổi môn ở tiết đã lưu sổ nhưng CHƯA KÝ (tuần chưa khoá) -> tự nhận môn & GV mới theo TKB
+                // (tiết đã ký giữ nguyên làm minh chứng, xử lý bằng chức năng Đối chiếu TKB)
+                dongSdb['Môn Học'] = dongTkb['Môn Học'] || '';
+                dongSdb['Mã GV'] = dongTkb['Mã GV'] || '';
+                dongSdb['TietPPCT_Thuc'] = '';
+                dongSdb['TenBai_Thuc'] = '';
+                dongSdb['NhanXet_Thuc'] = '';
+                dongSdb['XepLoai_Thuc'] = '';
+                dongSdb.TrangThaiThayDoi = true;
+                dongSdb.DaDongBoTKB = true;
             }
         }
     });
