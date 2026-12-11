@@ -1037,6 +1037,28 @@ function danhDauDongThayDoi(tr) {
 }
 
 // =========================================================================
+// Đánh dấu trạng thái ký của dòng tiết để CSS tô màu (chỉ hiển thị, không ảnh hưởng lưu/ký):
+//   data-trangthaiky="da-ky"   : đã có chữ ký GV
+//   data-trangthaiky="chua-ky" : đã nhập tên bài hoặc nhận xét nhưng chưa ký
+//   (bỏ thuộc tính)            : tiết trống / chưa nhập gì
+// =========================================================================
+window.danhDauTrangThaiKyDongSDB = function(tr, daKyTen) {
+    if (!tr) return;
+    let layGiaTriO = (loai) => {
+        let td = tr.querySelector(`td[data-loai="${loai}"]`);
+        if (!td) return '';
+        let theNhap = td.querySelector('input, textarea, select');
+        return String(theNhap ? theNhap.value : td.textContent).trim();
+    };
+    let trangThai = '';
+    if (daKyTen) trangThai = 'da-ky';
+    else if (layGiaTriO('tenBai') !== '' || layGiaTriO('nhanXet') !== '') trangThai = 'chua-ky';
+
+    if (trangThai) tr.setAttribute('data-trangthaiky', trangThai);
+    else tr.removeAttribute('data-trangthaiky');
+};
+
+// =========================================================================
 // [NÂNG CẤP]: THUẬT TOÁN ĐỔ MÀU ĐEN RÕ NÉT CHO TẤT CẢ CÁC TIẾT ĐÃ KÝ TÊN
 // =========================================================================
 window.capNhatMauChuDongDaKy = function(tr) {
@@ -1048,6 +1070,7 @@ window.capNhatMauChuDongDaKy = function(tr) {
     let giaTriChuKy = inpChuKy ? String(inpChuKy.value || '').trim() : String(cellChuKy.innerText || '').trim();
     let daKyTen = giaTriChuKy !== '';
     let daKyTruocDo = tr.getAttribute('data-daky') === 'true';
+    window.danhDauTrangThaiKyDongSDB(tr, daKyTen);
 
     // Tối ưu tốc độ kết xuất: Nếu dòng chưa ký và trước đó cũng chưa từng ở trạng thái đã ký thì bỏ qua quét DOM
     if (!daKyTen && !daKyTruocDo) {
@@ -1060,16 +1083,21 @@ window.capNhatMauChuDongDaKy = function(tr) {
 
     if (daKyTen) {
         cacCellTiet.forEach(td => {
+            // Ô Tên bài / Nhận xét: không ép màu đen trực tiếp để CSS tô màu "Đã ký" trên màn hình (in/xuất Word vẫn chữ đen)
+            let loaiO = td.getAttribute('data-loai') || '';
+            let epMauDen = !(loaiO === 'tenBai' || loaiO === 'nhanXet');
             td.classList.remove('text-emerald-700', 'text-blue-700', 'text-slate-700', 'text-slate-800', 'text-slate-900');
             td.classList.add('text-black');
-            td.style.setProperty('color', '#000000', 'important');
+            if (epMauDen) td.style.setProperty('color', '#000000', 'important');
 
             let cacPhanTuCon = td.querySelectorAll('input, textarea, select, span, button, div');
             cacPhanTuCon.forEach(el => {
                 el.classList.remove('bg-slate-100', 'opacity-70', 'opacity-60', 'text-blue-700', 'text-emerald-700', 'text-slate-400', 'text-slate-700', 'text-slate-800', 'text-slate-900');
                 el.classList.add('text-black', 'bg-transparent');
-                el.style.setProperty('color', '#000000', 'important');
-                el.style.setProperty('-webkit-text-fill-color', '#000000', 'important');
+                if (epMauDen) {
+                    el.style.setProperty('color', '#000000', 'important');
+                    el.style.setProperty('-webkit-text-fill-color', '#000000', 'important');
+                }
                 el.style.setProperty('background-color', 'transparent', 'important');
                 el.style.setProperty('opacity', '1', 'important');
             });
