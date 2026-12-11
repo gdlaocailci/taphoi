@@ -16,12 +16,12 @@
     const URL_JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
     const URL_EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js';
 
-    // Khổ A4 (pt) và lề: trên/dưới/phải 10 mm, trái 15 mm (chừa gáy đóng sổ)
+    // Khổ A4 (pt) và lề: trên/dưới/phải 10 mm, trái 22 mm (chừa gáy đóng sổ)
     const KHO_GIAY = {
         doc: { rong: 595.3, cao: 841.9 },
         ngang: { rong: 841.9, cao: 595.3 }
     };
-    const LE = { tren: 28.35, duoi: 28.35, trai: 42.5, phai: 28.35 };
+    const LE = { tren: 28.35, duoi: 28.35, trai: 62, phai: 28.35 }; // lề trái ≈ 2,2 cm để đóng sổ
     const TIEU_DE_COT = ['THỨ', 'TIẾT', 'C.CẦN', 'MÔN', 'TIẾT PPCT', 'TÊN BÀI DẠY', 'NHẬN XÉT CỦA GV', 'XẾP LOẠI', 'GIÁO VIÊN DẠY'];
     const DS_THU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
     // Khoảng trống để ký sống (pt, ≈ 2 cm) giữa phần nhận xét và dòng "Người ký" của GVCN và BGH
@@ -33,7 +33,7 @@
 
     // Thông số đo cho từng loại tệp (Word dùng giãn dòng "chính xác", Excel dòng chữ cao hơn)
     const HO_SO = {
-        word: { heSoDong: 1.2, demDoc: 1, demNgang: 2.5, vien: 1, duPhong: 0.975, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
+        word: { heSoDong: 1.2, demDoc: 1, demNgang: 2.5, vien: 1, duPhong: 0.93, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
         excel: { heSoDong: 1.2, demDoc: 2, demNgang: 3, vien: 0.5, duPhong: 0.96, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
         // PDF dựng bằng pdfMake (phông Roboto, rộng hơn Times ~13%, dòng cao ~1,17)
         pdf: { heSoDong: 1.17, demDoc: 1.5, demNgang: 2.5, vien: 1, duPhong: 0.95, coMax: 12, coMinDoc: 9, coMinNgang: 7, heSoRong: 1.2 }
@@ -449,7 +449,7 @@
                 const cuoiBuoi = cuoiNgay || ngay.dong[iD + 1].buoi !== d.buoi;
                 const vTren = iD === 0 ? dam : (dauBuoi ? lien : dut);
                 const vDuoi = cuoiNgay ? dam : (cuoiBuoi ? lien : dut);
-                const giu = !cuoiNgay; // giữ trọn một ngày trên cùng trang
+                const giu = false; // Word dễ đẩy cả ngày sang trang sau nếu dùng keepNext; bố cục đã chừa dư để không tràn
                 xml += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(bc.caoHang[iN][iD])}" w:hRule="atLeast"/></w:trPr>`;
                 // Cột THỨ gộp dọc cả ngày
                 if (iD === 0) {
@@ -657,7 +657,7 @@
         worksheet.pageSetup = Object.assign({
             paperSize: 9,
             orientation: bc.huong === 'ngang' ? 'landscape' : 'portrait',
-            horizontalCentered: true,
+            horizontalCentered: false, // giữ đúng lề trái để đóng sổ
             margins: { left: inch(LE.trai), right: inch(LE.phai), top: inch(LE.tren), bottom: inch(LE.duoi), header: 0, footer: 0 },
             printArea: `A1:I${r - 1}`
         }, bc.huong === 'doc'
