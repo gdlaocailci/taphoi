@@ -6316,6 +6316,14 @@ window.taoHtmlBadgeKySoSDB = function (tuanSo, lopChon) {
 };
 
 window.taoDocDefPdfSoDauBai_ = function (tuanSo, lopHienTai) {
+    // Bố cục PDF mặc định: vừa 1 trang A4 dọc hoặc 2 trang A4 ngang, có chỗ ký sống (XuatSoDauBaiVuaTrang.js)
+    if (window.XuatSoDauBaiVuaTrang && typeof window.XuatSoDauBaiVuaTrang.taoDocDefPdfTuDom === 'function') {
+        try {
+            // Trả về Promise; nơi gọi dùng await
+            return window.XuatSoDauBaiVuaTrang.taoDocDefPdfTuDom(null,
+                window.KySoTichHop ? (dd => window.KySoTichHop.taoPdfBase64TuPdfMake(dd)) : null);
+        } catch (loiPdf) { console.error('Lỗi dựng PDF vừa trang, dùng bố cục cũ:', loiPdf); }
+    }
     let khungGoc = document.querySelector('#vungHienThiSoDauBai .bang-so-dau-bai-container');
     let ngayHeader = (khungGoc?.querySelector('.header-ngay')?.innerText || '').trim();
     let namHoc = (typeof namHocHienTai !== 'undefined' && namHocHienTai)
@@ -6562,6 +6570,15 @@ window.luuVaKySoYKienTuModal = async function () {
         return alert('Đã lưu ý kiến, nhưng chưa tải được module KySoTichHop.js.');
     }
 
+    // Hỏi hướng in PDF một lần (mặc định In ngang) nếu có lớp chưa có bản PDF trên Drive cần tạo mới
+    if (window.XuatSoDauBaiVuaTrang && typeof window.XuatSoDauBaiVuaTrang.hoiHuongIn === 'function') {
+        let canTaoPdfMoi = dsLopMucTieu.some(l => {
+            let br = window.duLieuKySoSDB && window.duLieuKySoSDB[tuanSo + '_' + String(l || '').trim().toUpperCase()];
+            return !(br && br.fileId);
+        });
+        if (canTaoPdfMoi && !(await window.XuatSoDauBaiVuaTrang.hoiHuongIn())) return;
+    }
+
     const danhSachTaiLieu = dsLopMucTieu.map(lopItem => {
         let lopNorm = String(lopItem || '').trim().toUpperCase();
         let khoa = tuanSo + '_' + lopNorm;
@@ -6589,7 +6606,7 @@ window.luuVaKySoYKienTuModal = async function () {
                     }
                 }
                 if (!b64) {
-                    let docDef = window.taoDocDefPdfSoDauBaiChoLop_(tuanSo, lopNorm, lopHienTai);
+                    let docDef = await window.taoDocDefPdfSoDauBaiChoLop_(tuanSo, lopNorm, lopHienTai);
                     b64 = await window.KySoTichHop.taoPdfBase64TuPdfMake(docDef);
                 }
                 return { pdfBase64: b64 };

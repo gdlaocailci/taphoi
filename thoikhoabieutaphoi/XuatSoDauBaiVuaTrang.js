@@ -34,7 +34,9 @@
     // Thông số đo cho từng loại tệp (Word dùng giãn dòng "chính xác", Excel dòng chữ cao hơn)
     const HO_SO = {
         word: { heSoDong: 1.2, demDoc: 1, demNgang: 2.5, vien: 1, duPhong: 0.975, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
-        excel: { heSoDong: 1.2, demDoc: 2, demNgang: 3, vien: 0.5, duPhong: 0.96, coMax: 13, coMinDoc: 10, coMinNgang: 7 }
+        excel: { heSoDong: 1.2, demDoc: 2, demNgang: 3, vien: 0.5, duPhong: 0.96, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
+        // PDF dựng bằng pdfMake (phông Roboto, rộng hơn Times ~13%, dòng cao ~1,17)
+        pdf: { heSoDong: 1.17, demDoc: 1.5, demNgang: 2.5, vien: 1, duPhong: 0.95, coMax: 12, coMinDoc: 9, coMinNgang: 7, heSoRong: 1.2 }
     };
 
     // ---------------------------------------------------------------- tiện ích
@@ -67,13 +69,14 @@
     // ---------------------------------------------------------------- đo chữ
     let _ctx = null;
     const _boNhoDo = new Map();
+    let _heSoRong = 1; // 1 = Times New Roman; PDF (Roboto) rộng hơn nên được nhân hệ số
     function doRong(chu, co, dam) {
-        const khoa = `${dam ? 1 : 0}|${co}|${chu}`;
+        const khoa = `${_heSoRong}|${dam ? 1 : 0}|${co}|${chu}`;
         if (_boNhoDo.has(khoa)) return _boNhoDo.get(khoa);
         if (!_ctx) _ctx = document.createElement('canvas').getContext('2d');
         _ctx.font = `${dam ? 'bold ' : ''}${co}pt ${PHONG_DO}`;
         // canvas đo theo px CSS (96dpi); 1pt = 4/3 px → quy về pt
-        const rong = _ctx.measureText(chu).width * 0.75;
+        const rong = _ctx.measureText(chu).width * 0.75 * _heSoRong;
         if (_boNhoDo.size > 50000) _boNhoDo.clear();
         _boNhoDo.set(khoa, rong);
         return rong;
@@ -276,7 +279,7 @@
 
     function tinhTrang(dl, huong, co, hs, loai, soTrang) {
         const kho = KHO_GIAY[huong];
-        const rongDung = (kho.rong - LE.trai - LE.phai) * (loai === 'excel' ? 0.95 : 0.995);
+        const rongDung = (kho.rong - LE.trai - LE.phai) * (loai === 'excel' ? 0.95 : (loai === 'pdf' ? 0.985 : 0.995));
         const caoDung = (kho.cao - LE.tren - LE.duoi) * hs.duPhong;
         // Thử các cách chia cột (độ rộng Môn/GV, tỉ lệ Tên bài/Nhận xét), chọn cách cho tổng chiều cao các hàng nhỏ nhất
         let cot = null, caoNgay = null, tongMin = Infinity;
@@ -331,8 +334,13 @@
 
     // huongChon: 'doc' = 1 trang dọc; 'ngang' = 2 trang ngang; bỏ trống = tự chọn (dọc nếu vừa, không thì ngang).
     // Cỡ chữ luôn là lớn nhất còn vừa trang; phần dư được chia đều cho các hàng để khung kẻ kín trang.
-    function lapBoCuc(dl, loai, huongChon) {
-        const hs = HO_SO[loai];
+    function lapBoCuc(dl, loai, huongChon, coTran) {
+        const hs = Object.assign({}, HO_SO[loai]);
+        if (coTran) hs.coMax = Math.min(hs.coMax, coTran);
+        _heSoRong = hs.heSoRong || 1;
+        try { return lapBoCucNoiBo(dl, loai, huongChon, hs); } finally { _heSoRong = 1; }
+    }
+    function lapBoCucNoiBo(dl, loai, huongChon, hs) {
         const thu = (huong, soTrang, coMin) => {
             for (let co = hs.coMax; co >= coMin; co -= 0.5) {
                 const bc = tinhTrang(dl, huong, co, hs, loai, soTrang);
@@ -659,6 +667,103 @@
         worksheet.views = [{ showGridLines: false }];
     }
 
+    // ================================================================= PDF (pdfMake) cho ký số
+    let dd_tongTrang = 0;
+    function taoDocDefPdf(dl, bc) {
+        const { co, cot, hs } = bc;
+        const den = '#000000';
+        const kho = KHO_GIAY[bc.huong];
+        const cell = (text, opt, cao, soDongChu) => Object.assign({
+            text, fontSize: co, color: den,
+            margin: [hs.demNgang, hs.demDoc + Math.max(0, (cao - 2 * hs.demDoc - hs.vien - soDongChu * co * hs.heSoDong) / 2), hs.demNgang, hs.demDoc]
+        }, opt);
+        const dongChu = (chu, i, laTieuDe) => demDong(chu, cot[i] - 2 * hs.demNgang - 1, co, laTieuDe);
+
+        const taoBang = (tu, den2, layThanhPhanDau) => {
+            const body = [];
+            const kieuDong = []; // 'tieuDe' | 'dauNgay' | 'dauBuoi' | 'giua'
+            const caoDong = [];
+            body.push(TIEU_DE_COT.map((t, i) => cell(t, { bold: true, alignment: 'center', fillColor: '#f2f2f2' }, bc.dau.cotTieuDe, dongChu(t, i, true))));
+            kieuDong.push('tieuDe'); caoDong.push(bc.dau.cotTieuDe);
+            for (let iN = tu; iN < den2; iN++) {
+                const ngay = dl.dsNgay[iN];
+                const tongCao = bc.caoHang[iN].reduce((a, b) => a + b, 0);
+                ngay.dong.forEach((d, iD) => {
+                    const cao = bc.caoHang[iN][iD];
+                    const hang = [];
+                    if (iD === 0) {
+                        const text = [{ text: ngay.thu, bold: true }].concat(ngay.ngay ? [{ text: '\n' + ngay.ngay, fontSize: co - 1 }] : []);
+                        hang.push(cell(text, { alignment: 'center', rowSpan: ngay.dong.length }, 0, 2)); // trừ chút để ô gộp không đẩy cao hàng
+                    } else hang.push({});
+                    d.o.forEach((chu, i) => {
+                        const giua = [0, 1, 2, 3, 6, 7].includes(i);
+                        hang.push(cell(chu, { alignment: giua ? 'center' : 'left', bold: i === 2 }, cao, dongChu(chu, i + 1, i === 2)));
+                    });
+                    body.push(hang);
+                    const dauBuoi = iD > 0 && ngay.dong[iD - 1].buoi !== d.buoi;
+                    kieuDong.push(iD === 0 ? 'dauNgay' : (dauBuoi ? 'dauBuoi' : 'giua'));
+                    caoDong.push(cao);
+                });
+            }
+            return {
+                table: { headerRows: 1, dontBreakRows: true, widths: cot, body, heights: r => Math.max(0, caoDong[r] - 2 * hs.demDoc - hs.vien) },
+                layout: {
+                    hLineWidth: i => (i === 0 || i === body.length || kieuDong[i] === 'dauNgay') ? 1 : 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => den, vLineColor: () => den,
+                    hLineStyle: i => (i > 0 && i < body.length && kieuDong[i] === 'giua') ? { dash: { length: 3, space: 2 } } : null,
+                    paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0
+                }
+            };
+        };
+        const dauTrang = (ngatTrang) => ({
+            ...(ngatTrang ? { pageBreak: 'before' } : {}),
+            columns: [
+                { text: dl.lop, bold: true, fontSize: co + 1, width: 'auto' },
+                { text: dl.khoangNgay, italics: true, fontSize: co, alignment: 'center', width: '*' },
+                { text: dl.tuan, bold: true, fontSize: co + 1, alignment: 'right', width: 'auto' }
+            ],
+            margin: [0, 0, 0, 4]
+        });
+        const rongTrai = cot.slice(0, 6).reduce((a, b) => a + b, 0);
+        const rongPhai = cot.slice(6).reduce((a, b) => a + b, 0);
+        const khoiKy = (tieuDe, nx, ky) => ({
+            stack: [
+                { text: tieuDe, bold: true, fontSize: co },
+                { text: nx || ' ', fontSize: co },
+                { text: ' ', fontSize: KY_CAO / hs.heSoDong, lineHeight: 1 }, // chỗ ký sống
+                { text: 'Người ký: ' + (ky || ''), bold: true, fontSize: co }
+            ]
+        });
+        const chanTrang = () => ({
+            unbreakable: true, margin: [0, 6, 0, 0],
+            stack: [
+                { columns: [{ width: rongTrai, ...khoiKy('Ý kiến nhận xét của giáo viên chủ nhiệm lớp:', dl.nxGVCN, dl.kyGVCN) },
+                            { width: rongPhai, ...khoiKy('Ý kiến nhận xét của BGH:', dl.nxBGH, dl.kyBGH) }] },
+                { margin: [0, 4, 0, 0], stack: dl.thongKe.map(t => {
+                    const p = t.indexOf(':');
+                    return p > 0 ? { text: [{ text: t.slice(0, p + 1), bold: true }, { text: t.slice(p + 1), italics: true }], fontSize: co }
+                                 : { text: t, bold: true, fontSize: co };
+                }) }
+            ]
+        });
+        const content = [];
+        bc.cacTrang.forEach((t, i) => {
+            content.push(dauTrang(i > 0));
+            content.push(taoBang(t.tu, t.den));
+            if (t.coChan) content.push(chanTrang());
+        });
+        return {
+            pageSize: 'A4',
+            pageOrientation: bc.huong === 'ngang' ? 'landscape' : 'portrait',
+            pageMargins: [LE.trai, LE.tren, LE.phai, LE.duoi],
+            defaultStyle: { font: 'Roboto', fontSize: co, color: den, lineHeight: 1 },
+            // footer chỉ để biết tổng số trang pdfMake dàn ra thực tế (không in gì)
+            footer: (trangHienTai, tongTrang) => { dd_tongTrang = tongTrang; return null; },
+            content
+        };
+    }
+
     // ================================================================= API công khai
     window.XuatSoDauBaiVuaTrang = {
         thuThapDuLieu,
@@ -666,6 +771,32 @@
         taoDocx,
         dungSheetSoDauBai,
         hoiHuongIn,
+        taoDocDefPdf,
+        huongDaChon() {
+            try { return localStorage.getItem('SDB_HUONG_IN') === 'doc' ? 'doc' : 'ngang'; } catch (e) { return 'ngang'; }
+        },
+        // Dựng docDefinition pdfMake từ bảng đang hiển thị, theo hướng đã chọn (mặc định: ngang, 2 trang)
+        // Trả về Promise<docDefinition>. Dữ liệu đọc đồng bộ từ DOM ngay khi gọi; sau đó dựng thử bằng pdfMake,
+        // nếu số trang thực tế vượt dự kiến (do phông Roboto) thì giảm cỡ chữ 0,5pt rồi dựng lại cho đến khi vừa.
+        taoDocDefPdfTuDom(huong, demTrangThu) {
+            const dl = thuThapDuLieu();
+            if (!dl) return Promise.resolve(null);
+            const h = huong || this.huongDaChon();
+            return (async () => {
+                let bc = lapBoCuc(dl, 'pdf', h);
+                let dd = taoDocDefPdf(dl, bc);
+                if (typeof demTrangThu !== 'function') return dd;
+                for (let lan = 0; lan < 14; lan++) {
+                    dd_tongTrang = 0;
+                    await demTrangThu(dd);
+                    if (window.__SDB_DEBUG) console.log('PDF thử', bc.huong, bc.co, 'kỳ vọng', bc.cacTrang.length, 'thực', dd_tongTrang);
+                    if (dd_tongTrang === 0 || dd_tongTrang <= bc.cacTrang.length || bc.co <= 6) break;
+                    bc = lapBoCuc(dl, 'pdf', h, bc.co - 0.5);
+                    dd = taoDocDefPdf(dl, bc);
+                }
+                return dd;
+            })();
+        },
         async xuatWord(tenTep) {
             const dl = thuThapDuLieu();
             if (!dl) throw new Error('Không có dữ liệu Sổ đầu bài để xuất.');
