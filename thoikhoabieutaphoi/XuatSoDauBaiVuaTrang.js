@@ -33,7 +33,7 @@
 
     // Thông số đo cho từng loại tệp (Word dùng giãn dòng "chính xác", Excel dòng chữ cao hơn)
     const HO_SO = {
-        word: { heSoDong: 1.2, demDoc: 1, demNgang: 2.5, vien: 1, duPhong: 0.93, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
+        word: { heSoRong: 1.04, heSoDong: 1.2, demDoc: 1.5, demNgang: 2.5, vien: 1, duPhong: 0.93, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
         excel: { heSoDong: 1.2, demDoc: 2, demNgang: 3, vien: 0.5, duPhong: 0.96, coMax: 13, coMinDoc: 10, coMinNgang: 7 },
         // PDF dựng bằng pdfMake (phông Roboto, rộng hơn Times ~13%, dòng cao ~1,17)
         pdf: { heSoDong: 1.17, demDoc: 1.5, demNgang: 2.5, vien: 1, duPhong: 0.95, coMax: 12, coMinDoc: 9, coMinNgang: 7, heSoRong: 1.2 }
@@ -438,7 +438,7 @@
             `<w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>`;
 
         // Dòng tên cột (lặp lại nếu Word buộc phải sang trang)
-        xml += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(bc.dau.cotTieuDe)}" w:hRule="atLeast"/><w:tblHeader/></w:trPr>` +
+        xml += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(bc.dau.cotTieuDe)}" w:hRule="exact"/><w:tblHeader/></w:trPr>` +
             TIEU_DE_COT.map((t, i) => o(cot[i], wPara(wRun(t, co, { dam: true }), co, { canh: 'center', giuVoiSau: true }), '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>', wVien(lien, lien))).join('') + '</w:tr>';
 
         for (let iN = tu; iN < den; iN++) {
@@ -450,7 +450,7 @@
                 const vTren = iD === 0 ? dam : (dauBuoi ? lien : dut);
                 const vDuoi = cuoiNgay ? dam : (cuoiBuoi ? lien : dut);
                 const giu = false; // Word dễ đẩy cả ngày sang trang sau nếu dùng keepNext; bố cục đã chừa dư để không tràn
-                xml += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(bc.caoHang[iN][iD])}" w:hRule="atLeast"/></w:trPr>`;
+                xml += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${tw(bc.caoHang[iN][iD])}" w:hRule="exact"/></w:trPr>`;
                 // Cột THỨ gộp dọc cả ngày
                 if (iD === 0) {
                     const ndThu = wRun(ngay.thu, co, { dam: true }) + (ngay.ngay ? wRun('\n' + ngay.ngay, co - 1) : '');
