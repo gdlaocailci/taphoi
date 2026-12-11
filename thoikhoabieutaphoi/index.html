@@ -93,6 +93,28 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             #vungHienThiSoDauBai .bang-so-dau-bai-container textarea:focus,
             #vungHienThiSoDauBai .bang-so-dau-bai-container select:focus { font-size: 17px !important; }
         }
+        /* Sổ đầu bài: màu chữ theo trạng thái ký của tiết (chỉ trên màn hình; in/xuất Word giữ chữ đen) */
+        @media screen {
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"],
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="nhanXet"] { color: #B45309 !important; }
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"] > textarea,
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="nhanXet"] > textarea,
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"] > span,
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="nhanXet"] > span { color: #B45309 !important; -webkit-text-fill-color: #B45309 !important; }
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"],
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="nhanXet"] { color: #15803D !important; }
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"] > textarea,
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="nhanXet"] > textarea,
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"] > span,
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="nhanXet"] > span { color: #15803D !important; -webkit-text-fill-color: #15803D !important; }
+            #vungHienThiSoDauBai tr[data-trangthaiky] td[data-loai="tenBai"]::after {
+                display: block; width: max-content; margin: 2px 0 0 4px; padding: 0 6px;
+                border: 1px solid currentColor; border-radius: 9999px;
+                font-size: 12px; line-height: 1.5; font-weight: 600; font-style: normal;
+            }
+            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"]::after { content: "Chưa ký"; color: #B45309; background: #FFF7ED; }
+            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"]::after { content: "✓ Đã ký"; color: #15803D; background: #F0FDF4; }
+        }
         .bang-excel { border-collapse: collapse; width: 100%; min-width: 100%; }
         .bang-excel th, .bang-excel td { border: 1px solid #718096; padding: 6px 8px; font-size: 1rem; white-space: nowrap; }
         .bang-excel th { background-color: #f8fafc; color: #0f172a; background-clip: padding-box; }
@@ -1634,7 +1656,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <script src="XemTruocSGK.js?v=20261209dhq"></script>
     <script src="QuanLyDanhMucSGK.js?v=20261209dhq"></script>
     <script src="KySoTichHop.js?v=20261209dhq"></script>
-    <script src="SoDauBai.js?v=20261210kytkb"></script>
+    <script src="SoDauBai.js?v=20261211mauky"></script>
     <script src="GoiYNhanXet.js?v=20261211h"></script>
     <script src="DuyetGiaoAn.js?v=20261209cuaso"></script>
     <script src="TongHopSiSo.js?v=20261209dhq"></script>
