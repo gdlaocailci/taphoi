@@ -13,7 +13,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS biết so sánh, phát hiện quy luật, tự rút ra cách làm. Giờ học hiệu quả.",
    "HS đo, vẽ hình chính xác, dùng dụng cụ học toán đúng cách. Giờ học hiệu quả.",
    "HS tóm tắt đề tốt, chọn đúng phép tính và câu lời giải. Giờ học hiệu quả.",
-   "HS tự kiểm tra, tự sửa lỗi trong bài làm. Tiết học đạt kết quả tốt."
+   "HS tự kiểm tra, tự sửa lỗi trong bài làm. Tiết học đạt kết quả tốt.",
+   "HS tính nhẩm nhanh, nêu được cách nhẩm hợp lí, mạnh dạn chia sẻ. Giờ học sôi nổi.",
+   "HS so sánh, sắp xếp các số chính xác, giải thích rõ cách làm. Tiết học đạt mục tiêu.",
+   "HS nhận biết, gọi tên đúng các hình, đếm hình nhanh và chính xác. Giờ học hiệu quả.",
+   "HS đổi đơn vị đo thành thạo, ước lượng hợp lí khi đo vật thật. Lớp học sôi nổi.",
+   "HS tính giá trị biểu thức đúng thứ tự, trình bày từng bước rõ ràng. Giờ học hiệu quả.",
+   "HS đọc, viết, so sánh phân số chính xác, vận dụng tốt vào bài tập. Tiết học đạt mục tiêu.",
+   "HS đọc được số liệu trên bảng, biểu đồ và trả lời câu hỏi chính xác. Giờ học hiệu quả.",
+   "HS phát hiện nhiều cách giải khác nhau, biết chọn cách giải ngắn gọn nhất. Giờ học hiệu quả.",
+   "HS xem đồng hồ, tính thời gian đúng, liên hệ tốt với hoạt động hằng ngày. Giờ học sinh động.",
+   "HS chơi trò chơi toán học hào hứng, củng cố kiến thức nhanh, chắc chắn. Tiết học hiệu quả."
   ],
   "Khá": [
    "HS tính đúng; vài em còn nhầm lẫn, chưa kiểm tra lại. Kết quả đạt khá.",
@@ -25,7 +35,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS chọn đúng phép tính; vài em lúng túng với bài nhiều bước. Kết quả đạt khá.",
    "HS đo, vẽ được hình; vài em thao tác chưa chính xác. Kết quả đạt khá.",
    "HS hiểu bài; vài em đặt tính chưa thẳng cột. Kết quả chung đạt mức khá.",
-   "HS làm đúng bài cơ bản; ít tìm cách giải khác. Lớp học tập nghiêm túc."
+   "HS làm đúng bài cơ bản; ít tìm cách giải khác. Lớp học tập nghiêm túc.",
+   "HS tính nhẩm được phép tính quen thuộc; vài em còn đếm ngón tay. Kết quả đạt khá.",
+   "HS so sánh, sắp xếp số đúng; vài em còn nhầm với số lớn. Giờ học đạt yêu cầu.",
+   "HS nhận biết được các hình; vài em đếm hình còn sót. Tiết học đạt mục tiêu cơ bản.",
+   "HS đổi được đơn vị đo đơn giản; vài em còn nhầm khi đổi nhiều bước. Kết quả đạt khá.",
+   "HS tính được giá trị biểu thức; vài em còn nhầm thứ tự thực hiện. Lớp học tập nghiêm túc.",
+   "HS đọc, viết được phân số; so sánh phân số khác mẫu còn chậm. Kết quả chung đạt mức khá.",
+   "HS đọc được số liệu đơn giản; vài em trả lời câu hỏi chưa chính xác. Lớp học nghiêm túc.",
+   "HS giải được bài toán theo mẫu; ít em tìm được cách giải khác. Kết quả đạt khá.",
+   "HS xem được giờ đúng; vài em còn lúng túng khi tính khoảng thời gian. Kết quả đạt khá.",
+   "HS tham gia trò chơi toán học tích cực; vài em trả lời còn chậm. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS nắm kiến thức chưa chắc, tính còn sai, chậm. Hiệu quả giờ học chưa cao.",
@@ -63,7 +83,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS kể chuyện tự nhiên, sinh động, có cảm xúc. Tiết học đạt kết quả tốt.",
    "HS dùng đúng dấu câu, từ loại khi viết. Giờ học sôi nổi, đạt mục tiêu.",
    "HS tìm được ý chính, nêu cảm nghĩ về nhân vật. Tiết học đạt mục tiêu.",
-   "HS viết đoạn văn rõ ý, đúng ngữ pháp, biết tự sửa lỗi. Giờ học hiệu quả."
+   "HS viết đoạn văn rõ ý, đúng ngữ pháp, biết tự sửa lỗi. Giờ học hiệu quả.",
+   "HS đọc diễn cảm, thể hiện đúng giọng nhân vật, lớp lắng nghe chăm chú. Giờ học hiệu quả.",
+   "HS viết chữ đúng mẫu, đều nét, trình bày bài sạch đẹp. Giờ học hiệu quả.",
+   "HS tìm đúng từ ngữ theo chủ điểm, đặt câu hay, giàu hình ảnh. Tiết học đạt mục tiêu.",
+   "HS kể chuyện tự nhiên, có điệu bộ, nhớ đúng trình tự các sự việc. Lớp học sôi nổi.",
+   "HS viết đoạn văn đủ ý, dùng từ chính xác, câu văn mạch lạc. Tiết học đạt kết quả tốt.",
+   "HS nghe – viết chính tả chính xác, phân biệt tốt các âm, vần dễ lẫn. Giờ học hiệu quả.",
+   "HS trả lời câu hỏi đọc hiểu đầy đủ, nêu được ý nghĩa của bài đọc. Tiết học hiệu quả.",
+   "HS nhận biết đúng các kiểu câu, dùng dấu câu hợp lí khi viết. Giờ học hiệu quả.",
+   "HS trao đổi, nói theo chủ đề tự tin, diễn đạt rõ ràng, lưu loát. Tiết học hiệu quả.",
+   "HS tìm đúng hình ảnh so sánh, nhân hoá, cảm nhận cái hay của câu văn. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS đọc đúng, hiểu bài; vài em đọc chậm, ngắt nghỉ chưa đúng. Kết quả đạt khá.",
@@ -75,7 +105,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS kể được nội dung chính; vài em kể chưa tự nhiên. Kết quả đạt khá.",
    "HS nhận biết từ, câu khá tốt; đôi chỗ dùng dấu câu chưa đúng. Kết quả đạt khá.",
    "HS hiểu bài đọc; vài em chưa nêu được ý kiến riêng. Kết quả đạt khá.",
-   "HS viết đúng yêu cầu; bài còn ngắn, ít từ gợi tả. Lớp học tập nghiêm túc."
+   "HS viết đúng yêu cầu; bài còn ngắn, ít từ gợi tả. Lớp học tập nghiêm túc.",
+   "HS đọc đúng, rõ ràng; vài em đọc diễn cảm còn chưa tự nhiên. Kết quả đạt khá.",
+   "HS viết chữ đúng mẫu; vài em nét chữ chưa đều, trình bày chưa sạch. Lớp học tập nghiêm túc.",
+   "HS tìm được từ ngữ theo chủ điểm; vài em đặt câu còn đơn giản. Giờ học đạt yêu cầu.",
+   "HS kể được câu chuyện theo tranh; vài em kể còn ngập ngừng, thiếu chi tiết. Tiết học đạt khá.",
+   "HS viết được đoạn văn ngắn; vài em dùng từ lặp, câu chưa mạch lạc. Kết quả đạt khá.",
+   "HS viết chính tả tương đối đúng; vài em còn lẫn âm đầu, dấu thanh. Lớp học tập nghiêm túc.",
+   "HS trả lời được câu hỏi đọc hiểu; nêu ý nghĩa bài đọc còn lúng túng. Lớp học nghiêm túc.",
+   "HS nhận biết được kiểu câu; vài em dùng dấu câu chưa đúng chỗ. Kết quả đạt khá.",
+   "HS mạnh dạn trao đổi theo chủ đề; vài em nói chưa thành câu trọn vẹn. Lớp học nghiêm túc.",
+   "HS tìm được hình ảnh so sánh; cảm nhận cái hay của câu văn chưa rõ. Kết quả đạt khá."
   ],
   "TB": [
    "HS đọc còn chậm, đánh vần, chưa hiểu nội dung bài. Không khí lớp còn trầm.",
@@ -113,7 +153,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS ghi nhớ từ vựng nhanh, dùng đúng trong giao tiếp. Tiết học đạt mục tiêu.",
    "HS đọc to, rõ, đúng ngữ điệu, hiểu đoạn đọc ngắn. Tiết học đạt mục tiêu.",
    "HS mạnh dạn hỏi đáp, tự đặt câu theo mẫu. Tiết học đạt kết quả tốt.",
-   "HS chơi trò chơi ngôn ngữ tích cực, làm theo hướng dẫn bằng tiếng Anh. Giờ học hiệu quả."
+   "HS chơi trò chơi ngôn ngữ tích cực, làm theo hướng dẫn bằng tiếng Anh. Giờ học hiệu quả.",
+   "HS phát âm chuẩn, đúng trọng âm, đọc to và rõ ràng. Tiết học đạt kết quả tốt.",
+   "HS nhớ từ vựng nhanh, dùng đúng từ trong ngữ cảnh giao tiếp. Giờ học hiệu quả.",
+   "HS thực hành hội thoại theo cặp tự tin, phản xạ nhanh, ngữ điệu tự nhiên. Giờ học sôi nổi.",
+   "HS hát, chơi trò chơi bằng tiếng Anh hào hứng, ghi nhớ mẫu câu tốt. Lớp học sôi nổi.",
+   "HS nghe hiểu đoạn hội thoại, chọn đúng tranh và đáp án. Tiết học đạt mục tiêu.",
+   "HS đọc hiểu đoạn văn ngắn, trả lời câu hỏi chính xác. Giờ học hiệu quả.",
+   "HS viết đúng chính tả từ vựng, hoàn thành câu theo mẫu chính xác. Tiết học đạt kết quả tốt.",
+   "HS dùng đúng cấu trúc câu đã học để hỏi và trả lời về bản thân. Giờ học hiệu quả.",
+   "HS đóng vai theo tình huống mạnh dạn, diễn đạt rõ ý bằng tiếng Anh. Tiết học hiệu quả.",
+   "HS nghe và làm theo chỉ dẫn của GV bằng tiếng Anh nhanh, chính xác. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS nhớ từ vựng, mẫu câu; vài em phát âm chưa chuẩn. Kết quả đạt khá.",
@@ -125,7 +175,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS đọc được đoạn ngắn; ngữ điệu chưa tự nhiên. Tiết học diễn ra nghiêm túc, đạt yêu cầu.",
    "HS hiểu yêu cầu; vài em còn phụ thuộc lời dịch. Lớp học tập nghiêm túc.",
    "HS dùng mẫu câu đúng; còn nhầm từ vựng gần nghĩa. Lớp học tập nghiêm túc.",
-   "HS hoạt động cặp khá tốt; vài em nói nhỏ, chưa rõ. Lớp học tập nghiêm túc."
+   "HS hoạt động cặp khá tốt; vài em nói nhỏ, chưa rõ. Lớp học tập nghiêm túc.",
+   "HS phát âm tương đối đúng; vài em đọc sai trọng âm của từ. Kết quả đạt khá.",
+   "HS nhớ được phần lớn từ vựng; vài em dùng từ chưa đúng ngữ cảnh. Lớp học tập nghiêm túc.",
+   "HS thực hành hội thoại được theo mẫu; vài em phản xạ còn chậm. Kết quả chung đạt mức khá.",
+   "HS tham gia hát, chơi trò chơi tích cực; vài em chưa thuộc mẫu câu. Tiết học đạt khá.",
+   "HS nghe hiểu được ý chính; vài em chọn đáp án còn nhầm. Kết quả đạt khá.",
+   "HS đọc được đoạn văn ngắn; trả lời câu hỏi đọc hiểu còn chậm. Lớp học tập nghiêm túc.",
+   "HS viết được từ vựng; vài em còn sai chính tả, thiếu chữ cái. Kết quả đạt khá.",
+   "HS dùng được cấu trúc câu theo mẫu; vài em còn nhầm thứ tự từ. Lớp học tập nghiêm túc.",
+   "HS tham gia đóng vai; vài em còn ngại nói, diễn đạt chưa trọn câu. Lớp học nghiêm túc.",
+   "HS làm theo chỉ dẫn bằng tiếng Anh được; vài em còn chờ bạn làm trước. Kết quả đạt khá."
   ],
   "TB": [
    "HS chưa nhớ từ vựng, phát âm còn sai. Kết quả học tập chưa đồng đều.",
@@ -163,7 +223,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS tìm kiếm, chọn lọc thông tin phù hợp, dùng Internet an toàn. Giờ học hiệu quả.",
    "HS gõ phím đúng ngón, nhanh, chính xác. Tiết học diễn ra nhẹ nhàng, hiệu quả, đạt mục tiêu.",
    "HS lưu, mở, sắp xếp tệp, thư mục đúng yêu cầu. Tiết học đạt mục tiêu.",
-   "HS tạo được chương trình, sản phẩm đơn giản theo ý tưởng. Giờ học hiệu quả."
+   "HS tạo được chương trình, sản phẩm đơn giản theo ý tưởng. Giờ học hiệu quả.",
+   "HS sử dụng chuột, bàn phím thành thạo, thao tác nhanh và chính xác. Tiết học đạt kết quả tốt.",
+   "HS gõ phím đúng vị trí ngón tay, tốc độ gõ đều và nhanh. Giờ học hiệu quả.",
+   "HS tạo, lưu và mở tệp đúng thư mục, đặt tên tệp hợp lí. Tiết học đạt mục tiêu.",
+   "HS soạn thảo văn bản đúng yêu cầu, định dạng chữ đẹp, trình bày rõ ràng. Giờ học hiệu quả.",
+   "HS sắp xếp lệnh hợp lí, chạy chương trình đúng kết quả mong muốn. Giờ học sinh động, hiệu quả.",
+   "HS tìm kiếm thông tin trên mạng đúng từ khoá, chọn lọc thông tin phù hợp. Giờ học hiệu quả.",
+   "HS nêu đúng quy tắc an toàn khi dùng máy tính và mạng Internet. Tiết học đạt mục tiêu.",
+   "HS tạo bài trình chiếu có hình ảnh, bố cục hợp lí, trình bày tự tin. Giờ học hiệu quả.",
+   "HS hợp tác nhóm trên máy ăn ý, hoàn thành sản phẩm đúng thời gian. Giờ học hiệu quả.",
+   "HS giữ gìn thiết bị cẩn thận, ngồi đúng tư thế, dùng máy đúng quy định. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS thực hành đúng; vài em thao tác chậm, chưa nhớ các bước. Kết quả đạt khá.",
@@ -175,7 +245,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS biết lưu, mở tệp; đặt tên, chọn nơi lưu chưa hợp lí. Kết quả đạt khá.",
    "HS gõ phím được; vài em chưa đúng ngón, tốc độ chậm. Kết quả đạt khá.",
    "HS hiểu các bước; vài em còn nhầm thứ tự thao tác. Kết quả đạt khá.",
-   "HS tìm được thông tin; khả năng chọn lọc còn hạn chế. Lớp học tập nghiêm túc."
+   "HS tìm được thông tin; khả năng chọn lọc còn hạn chế. Lớp học tập nghiêm túc.",
+   "HS sử dụng được chuột, bàn phím; vài em thao tác còn chậm. Kết quả đạt khá.",
+   "HS gõ được từ đơn giản; vài em đặt ngón tay chưa đúng vị trí. Lớp học tập nghiêm túc.",
+   "HS lưu được tệp; vài em còn lúng túng khi chọn thư mục lưu. Kết quả chung đạt mức khá.",
+   "HS soạn được văn bản ngắn; định dạng chữ còn chưa đồng đều. Giờ học đạt mục tiêu cơ bản.",
+   "HS ghép được các lệnh cơ bản; vài em sắp xếp lệnh chưa hợp lí. Kết quả đạt khá.",
+   "HS tìm kiếm được thông tin; chọn lọc thông tin phù hợp còn hạn chế. Lớp học tập nghiêm túc.",
+   "HS nêu được quy tắc an toàn khi dùng máy tính; vận dụng chưa đầy đủ. Kết quả đạt khá.",
+   "HS tạo được trang trình chiếu đơn giản; bố cục chưa hợp lí. Lớp học tập nghiêm túc.",
+   "HS làm việc nhóm trên máy; phân công nhiệm vụ chưa đồng đều. Giờ học đạt mục tiêu cơ bản.",
+   "HS sử dụng máy đúng quy định; vài em ngồi chưa đúng tư thế. Kết quả chung đạt mức khá."
   ],
   "TB": [
    "HS thao tác còn chậm, chưa đúng các bước. Kết quả học tập chưa đồng đều.",
@@ -213,7 +293,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS biết bày tỏ thái độ đồng tình, không đồng tình phù hợp. Giờ học hiệu quả.",
    "HS lập được kế hoạch rèn luyện bản thân phù hợp. Tiết học đạt mục tiêu.",
    "HS kể được tấm gương tốt, biết học tập noi theo. Tiết học đạt mục tiêu.",
-   "HS tự tin giao tiếp, biết nhận lỗi và sửa lỗi. Tiết học đạt mục tiêu."
+   "HS tự tin giao tiếp, biết nhận lỗi và sửa lỗi. Tiết học đạt mục tiêu.",
+   "HS nhận biết đúng hành vi tốt, chưa tốt qua tranh và tình huống. Tiết học đạt mục tiêu.",
+   "HS xử lí tình huống hợp lí, giải thích rõ lí do lựa chọn của mình. Giờ học hiệu quả.",
+   "HS đóng vai tự nhiên, thể hiện đúng thái độ, hành vi phù hợp. Giờ học sôi nổi.",
+   "HS liên hệ bản thân chân thành, kể được việc làm tốt của mình và bạn. Lớp học sôi nổi.",
+   "HS bày tỏ ý kiến đồng tình, không đồng tình rõ ràng, có lí lẽ. Giờ học hiệu quả.",
+   "HS thể hiện sự quan tâm, chia sẻ với bạn bè ngay trong giờ học. Tiết học đạt mục tiêu.",
+   "HS hiểu ý nghĩa của câu ca dao, tục ngữ và lời khuyên trong bài. Giờ học hiệu quả.",
+   "HS thảo luận nhóm sôi nổi, rút ra được bài học về cách ứng xử. Giờ học hiệu quả.",
+   "HS lễ phép, kính trọng thầy cô, cư xử hoà nhã với bạn trong lớp. Tiết học hiệu quả.",
+   "HS nêu được việc làm phù hợp lứa tuổi để thực hiện chuẩn mực đã học. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS nêu được cách ứng xử; liên hệ bản thân còn chung chung. Kết quả đạt khá.",
@@ -225,7 +315,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS bày tỏ được thái độ; lí lẽ chưa rõ ràng. Lớp học tập nghiêm túc.",
    "HS lập được kế hoạch rèn luyện; nội dung còn chung chung. Kết quả đạt khá.",
    "HS kể được tấm gương tốt; chưa liên hệ bản thân. Lớp học tập nghiêm túc.",
-   "HS có ý thức tốt; vài em chưa mạnh dạn nhận lỗi. Lớp học tập nghiêm túc."
+   "HS có ý thức tốt; vài em chưa mạnh dạn nhận lỗi. Lớp học tập nghiêm túc.",
+   "HS nhận biết được hành vi đúng, sai; vài em giải thích chưa rõ. Kết quả đạt khá.",
+   "HS xử lí được tình huống đơn giản; tình huống mới còn lúng túng. Lớp học tập nghiêm túc.",
+   "HS tham gia đóng vai; vài em thể hiện thái độ chưa tự nhiên. Kết quả chung đạt mức khá.",
+   "HS liên hệ được bản thân; vài em kể việc làm còn chung chung. Tiết học đạt khá.",
+   "HS bày tỏ được ý kiến; vài em nêu lí lẽ chưa thuyết phục. Kết quả đạt khá.",
+   "HS biết chia sẻ với bạn; vài em còn rụt rè khi giao tiếp. Lớp học tập nghiêm túc.",
+   "HS hiểu nội dung bài; giải thích ý nghĩa ca dao, tục ngữ còn hạn chế. Kết quả đạt khá.",
+   "HS thảo luận nhóm được; vài em rút ra bài học ứng xử chưa đầy đủ. Kết quả đạt khá.",
+   "HS lễ phép với thầy cô; vài em cư xử với bạn chưa thật hoà nhã. Lớp học nghiêm túc.",
+   "HS nêu được một số việc làm phù hợp; vài em còn nêu chung chung. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS nhận biết một phần chuẩn mực, liên hệ bản thân hạn chế. Hiệu quả chưa cao.",
@@ -263,7 +363,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS giữ vệ sinh cá nhân, ăn uống, nghỉ ngơi hợp lí. Giờ học hiệu quả.",
    "HS phân biệt, phân loại sự vật, hiện tượng đúng. Tiết học đạt kết quả tốt.",
    "HS biết cách phòng tránh nguy hiểm, giữ an toàn bản thân. Giờ học hiệu quả.",
-   "HS yêu quý gia đình, trường lớp, biết chăm sóc cây, con vật. Giờ học hiệu quả."
+   "HS yêu quý gia đình, trường lớp, biết chăm sóc cây, con vật. Giờ học hiệu quả.",
+   "HS quan sát tranh, vật thật kĩ lưỡng, nêu đúng đặc điểm của sự vật. Tiết học đạt mục tiêu.",
+   "HS gọi tên, chỉ đúng các bộ phận của cây, con vật và cơ thể người. Giờ học hiệu quả.",
+   "HS kể được các thành viên, công việc trong gia đình và trường học rõ ràng. Giờ học sôi nổi.",
+   "HS phân loại đúng cây, con vật theo đặc điểm, trình bày sơ đồ rõ ràng. Giờ học hiệu quả.",
+   "HS nêu được việc làm giữ vệ sinh, an toàn cho bản thân và người khác. Giờ học sôi nổi.",
+   "HS mô tả cảnh quan, hoạt động ở địa phương, liên hệ thực tế phong phú. Giờ học sôi nổi.",
+   "HS nhận biết đúng các hiện tượng thời tiết, nêu được cách ăn mặc phù hợp. Tiết học hiệu quả.",
+   "HS thảo luận nhóm tích cực, ghi chép, chia sẻ kết quả quan sát rõ ràng. Giờ học hiệu quả.",
+   "HS nhận biết được dấu hiệu nguy hiểm, nêu cách phòng tránh tai nạn hợp lí. Tiết học hiệu quả.",
+   "HS yêu thiên nhiên, biết chăm sóc, bảo vệ cây xanh và con vật. Giờ học nhẹ nhàng, hiệu quả."
   ],
   "Khá": [
    "HS nêu được đặc điểm chính; vài em còn thiếu ý. Lớp học tập nghiêm túc.",
@@ -275,7 +385,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS phân loại được sự vật; vài em còn nhầm lẫn. Lớp học tập nghiêm túc.",
    "HS biết cách giữ an toàn; chưa nêu được việc làm cụ thể. Kết quả đạt khá.",
    "HS có ý thức giữ vệ sinh; thực hiện chưa đều đặn. Kết quả đạt khá.",
-   "HS trình bày được kết quả quan sát; còn thiếu ý. Lớp học tập nghiêm túc."
+   "HS trình bày được kết quả quan sát; còn thiếu ý. Lớp học tập nghiêm túc.",
+   "HS quan sát được tranh, vật thật; nêu đặc điểm còn chưa đầy đủ. Kết quả đạt khá.",
+   "HS gọi tên được các bộ phận chính; vài em chỉ còn nhầm. Lớp học tập nghiêm túc.",
+   "HS kể được các thành viên trong gia đình; nêu công việc còn sơ sài. Giờ học đạt yêu cầu.",
+   "HS phân loại được cây, con vật; vài em xếp nhóm chưa đúng. Giờ học đạt mục tiêu cơ bản.",
+   "HS nêu được việc làm giữ vệ sinh; liên hệ bản thân chưa thường xuyên. Kết quả đạt khá.",
+   "HS kể được một số cảnh quan địa phương; mô tả còn ngắn gọn. Lớp học tập nghiêm túc.",
+   "HS nhận biết được hiện tượng thời tiết; vài em chọn trang phục chưa phù hợp. Kết quả đạt khá.",
+   "HS tham gia thảo luận nhóm; ghi chép kết quả quan sát còn sơ sài. Lớp học tập nghiêm túc.",
+   "HS nhận biết được dấu hiệu nguy hiểm; nêu cách phòng tránh chưa đầy đủ. Lớp học nghiêm túc.",
+   "HS biết chăm sóc cây xanh, con vật; vài em thể hiện chưa thường xuyên. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS quan sát chưa kĩ, nêu đặc điểm còn thiếu, chưa đúng. Hiệu quả chưa cao.",
@@ -313,7 +433,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS phân loại, so sánh được vật, chất theo đặc điểm. Tiết học đạt mục tiêu.",
    "HS nêu được vai trò của sự vật với con người, sinh vật. Giờ học hiệu quả.",
    "HS thực hành an toàn, tiết kiệm, giữ vệ sinh dụng cụ. Giờ học hiệu quả.",
-   "HS dùng sơ đồ, bảng để trình bày kết quả học tập. Giờ học hiệu quả."
+   "HS dùng sơ đồ, bảng để trình bày kết quả học tập. Giờ học hiệu quả.",
+   "HS dự đoán, làm thí nghiệm đúng các bước, rút ra kết luận chính xác. Giờ học hiệu quả.",
+   "HS giải thích hiện tượng tự nhiên bằng kiến thức đã học, lập luận rõ ràng. Giờ học hiệu quả.",
+   "HS sử dụng dụng cụ thí nghiệm an toàn, ghi chép kết quả cẩn thận. Tiết học đạt mục tiêu.",
+   "HS vẽ, đọc sơ đồ vòng đời, chuỗi thức ăn chính xác, trình bày mạch lạc. Giờ học hiệu quả.",
+   "HS nêu được tính chất của chất, vận dụng giải thích ứng dụng trong đời sống. Giờ học sôi nổi.",
+   "HS nêu được chế độ ăn uống, sinh hoạt hợp lí để giữ gìn sức khoẻ. Giờ học hiệu quả.",
+   "HS đặt câu hỏi khoa học hay, chủ động tìm câu trả lời qua quan sát. Tiết học hiệu quả.",
+   "HS so sánh, phân loại vật liệu theo tính chất, trình bày bằng bảng rõ ràng. Giờ học hiệu quả.",
+   "HS nêu được việc làm bảo vệ môi trường, tiết kiệm năng lượng phù hợp. Giờ học hiệu quả.",
+   "HS phối hợp nhóm nhịp nhàng khi làm thí nghiệm, báo cáo kết quả tự tin. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS nắm được kiến thức; giải thích hiện tượng còn lúng túng. Kết quả đạt khá.",
@@ -325,7 +455,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS phân loại được; chưa giải thích được tiêu chí phân loại. Kết quả đạt khá.",
    "HS nêu được vai trò; liên hệ còn chung chung. Kết quả chung đạt mức khá.",
    "HS thực hành an toàn; vài em chưa tiết kiệm vật liệu. Kết quả đạt khá.",
-   "HS biết dùng sơ đồ, bảng; điền còn chưa đầy đủ. Lớp học tập nghiêm túc."
+   "HS biết dùng sơ đồ, bảng; điền còn chưa đầy đủ. Lớp học tập nghiêm túc.",
+   "HS làm được thí nghiệm theo mẫu; vài em rút ra kết luận chưa chính xác. Kết quả đạt khá.",
+   "HS nêu được hiện tượng; giải thích bằng kiến thức đã học còn lúng túng. Lớp học tập nghiêm túc.",
+   "HS sử dụng được dụng cụ thí nghiệm; ghi chép kết quả chưa cẩn thận. Giờ học đạt yêu cầu.",
+   "HS đọc được sơ đồ đơn giản; vài em trình bày chưa mạch lạc. Tiết học đạt khá.",
+   "HS nêu được tính chất của chất; liên hệ ứng dụng trong đời sống còn ít. Kết quả đạt khá.",
+   "HS nêu được thói quen tốt cho sức khoẻ; giải thích lí do chưa rõ. Lớp học tập nghiêm túc.",
+   "HS trả lời được câu hỏi của GV; ít em tự đặt câu hỏi khoa học. Kết quả đạt khá.",
+   "HS phân loại được vật liệu quen thuộc; vài em xếp nhóm còn nhầm. Lớp học tập nghiêm túc.",
+   "HS nêu được việc làm bảo vệ môi trường; vài em nêu còn chung chung. Lớp học nghiêm túc.",
+   "HS tham gia thí nghiệm theo nhóm; vài em còn đứng ngoài hoạt động. Kết quả chung đạt mức khá."
   ],
   "TB": [
    "HS nắm kiến thức chưa chắc, chưa giải thích được hiện tượng. Hiệu quả chưa cao.",
@@ -363,7 +503,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS sắp xếp sự kiện theo trình tự thời gian chính xác. Giờ học hiệu quả.",
    "HS mô tả được cảnh quan, hoạt động sản xuất của vùng. Giờ học hiệu quả.",
    "HS kể chuyện lịch sử hấp dẫn, thể hiện lòng tự hào dân tộc. Giờ học hiệu quả.",
-   "HS biết so sánh đặc điểm giữa các vùng, các thời kì. Giờ học hiệu quả."
+   "HS biết so sánh đặc điểm giữa các vùng, các thời kì. Giờ học hiệu quả.",
+   "HS đọc lược đồ, bản đồ thành thạo, chỉ đúng vị trí và nêu đặc điểm. Giờ học hiệu quả.",
+   "HS kể lại sự kiện lịch sử đúng trình tự, nêu được ý nghĩa sự kiện. Giờ học hiệu quả.",
+   "HS khai thác tranh ảnh, tư liệu hiệu quả, rút ra thông tin chính xác. Tiết học đạt mục tiêu.",
+   "HS nêu được công lao nhân vật lịch sử, bày tỏ lòng biết ơn chân thành. Lớp học sôi nổi.",
+   "HS mô tả đúng đặc điểm tự nhiên, dân cư của vùng, liên hệ thực tế. Giờ học sôi nổi.",
+   "HS lập bảng, trục thời gian đúng, sắp xếp các sự kiện chính xác. Giờ học hiệu quả.",
+   "HS giới thiệu về địa phương, di tích lịch sử tự tin, giàu cảm xúc. Tiết học hiệu quả.",
+   "HS so sánh đặc điểm các vùng miền rõ ràng, nêu được điểm giống và khác. Giờ học hiệu quả.",
+   "HS nêu được mối quan hệ giữa thiên nhiên và hoạt động sản xuất. Giờ học hiệu quả.",
+   "HS thảo luận nhóm sôi nổi, trình bày sản phẩm học tập có sáng tạo. Giờ học hiệu quả."
   ],
   "Khá": [
    "HS nắm được nội dung chính; kể sự kiện còn thiếu ý. Kết quả đạt khá.",
@@ -375,7 +525,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS sắp xếp được sự kiện; vài em còn nhầm thứ tự. Kết quả đạt khá.",
    "HS mô tả được đặc điểm vùng; còn thiếu ý. Kết quả chung đạt mức khá.",
    "HS kể được chuyện lịch sử; kể chưa mạch lạc. Kết quả chung đạt mức khá.",
-   "HS so sánh được; rút ra nhận xét còn hạn chế. Lớp học tập nghiêm túc."
+   "HS so sánh được; rút ra nhận xét còn hạn chế. Lớp học tập nghiêm túc.",
+   "HS đọc được lược đồ; vài em chỉ vị trí trên bản đồ còn chậm. Kết quả đạt khá.",
+   "HS kể được sự kiện chính; nêu ý nghĩa của sự kiện còn hạn chế. Lớp học tập nghiêm túc.",
+   "HS quan sát được tranh ảnh, tư liệu; rút ra thông tin chưa đầy đủ. Giờ học đạt yêu cầu.",
+   "HS kể được tên nhân vật lịch sử; nêu công lao còn chưa rõ ràng. Tiết học đạt khá.",
+   "HS nêu được đặc điểm tự nhiên của vùng; liên hệ thực tế còn ít. Kết quả đạt khá.",
+   "HS sắp xếp được sự kiện; vài em còn nhầm mốc thời gian. Lớp học tập nghiêm túc.",
+   "HS giới thiệu được về địa phương; lời giới thiệu còn ngắn, chưa tự tin. Kết quả đạt khá.",
+   "HS nêu được điểm khác nhau giữa các vùng; so sánh còn chưa đầy đủ. Lớp học tập nghiêm túc.",
+   "HS nêu được hoạt động sản xuất; giải thích liên hệ với tự nhiên còn chậm. Lớp học nghiêm túc.",
+   "HS tham gia thảo luận nhóm; sản phẩm học tập còn đơn giản. Kết quả chung đạt mức khá."
   ],
   "TB": [
    "HS nắm kiến thức chưa chắc, nhầm lẫn sự kiện, địa danh. Hiệu quả chưa cao.",
@@ -413,7 +573,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS dùng đúng đồ dùng công nghệ trong gia đình. Tiết học đạt kết quả tốt.",
    "HS đọc hiểu hướng dẫn, lắp ghép mô hình đúng, chắc chắn. Giờ học hiệu quả.",
    "HS chọn vật liệu phù hợp, biết tận dụng vật liệu tái chế. Giờ học hiệu quả.",
-   "HS giới thiệu sản phẩm tự tin, rõ ràng. Giờ học sôi nổi, đạt mục tiêu."
+   "HS giới thiệu sản phẩm tự tin, rõ ràng. Giờ học sôi nổi, đạt mục tiêu.",
+   "HS đọc hiểu quy trình, thực hiện đúng từng bước, sản phẩm đẹp và chắc chắn. Giờ học hiệu quả.",
+   "HS lựa chọn vật liệu, dụng cụ phù hợp, sử dụng an toàn và tiết kiệm. Giờ học hiệu quả.",
+   "HS nêu được tác dụng, cách dùng an toàn đồ dùng công nghệ trong gia đình. Giờ học sôi nổi.",
+   "HS lắp ghép mô hình đúng kĩ thuật, các chi tiết chắc chắn, chuyển động được. Giờ học hiệu quả.",
+   "HS trồng, chăm sóc cây đúng kĩ thuật, ghi chép theo dõi cẩn thận. Tiết học đạt kết quả tốt.",
+   "HS trang trí sản phẩm sáng tạo, giới thiệu sản phẩm tự tin, rõ ràng. Tiết học đạt mục tiêu.",
+   "HS đo, vạch dấu, cắt chính xác theo kích thước đã cho. Giờ học hiệu quả.",
+   "HS nhận xét, đánh giá sản phẩm của bạn theo tiêu chí, góp ý chân thành. Giờ học hiệu quả.",
+   "HS phối hợp nhóm nhịp nhàng, hoàn thành sản phẩm đúng thời gian quy định. Giờ học hiệu quả.",
+   "HS thu dọn dụng cụ gọn gàng, giữ vệ sinh chỗ làm việc sạch sẽ. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS hoàn thành sản phẩm; vài em làm chưa đúng quy trình. Kết quả đạt khá.",
@@ -425,7 +595,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS nhận biết đồ dùng công nghệ; chưa nêu cách dùng an toàn. Kết quả đạt khá.",
    "HS lắp ghép được mô hình; vài chỗ chưa chắc chắn. Lớp học tập nghiêm túc.",
    "HS chọn được vật liệu; chưa tận dụng vật liệu sẵn có. Kết quả đạt khá.",
-   "HS giới thiệu được sản phẩm; vài em còn ngại trình bày. Lớp học tập nghiêm túc."
+   "HS giới thiệu được sản phẩm; vài em còn ngại trình bày. Lớp học tập nghiêm túc.",
+   "HS thực hiện được quy trình; vài em làm chưa đúng thứ tự các bước. Kết quả đạt khá.",
+   "HS chọn được vật liệu, dụng cụ; vài em sử dụng còn lãng phí. Lớp học tập nghiêm túc.",
+   "HS nêu được tác dụng của đồ dùng; cách sử dụng an toàn chưa đầy đủ. Kết quả đạt khá.",
+   "HS lắp ghép được mô hình; một số chi tiết lắp chưa chắc chắn. Tiết học đạt khá.",
+   "HS biết cách trồng, chăm sóc cây; thao tác kĩ thuật còn lúng túng. Kết quả đạt khá.",
+   "HS trang trí được sản phẩm; giới thiệu sản phẩm còn ngập ngừng. Lớp học tập nghiêm túc.",
+   "HS đo, cắt được theo mẫu; vài em vạch dấu chưa chính xác. Kết quả đạt khá.",
+   "HS nhận xét được sản phẩm của bạn; góp ý theo tiêu chí còn chung chung. Kết quả đạt khá.",
+   "HS làm việc nhóm được; phân công công việc chưa đều. Giờ học đạt mục tiêu cơ bản.",
+   "HS thu dọn được dụng cụ; vài em giữ chỗ làm việc chưa sạch sẽ. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS thực hành chưa đúng quy trình, sản phẩm chưa đạt. Không khí lớp còn trầm.",
@@ -463,7 +643,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS tập hợp đội hình nhanh, trật tự, đúng kĩ thuật. Tiết học đạt mục tiêu.",
    "HS phối hợp động tác nhịp nhàng, khéo léo. Giờ học sôi nổi, đạt mục tiêu.",
    "HS vận dụng bài tập vào vui chơi, rèn luyện hằng ngày. Giờ học hiệu quả.",
-   "HS thi đua sôi nổi, có tinh thần đồng đội, biết cổ vũ bạn. Giờ học hiệu quả."
+   "HS thi đua sôi nổi, có tinh thần đồng đội, biết cổ vũ bạn. Giờ học hiệu quả.",
+   "HS khởi động kĩ, thực hiện động tác đúng biên độ, nhịp nhàng. Tiết học đạt kết quả tốt.",
+   "HS tập hợp hàng nhanh, dóng hàng thẳng, thực hiện khẩu lệnh chính xác. Giờ học hiệu quả.",
+   "HS thực hiện bài thể dục đúng thứ tự, động tác đẹp và đều. Tiết học đạt mục tiêu.",
+   "HS tham gia trò chơi vận động nhiệt tình, chơi đúng luật, đoàn kết. Sân tập sôi nổi, hiệu quả.",
+   "HS chạy, nhảy đúng kĩ thuật, phối hợp tay chân linh hoạt. Tiết học đạt kết quả tốt.",
+   "HS tập luyện theo nhóm tự giác, nhóm trưởng điều khiển tốt. Giờ học hiệu quả.",
+   "HS thực hiện động tác với bóng khéo léo, tung bắt, dẫn bóng chính xác. Tiết học đạt mục tiêu.",
+   "HS giữ an toàn khi tập, biết giúp đỡ bạn thực hiện động tác. Giờ học hiệu quả.",
+   "HS thi đua giữa các tổ sôi nổi, thể hiện tinh thần đồng đội cao. Tiết học hiệu quả.",
+   "HS thả lỏng, hồi tĩnh đúng cách, trang phục gọn gàng, đúng quy định. Giờ học nề nếp, hiệu quả."
   ],
   "Khá": [
    "HS thực hiện đúng động tác; vài em chưa đều, chưa đẹp. Kết quả đạt khá.",
@@ -475,7 +665,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS tập hợp đội hình được; vài em còn chậm. Tiết học diễn ra nghiêm túc, đạt yêu cầu.",
    "HS phối hợp động tác khá tốt; chưa thật nhịp nhàng. Lớp học tập nghiêm túc.",
    "HS thi đua nhiệt tình; vài em chưa có tinh thần đồng đội. Kết quả đạt khá.",
-   "HS tập luyện đều; ý thức tự tập ở nhà chưa cao. Lớp học tập nghiêm túc."
+   "HS tập luyện đều; ý thức tự tập ở nhà chưa cao. Lớp học tập nghiêm túc.",
+   "HS khởi động được; vài em thực hiện động tác chưa đúng biên độ. Kết quả đạt khá.",
+   "HS tập hợp hàng được; vài em dóng hàng còn chậm, chưa thẳng. Lớp học tập nghiêm túc.",
+   "HS thực hiện được bài thể dục; vài em còn nhầm thứ tự động tác. Giờ học đạt yêu cầu.",
+   "HS tham gia trò chơi vận động; vài em chơi chưa đúng luật. Giờ học đạt mục tiêu cơ bản.",
+   "HS chạy, nhảy được; phối hợp tay chân còn chưa nhịp nhàng. Kết quả đạt khá.",
+   "HS tập luyện theo nhóm; vài nhóm tổ chức tập còn lộn xộn. Lớp học tập nghiêm túc.",
+   "HS thực hiện được động tác với bóng; tung bắt còn rơi bóng nhiều. Kết quả đạt khá.",
+   "HS biết giữ an toàn khi tập; vài em còn đùa nghịch trong giờ. Lớp học tập nghiêm túc.",
+   "HS tham gia thi đua giữa các tổ; phối hợp đồng đội chưa thật ăn ý. Lớp học nghiêm túc.",
+   "HS thả lỏng cuối giờ; vài em trang phục chưa gọn gàng. Kết quả chung đạt mức khá."
   ],
   "TB": [
    "HS thực hiện động tác chưa đúng, chưa đều. Kết quả học tập chưa đồng đều.",
@@ -513,7 +713,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS thể hiện được sắc thái bài hát, hát hoà giọng tốt. Giờ học hiệu quả.",
    "HS dùng nhạc cụ gõ đúng cách, đệm nhịp nhàng. Tiết học đạt kết quả tốt.",
    "HS biết nhận xét phần trình bày của bạn, biết cổ vũ bạn. Giờ học hiệu quả.",
-   "HS sáng tạo động tác phụ hoạ, biểu diễn có cảm xúc. Giờ học hiệu quả."
+   "HS sáng tạo động tác phụ hoạ, biểu diễn có cảm xúc. Giờ học hiệu quả.",
+   "HS hát đúng giai điệu, lời ca, thể hiện tình cảm phù hợp với bài hát. Giờ học hiệu quả.",
+   "HS gõ đệm theo phách, nhịp đều, chính xác khi hát. Tiết học đạt kết quả tốt.",
+   "HS vận động phụ hoạ nhịp nhàng, sáng tạo, phù hợp nội dung bài hát. Giờ học sôi nổi.",
+   "HS đọc nhạc đúng cao độ, trường độ, phối hợp tốt với gõ tiết tấu. Tiết học đạt mục tiêu.",
+   "HS nghe nhạc chăm chú, nêu được cảm nhận về giai điệu và tính chất bài. Giờ học hiệu quả.",
+   "HS sử dụng nhạc cụ gõ đúng cách, âm thanh đều và hoà hợp. Tiết học đạt kết quả tốt.",
+   "HS biểu diễn theo nhóm tự tin, phối hợp ăn ý, thể hiện cảm xúc. Tiết học hiệu quả.",
+   "HS hát hoà giọng, đúng sắc thái to, nhỏ, nhanh, chậm. Tiết học đạt mục tiêu.",
+   "HS nhận biết được nhạc cụ qua hình dáng, âm sắc chính xác. Giờ học hiệu quả.",
+   "HS mạnh dạn hát cá nhân, lời rõ, giọng tự nhiên, phong cách tự tin. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS hát đúng giai điệu; vài em chưa thuộc lời, chưa rõ lời. Kết quả đạt khá.",
@@ -525,7 +735,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS hát hoà giọng khá tốt; vài em hát to, chưa đều. Kết quả đạt khá.",
    "HS dùng được nhạc cụ; vài em gõ chưa đúng cách. Lớp học tập nghiêm túc.",
    "HS biết nhận xét; nhận xét còn chung chung. Giờ học đạt mục tiêu cơ bản.",
-   "HS biểu diễn được; chưa thể hiện cảm xúc. Giờ học đạt mục tiêu cơ bản."
+   "HS biểu diễn được; chưa thể hiện cảm xúc. Giờ học đạt mục tiêu cơ bản.",
+   "HS hát đúng giai điệu; vài em thể hiện tình cảm bài hát chưa rõ. Kết quả đạt khá.",
+   "HS gõ đệm được theo phách; vài em gõ chưa đều. Lớp học tập nghiêm túc.",
+   "HS vận động phụ hoạ được; động tác chưa thật nhịp nhàng. Kết quả chung đạt mức khá.",
+   "HS đọc nhạc được theo mẫu; vài em còn sai cao độ. Giờ học đạt mục tiêu cơ bản.",
+   "HS nghe nhạc trật tự; nêu cảm nhận về bài nhạc còn ngắn gọn. Kết quả đạt khá.",
+   "HS sử dụng được nhạc cụ gõ; âm thanh chưa đều, chưa hoà hợp. Lớp học tập nghiêm túc.",
+   "HS biểu diễn được theo nhóm; vài em còn ngại, phối hợp chưa ăn ý. Kết quả đạt khá.",
+   "HS hát hoà giọng tương đối tốt; thể hiện sắc thái chưa rõ. Lớp học tập nghiêm túc.",
+   "HS nhận biết được một số nhạc cụ; phân biệt âm sắc còn nhầm. Kết quả chung đạt mức khá.",
+   "HS hát cá nhân được; vài em hát nhỏ, chưa tự tin. Kết quả chung đạt mức khá."
   ],
   "TB": [
    "HS hát chưa đúng giai điệu, chưa thuộc lời. Kết quả học tập chưa đồng đều.",
@@ -563,7 +783,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS kết hợp nhiều chất liệu tạo sản phẩm độc đáo. Tiết học đạt mục tiêu.",
    "HS thể hiện hình ảnh sinh động, có đậm nhạt, chính phụ. Giờ học hiệu quả.",
    "HS trưng bày, giới thiệu sản phẩm tự tin, nêu rõ ý tưởng. Giờ học hiệu quả.",
-   "HS cảm nhận được vẻ đẹp của tác phẩm, đồ vật xung quanh. Giờ học hiệu quả."
+   "HS cảm nhận được vẻ đẹp của tác phẩm, đồ vật xung quanh. Giờ học hiệu quả.",
+   "HS quan sát mẫu kĩ, vẽ hình cân đối, đúng đặc điểm của đối tượng. Giờ học hiệu quả.",
+   "HS phối màu hài hoà, có đậm nhạt, sản phẩm tươi sáng, sinh động. Giờ học hiệu quả.",
+   "HS sắp xếp bố cục hợp lí, có hình chính, hình phụ rõ ràng. Tiết học đạt mục tiêu.",
+   "HS xé, dán, cắt ghép khéo léo, sản phẩm gọn gàng, có ý tưởng riêng. Giờ học hiệu quả.",
+   "HS tạo hình sản phẩm từ vật liệu tái chế sáng tạo, độc đáo. Giờ học sinh động, hiệu quả.",
+   "HS trưng bày, giới thiệu sản phẩm tự tin, nêu được ý tưởng của mình. Tiết học đạt mục tiêu.",
+   "HS nhận xét sản phẩm của bạn theo yếu tố tạo hình, lời lẽ chân thành. Giờ học hiệu quả.",
+   "HS thể hiện được nét, mảng, hình khối rõ ràng, có cảm xúc trong sản phẩm. Giờ học hiệu quả.",
+   "HS làm việc nhóm tốt, cùng hoàn thành sản phẩm chung có bố cục đẹp. Giờ học hiệu quả.",
+   "HS sử dụng, bảo quản đồ dùng vẽ cẩn thận, giữ chỗ ngồi sạch sẽ. Giờ học sôi nổi."
   ],
   "Khá": [
    "HS hoàn thành sản phẩm; bố cục chưa cân đối. Kết quả chung đạt mức khá.",
@@ -575,7 +805,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS kết hợp được chất liệu; chưa khai thác hết vật liệu. Kết quả đạt khá.",
    "HS vẽ được hình ảnh; chưa có đậm nhạt, chính phụ. Lớp học tập nghiêm túc.",
    "HS giới thiệu được sản phẩm; chưa nói rõ ý tưởng. Lớp học tập nghiêm túc.",
-   "HS cảm nhận được vẻ đẹp; diễn đạt còn chung chung. Lớp học tập nghiêm túc."
+   "HS cảm nhận được vẻ đẹp; diễn đạt còn chung chung. Lớp học tập nghiêm túc.",
+   "HS vẽ được hình theo mẫu; vài em hình còn chưa cân đối. Kết quả đạt khá.",
+   "HS tô màu được; vài em phối màu chưa hài hoà, chưa có đậm nhạt. Lớp học tập nghiêm túc.",
+   "HS sắp xếp được bố cục; hình chính, hình phụ chưa thật rõ ràng. Kết quả chung đạt mức khá.",
+   "HS xé, dán được hình; vài em cắt ghép chưa gọn gàng. Giờ học đạt mục tiêu cơ bản.",
+   "HS tạo được sản phẩm từ vật liệu tái chế; ý tưởng còn đơn giản. Kết quả đạt khá.",
+   "HS trưng bày được sản phẩm; giới thiệu ý tưởng còn ngập ngừng. Lớp học tập nghiêm túc.",
+   "HS nhận xét được sản phẩm của bạn; lời nhận xét còn chung chung. Kết quả đạt khá.",
+   "HS thể hiện được nét, mảng cơ bản; sản phẩm chưa thật sinh động. Lớp học tập nghiêm túc.",
+   "HS tham gia làm sản phẩm nhóm; vài em còn ít đóng góp. Giờ học đạt mục tiêu cơ bản.",
+   "HS sử dụng được đồ dùng vẽ; vài em giữ chỗ ngồi chưa sạch sẽ. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS quan sát chưa kĩ, sản phẩm chưa rõ ý tưởng. Không khí lớp còn trầm.",
@@ -613,7 +853,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS biết tự đánh giá, rút kinh nghiệm sau hoạt động. Tiết học đạt mục tiêu.",
    "HS tích cực trong hoạt động tập thể, có ý thức xây dựng lớp. Giờ học hiệu quả.",
    "HS biết quan tâm, chia sẻ, giúp đỡ người thân, bạn bè. Giờ học hiệu quả.",
-   "HS biết tự phục vụ, làm việc nhà vừa sức. Tiết học đạt kết quả tốt."
+   "HS biết tự phục vụ, làm việc nhà vừa sức. Tiết học đạt kết quả tốt.",
+   "HS tham gia hoạt động nhiệt tình, chia sẻ trải nghiệm của bản thân chân thực. Giờ học hiệu quả.",
+   "HS tự giới thiệu điểm mạnh, sở thích của mình tự tin, rõ ràng. Giờ học hiệu quả.",
+   "HS đóng vai xử lí tình huống giao tiếp khéo léo, ứng xử phù hợp. Giờ học sôi nổi.",
+   "HS lập kế hoạch nhóm cụ thể, phân công hợp lí, thực hiện đúng kế hoạch. Lớp học sôi nổi.",
+   "HS tích cực tham gia trò chơi, rèn luyện kĩ năng hợp tác, giao tiếp tốt. Giờ học hiệu quả.",
+   "HS sinh hoạt lớp tự quản tốt, cán bộ lớp điều hành mạch lạc, tự tin. Lớp học sôi nổi.",
+   "HS nêu được việc làm thể hiện tình yêu quê hương, gia đình, trường lớp. Giờ học hiệu quả.",
+   "HS làm sản phẩm trải nghiệm sáng tạo, giới thiệu sản phẩm hào hứng. Tiết học đạt mục tiêu.",
+   "HS nhận xét, đánh giá hoạt động của tổ, của bạn khách quan, chân thành. Giờ học hiệu quả.",
+   "HS thực hiện nội quy nghiêm túc, tham gia phong trào thi đua sôi nổi. Giờ học hiệu quả."
   ],
   "Khá": [
    "HS tham gia tích cực; vài em còn rụt rè khi chia sẻ. Kết quả đạt khá.",
@@ -625,7 +875,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS biết tự đánh giá; nhận xét còn chung chung. Tiết học diễn ra nghiêm túc, đạt yêu cầu.",
    "HS tham gia hoạt động tập thể; chưa thật chủ động. Lớp học tập nghiêm túc.",
    "HS biết quan tâm bạn bè; việc làm cụ thể còn ít. Kết quả đạt khá.",
-   "HS biết tự phục vụ; còn phụ thuộc người lớn. Kết quả chung đạt mức khá."
+   "HS biết tự phục vụ; còn phụ thuộc người lớn. Kết quả chung đạt mức khá.",
+   "HS tham gia hoạt động; chia sẻ trải nghiệm của bản thân còn ngắn. Kết quả đạt khá.",
+   "HS giới thiệu được sở thích; vài em nêu điểm mạnh của mình chưa rõ. Lớp học tập nghiêm túc.",
+   "HS tham gia đóng vai; cách ứng xử trong tình huống chưa thật phù hợp. Giờ học đạt yêu cầu.",
+   "HS lập được kế hoạch nhóm; phân công còn chưa cụ thể. Giờ học đạt mục tiêu cơ bản.",
+   "HS tham gia trò chơi; hợp tác giữa các thành viên chưa ăn ý. Kết quả đạt khá.",
+   "HS sinh hoạt lớp theo nội dung; cán bộ lớp điều hành còn lúng túng. Lớp học tập nghiêm túc.",
+   "HS nêu được một số việc làm thể hiện tình yêu quê hương; còn chung chung. Kết quả đạt khá.",
+   "HS làm được sản phẩm trải nghiệm; ý tưởng còn đơn giản. Lớp học tập nghiêm túc.",
+   "HS nhận xét được hoạt động của tổ; nhận xét còn ngắn, chưa cụ thể. Lớp học nghiêm túc.",
+   "HS thực hiện nề nếp tương đối tốt; vài em còn vi phạm nội quy. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS tham gia chưa tích cực, còn rụt rè. Kết quả học tập chưa đồng đều.",
@@ -663,7 +923,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS tự giác hoàn thành nhiệm vụ, biết tự đánh giá kết quả. Giờ học hiệu quả.",
    "HS mạnh dạn nêu câu hỏi, lắng nghe và tôn trọng bạn. Giờ học hiệu quả.",
    "HS vận dụng được kiến thức vào tình huống thực tế. Tiết học đạt mục tiêu.",
-   "Lớp đoàn kết, hỗ trợ nhau trong học tập, nề nếp tốt. Giờ học hiệu quả."
+   "Lớp đoàn kết, hỗ trợ nhau trong học tập, nề nếp tốt. Giờ học hiệu quả.",
+   "HS tích cực xây dựng bài, câu trả lời đầy đủ, diễn đạt rõ ràng. Giờ học hiệu quả.",
+   "HS làm việc nhóm hiệu quả, phân công rõ ràng, báo cáo kết quả tự tin. Giờ học sôi nổi.",
+   "HS hiểu bài nhanh, hoàn thành bài tập đúng và trước thời gian quy định. Tiết học đạt mục tiêu.",
+   "HS ghi nhớ kiến thức chắc chắn, trả lời câu hỏi củng cố nhanh, chính xác. Giờ học hiệu quả.",
+   "HS biết nhận xét bài của bạn, góp ý chân thành, cụ thể. Tiết học đạt kết quả tốt.",
+   "HS sử dụng đồ dùng học tập đúng cách, thao tác nhanh, gọn gàng. Giờ học hiệu quả.",
+   "HS chủ động hỏi khi chưa hiểu, tự tìm cách giải quyết nhiệm vụ học tập. Tiết học hiệu quả.",
+   "HS ngồi học đúng tư thế, giữ trật tự, chuyển hoạt động nhanh, nề nếp tốt. Giờ học hiệu quả.",
+   "HS vở ghi sạch đẹp, trình bày khoa học, chữ viết rõ ràng. Tiết học đạt kết quả tốt.",
+   "HS liên hệ bài học với cuộc sống hằng ngày phong phú, phù hợp. Giờ học sinh động, hiệu quả."
   ],
   "Khá": [
    "Đa số HS hiểu bài; vài em chưa mạnh dạn phát biểu. Kết quả đạt khá.",
@@ -675,7 +945,17 @@ window.NHAN_XET_MAU_MAC_DINH_SDB = {
    "HS hoàn thành nhiệm vụ; tự đánh giá còn hạn chế. Lớp học tập nghiêm túc.",
    "HS lắng nghe tốt; vài em chưa mạnh dạn hỏi. Kết quả chung đạt mức khá.",
    "HS hiểu bài; vận dụng vào thực tế còn lúng túng. Lớp học tập nghiêm túc.",
-   "Lớp có nề nếp khá tốt; vài em còn nói chuyện riêng. Lớp học tập nghiêm túc."
+   "Lớp có nề nếp khá tốt; vài em còn nói chuyện riêng. Lớp học tập nghiêm túc.",
+   "HS tham gia xây dựng bài; vài em trả lời chưa đầy đủ ý. Kết quả đạt khá.",
+   "HS làm việc nhóm được; vài nhóm báo cáo kết quả chưa rõ ràng. Lớp học tập nghiêm túc.",
+   "HS hiểu bài; vài em hoàn thành bài tập còn chậm so với thời gian. Giờ học đạt yêu cầu.",
+   "HS nắm được kiến thức cơ bản; trả lời câu hỏi củng cố còn chậm. Tiết học đạt khá.",
+   "HS biết nhận xét bài của bạn; lời góp ý còn chung chung. Kết quả đạt khá.",
+   "HS sử dụng được đồ dùng học tập; vài em thao tác còn lúng túng. Lớp học tập nghiêm túc.",
+   "HS thực hiện được nhiệm vụ học tập; ít em chủ động hỏi khi chưa hiểu. Kết quả đạt khá.",
+   "HS giữ trật tự trong giờ; chuyển hoạt động còn chậm, chưa nhịp nhàng. Lớp học tập nghiêm túc.",
+   "HS ghi vở đầy đủ; vài em trình bày chưa khoa học, chữ chưa rõ. Lớp học nghiêm túc.",
+   "HS liên hệ được bài học với thực tế; nội dung liên hệ còn ít. Giờ học đạt yêu cầu."
   ],
   "TB": [
    "HS hoàn thành bài nhưng chưa tích cực, còn lúng túng khi thực hành. Hiệu quả chưa cao.",
