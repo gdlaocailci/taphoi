@@ -76,6 +76,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
         .delay-100 { animation-delay: 100ms; } .delay-200 { animation-delay: 200ms; } .delay-300 { animation-delay: 300ms; }
         
         body { font-family: "Times New Roman", Times, serif; }
+        /* Sổ đầu bài: chữ Times New Roman, cỡ lớn hơn cho dễ đọc (chỉ vùng bảng SĐB) */
+        .bang-so-dau-bai-container,
+        .bang-so-dau-bai-container input,
+        .bang-so-dau-bai-container textarea,
+        .bang-so-dau-bai-container select,
+        .bang-so-dau-bai-container button { font-family: "Times New Roman", Times, serif; }
+        .bang-so-dau-bai-container > table { font-size: 17px; line-height: 1.3; }
+        .bang-so-dau-bai-container .header-lop,
+        .bang-so-dau-bai-container .header-tuan { font-size: 18px; }
+        .bang-so-dau-bai-container .header-ngay { font-size: 16px; }
+        .bang-so-dau-bai-container .nut-giao-an-sdb,
+        .bang-so-dau-bai-container .nut-goi-y-nx { font-size: 13px; }
+        @media (pointer: coarse) {
+            #vungHienThiSoDauBai .bang-so-dau-bai-container input:focus,
+            #vungHienThiSoDauBai .bang-so-dau-bai-container textarea:focus,
+            #vungHienThiSoDauBai .bang-so-dau-bai-container select:focus { font-size: 17px !important; }
+        }
         .bang-excel { border-collapse: collapse; width: 100%; min-width: 100%; }
         .bang-excel th, .bang-excel td { border: 1px solid #718096; padding: 6px 8px; font-size: 1rem; white-space: nowrap; }
         .bang-excel th { background-color: #f8fafc; color: #0f172a; background-clip: padding-box; }
