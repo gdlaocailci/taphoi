@@ -24,6 +24,8 @@
     const LE = { tren: 28.35, duoi: 28.35, trai: 42.5, phai: 28.35 };
     const TIEU_DE_COT = ['THỨ', 'TIẾT', 'C.CẦN', 'MÔN', 'TIẾT PPCT', 'TÊN BÀI DẠY', 'NHẬN XÉT CỦA GV', 'XẾP LOẠI', 'GIÁO VIÊN DẠY'];
     const DS_THU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+    // Khoảng trống để ký sống (pt, ≈ 2 cm) giữa phần nhận xét và dòng "Người ký" của GVCN và BGH
+    const KY_CAO = 56;
     const KHUNG_TIET = [
         { buoi: 'Sáng', tiet: [1, 2, 3, 4, 5] },
         { buoi: 'Chiều', tiet: [1, 2, 3, 4] }
@@ -262,7 +264,7 @@
         const dongCao = co * hs.heSoDong;
         const rongTrai = cot.slice(0, 6).reduce((a, b) => a + b, 0) - 8;
         const rongPhai = cot.slice(6).reduce((a, b) => a + b, 0) - 8;
-        const caoKhoi = (nx, ky, rong) => (1 + (nx ? demDong(nx, rong, co, false) : 1) + demDong('Người ký: ' + ky, rong, co, true)) * dongCao;
+        const caoKhoi = (nx, ky, rong) => (1 + (nx ? demDong(nx, rong, co, false) : 1) + demDong('Người ký: ' + ky, rong, co, true)) * dongCao + KY_CAO;
         let cao = 6 + Math.max(caoKhoi(dl.nxGVCN, dl.kyGVCN, rongTrai), caoKhoi(dl.nxBGH, dl.kyBGH, rongPhai)) + 4;
         dl.thongKe.forEach(t => { cao += demDong(t, rongDung - 4, co, false) * dongCao; });
         if (dl.dsVang.length) {
@@ -465,6 +467,7 @@
         const khoi = (tieuDe, nx, ky) =>
             wPara(wRun(tieuDe, co, { dam: true }), co, { giuVoiSau: true }) +
             wPara(wRun(nx || '', co), co, { giuVoiSau: true }) +
+            wPara('', KY_CAO, { heSo: 1, giuVoiSau: true }) + // chỗ ký sống
             wPara(wRun('Người ký: ', co, { dam: true }) + wRun(ky || '', co, { dam: true }), co);
         const khongVien = '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>';
         let xml = wPara('', 6, { heSo: 1 }) +
@@ -619,6 +622,7 @@
             };
             ghiCap('Ý kiến nhận xét của giáo viên chủ nhiệm lớp:', 'Ý kiến nhận xét của BGH:', { dam: true });
             ghiCap(dl.nxGVCN, dl.nxBGH, {});
+            worksheet.getRow(r).height = KY_CAO; r++; // chỗ ký sống
             ghiCap('Người ký: ' + dl.kyGVCN, 'Người ký: ' + dl.kyBGH, { dam: true });
             worksheet.getRow(r).height = 4; r++;
             const ghiDongRong = (giaTri, chuDo, dam) => {
