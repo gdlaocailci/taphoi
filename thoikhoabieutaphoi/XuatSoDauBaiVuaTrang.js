@@ -1,6 +1,6 @@
 // =============================================================================
 // XUẤT SỔ ĐẦU BÀI RA WORD (.docx) VÀ EXCEL (.xlsx) VỪA KHỔ A4
-// - Mỗi tuần: đúng 1 trang A4 dọc, hoặc (khi quá dày chữ) đúng 2 trang A4 ngang.
+// - Mỗi tuần: đúng 1 trang A4 dọc hoặc 2 trang A4 ngang, theo hướng người dùng chọn trong hộp thoại.
 // - Không bao giờ ngắt trang giữa một ngày: trang ngang chỉ ngắt ở ranh giới giữa các ngày,
 //   mỗi trang lặp lại dòng tiêu đề (Lớp, ngày, Tuần) và dòng tên cột.
 // - Tự chọn cỡ chữ lớn nhất (13pt trở xuống) vẫn lọt trang, chia đều phần dư cho các hàng để bảng kín trang.
@@ -156,7 +156,6 @@
         const tuan = lamSach(khung.querySelector('.header-tuan')?.textContent) || '';
 
         const mapNgay = {};
-        const dsVang = [];
         let ngayHienTai = null;
         khung.querySelectorAll('table tbody tr').forEach(tr => {
             const oThu = tr.querySelector('td[rowspan]');
@@ -174,23 +173,6 @@
                 o: [lay('tietSDB'), lay('chuyenCan'), lay('mon'), lay('tiet'), lay('tenBai'), lay('nhanXet'), lay('xepLoai'), lay('chuKy')]
             };
             ngayHienTai.dong.push(dong);
-
-            // Danh sách học sinh vắng (giữ như bản xuất cũ)
-            const tdCC = tr.querySelector('td[data-loai="chuyenCan"]');
-            const raw = tdCC ? tdCC.getAttribute('data-chitiet-cc') : null;
-            if (raw) {
-                try {
-                    const ct = JSON.parse(decodeURIComponent(raw));
-                    const p = ct ? (ct.vangCoPhep || 0) : 0, kp = ct ? (ct.vangKhongPhep || 0) : 0;
-                    if (ct && ct.tongSiSo > 0 && (p > 0 || kp > 0)) {
-                        const tenP = Array.isArray(ct.dsVangCoPhep) ? ct.dsVangCoPhep.join(', ') : '';
-                        const tenKP = Array.isArray(ct.dsVangKhongPhep) ? ct.dsVangKhongPhep.join(', ') : '';
-                        dsVang.push(`- ${ngayHienTai.thu}${ngayHienTai.ngay ? ' (' + ngayHienTai.ngay + ')' : ''} - ${dong.buoi}, Tiết ${dong.o[0]} (${dong.o[2]}): Sĩ số ${ct.coMat}/${ct.tongSiSo}` +
-                            (p > 0 ? ` | Vắng có phép (${p})${tenP ? ': ' + tenP : ''}` : '') +
-                            (kp > 0 ? ` | Vắng không phép (${kp})${tenKP ? ': ' + tenKP : ''}` : ''));
-                    }
-                } catch (e) { /* bỏ qua ô chuyên cần lỗi */ }
-            }
         });
 
         // Ngày in: Thứ 2 → Thứ 7 (mặc định), thêm Chủ nhật nếu tuần có dữ liệu Chủ nhật
@@ -225,7 +207,7 @@
         });
 
         return {
-            lop, tuan, khoangNgay, dsNgay, dsVang, thongKe,
+            lop, tuan, khoangNgay, dsNgay, dsVang: [], thongKe, // không in chi tiết học sinh vắng cuối trang;
             nxGVCN: giaTri('txtNxGVCN'), kyGVCN: giaTri('txtKyGVCN'),
             nxBGH: giaTri('txtNxBGH'), kyBGH: giaTri('txtKyBGH')
         };
@@ -345,20 +327,59 @@
         return { huong, co, cot, rongDung, caoDung, dau, caoHang, cacTrang, vua, hs, loai };
     }
 
-    // Thứ tự thử: 1 trang dọc (13 → 10pt), sau đó 2 trang ngang (13 → 8pt)
-    function lapBoCuc(dl, loai) {
+    // huongChon: 'doc' = 1 trang dọc; 'ngang' = 2 trang ngang; bỏ trống = tự chọn (dọc nếu vừa, không thì ngang).
+    // Cỡ chữ luôn là lớn nhất còn vừa trang; phần dư được chia đều cho các hàng để khung kẻ kín trang.
+    function lapBoCuc(dl, loai, huongChon) {
         const hs = HO_SO[loai];
-        for (let co = hs.coMax; co >= hs.coMinDoc; co -= 0.5) {
-            const bc = tinhTrang(dl, 'doc', co, hs, loai, 1);
-            if (bc.vua) return bc;
+        const thu = (huong, soTrang, coMin) => {
+            for (let co = hs.coMax; co >= coMin; co -= 0.5) {
+                const bc = tinhTrang(dl, huong, co, hs, loai, soTrang);
+                if (bc.vua) return bc;
+            }
+            return null;
+        };
+        if (huongChon === 'doc') {
+            return thu('doc', 1, 6) || (console.warn('Sổ đầu bài: tuần quá dày, không vừa 1 trang dọc.'), tinhTrang(dl, 'doc', 6, hs, loai, 1));
         }
-        for (let co = hs.coMax; co >= hs.coMinNgang; co -= 0.5) {
-            const bc = tinhTrang(dl, 'ngang', co, hs, loai, 2);
-            if (bc.vua) return bc;
+        if (huongChon === 'ngang') {
+            return thu('ngang', 2, 6) || (console.warn('Sổ đầu bài: tuần quá dày, không vừa 2 trang ngang.'), tinhTrang(dl, 'ngang', 6, hs, loai, 2));
         }
-        const bc = tinhTrang(dl, 'ngang', hs.coMinNgang, hs, loai, 2);
+        const bc = thu('doc', 1, hs.coMinDoc) || thu('ngang', 2, hs.coMinNgang);
+        if (bc) return bc;
         console.warn('Sổ đầu bài: nội dung tuần quá dày, không vừa 2 trang ngang ở cỡ chữ nhỏ nhất; trang sẽ tự ngắt theo ngày.');
-        return bc;
+        return tinhTrang(dl, 'ngang', hs.coMinNgang, hs, loai, 2);
+    }
+
+    // Hộp chọn hướng in; trả về 'doc' | 'ngang' | null (hủy). Nhớ lựa chọn lần trước.
+    function hoiHuongIn() {
+        return new Promise(resolve => {
+            let truoc = 'ngang';
+            try { truoc = localStorage.getItem('SDB_HUONG_IN') === 'doc' ? 'doc' : 'ngang'; } catch (e) { /* bỏ qua */ }
+            const nen = document.createElement('div');
+            nen.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:12px;font-family:' + PHONG_DO + ';';
+            const nut = (huong, tieuDe, moTa, bieuTuong) => `<button type="button" data-huong="${huong}" style="flex:1;min-width:130px;border:2px solid ${huong === truoc ? '#1d4ed8' : '#cbd5e1'};background:${huong === truoc ? '#eff6ff' : '#fff'};border-radius:10px;padding:12px 8px;cursor:pointer;color:#0f172a;">${bieuTuong}<div style="font-weight:bold;font-size:16px;margin-top:6px;">${tieuDe}</div><div style="font-size:13px;color:#475569;margin-top:2px;">${moTa}</div></button>`;
+            const hinh = (r, c) => `<div style="margin:0 auto;width:${r}px;height:${c}px;border:2px solid #334155;background:#f8fafc;"></div>`;
+            nen.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.3);">
+                <div style="font-weight:bold;font-size:18px;margin-bottom:4px;">Chọn hướng in Sổ đầu bài</div>
+                <div style="font-size:13px;color:#475569;margin-bottom:12px;">Khổ A4, chữ tự co giãn cho khung kẻ kín trang.</div>
+                <div style="display:flex;gap:10px;">
+                    ${nut('doc', 'In dọc', '1 trang', hinh(28, 40))}
+                    ${nut('ngang', 'In ngang', '2 trang', hinh(40, 28))}
+                </div>
+                <div style="text-align:right;margin-top:12px;"><button type="button" data-huy="1" style="border:1px solid #cbd5e1;border-radius:8px;padding:6px 14px;background:#fff;cursor:pointer;">Hủy</button></div>
+            </div>`;
+            const dong = kq => { nen.remove(); resolve(kq); };
+            nen.addEventListener('click', e => {
+                const h = e.target.closest('[data-huong]');
+                if (h) {
+                    const huong = h.getAttribute('data-huong');
+                    try { localStorage.setItem('SDB_HUONG_IN', huong); } catch (er) { /* bỏ qua */ }
+                    return dong(huong);
+                }
+                if (e.target === nen || e.target.closest('[data-huy]')) dong(null);
+            });
+            document.body.appendChild(nen);
+        });
     }
 
     // ================================================================= WORD (.docx)
@@ -640,10 +661,13 @@
         lapBoCuc,
         taoDocx,
         dungSheetSoDauBai,
+        hoiHuongIn,
         async xuatWord(tenTep) {
             const dl = thuThapDuLieu();
             if (!dl) throw new Error('Không có dữ liệu Sổ đầu bài để xuất.');
-            const bc = lapBoCuc(dl, 'word');
+            const huong = await hoiHuongIn();
+            if (!huong) return null;
+            const bc = lapBoCuc(dl, 'word', huong);
             const blob = await taoDocx(dl, bc);
             taiTep(blob, tenTep);
             return bc;

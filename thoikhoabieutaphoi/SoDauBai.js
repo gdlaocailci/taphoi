@@ -3905,6 +3905,8 @@ async function xuatExcelSoDauBai() {
 
     try {
         if (!window.XuatSoDauBaiVuaTrang) return alert("Chưa tải được mô-đun xuất Excel. Vui lòng tải lại trang.");
+        const huongIn = await window.XuatSoDauBaiVuaTrang.hoiHuongIn();
+        if (!huongIn) return;
         await window.XuatSoDauBaiVuaTrang.napExcelJS();
 
         const workbook = new ExcelJS.Workbook();
@@ -3913,7 +3915,7 @@ async function xuatExcelSoDauBai() {
         // Sheet chính vừa khổ A4: 1 trang dọc hoặc 2 trang ngang, ngắt trang giữa các ngày (XuatSoDauBaiVuaTrang.js)
         const duLieuXuat = window.XuatSoDauBaiVuaTrang.thuThapDuLieu();
         if (!duLieuXuat) return alert("Không có dữ liệu để xuất!");
-        const boCucExcel = window.XuatSoDauBaiVuaTrang.lapBoCuc(duLieuXuat, 'excel');
+        const boCucExcel = window.XuatSoDauBaiVuaTrang.lapBoCuc(duLieuXuat, 'excel', huongIn);
         window.XuatSoDauBaiVuaTrang.dungSheetSoDauBai(worksheet, duLieuXuat, boCucExcel);
 
         // NÂNG CẤP: Tạo thêm Sheet 2 (CHI_TIET_CHUYEN_CAN) đồng bộ danh sách học sinh vắng cho công tác kiểm soát
