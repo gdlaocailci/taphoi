@@ -15,7 +15,7 @@
 (function () {
     'use strict';
 
-    const PHIEN_BAN_FILE_MAC_DINH = '20261211c';
+    const PHIEN_BAN_FILE_MAC_DINH = '20261211d';
     const MUC_HOP_LE = ['Tốt', 'Khá', 'TB', 'Yếu'];
     const KHOA_BO_NHO = 'NHANXET_MAU_SDB_' + ((typeof CAU_HINH_FRONTEND !== 'undefined' && CAU_HINH_FRONTEND.MA_DU_AN) || 'MAC_DINH');
 
