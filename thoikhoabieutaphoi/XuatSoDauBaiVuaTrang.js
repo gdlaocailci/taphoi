@@ -13,8 +13,11 @@
 
     const PHONG = 'Times New Roman';
     const PHONG_DO = `"Times New Roman", "Liberation Serif", Tinos, serif`;
-    const URL_JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-    const URL_EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js';
+    // Mỗi thư viện có 2 nguồn CDN: nguồn đầu lỗi/bị chặn thì tự thử nguồn sau
+    const URL_JSZIP = ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+        'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'];
+    const URL_EXCELJS = ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js',
+        'https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js'];
 
     // Khổ A4 (pt) và lề: trên/dưới/phải 10 mm, trái 22 mm (chừa gáy đóng sổ)
     const KHO_GIAY = {
@@ -40,15 +43,17 @@
     };
 
     // ---------------------------------------------------------------- tiện ích
-    function napThuVien(url, tenBien) {
+    function napThuVien(dsUrl, tenBien) {
         if (window[tenBien]) return Promise.resolve();
-        return new Promise((resolve, reject) => {
+        const cacNguon = [].concat(dsUrl);
+        const napMot = (url) => new Promise((resolve, reject) => {
             const s = document.createElement('script');
             s.src = url;
             s.onload = () => (window[tenBien] ? resolve() : reject(new Error('Không nạp được ' + tenBien)));
-            s.onerror = () => reject(new Error('Không tải được thư viện ' + tenBien + ' (kiểm tra kết nối mạng).'));
+            s.onerror = () => { s.remove(); reject(new Error('Không tải được thư viện ' + tenBien + ' (kiểm tra kết nối mạng).')); };
             document.head.appendChild(s);
         });
+        return cacNguon.reduce((truoc, url) => truoc.catch(() => napMot(url)), Promise.reject());
     }
 
     function taiTep(blob, tenTep) {
