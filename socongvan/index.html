@@ -14,6 +14,7 @@
   <title>Đang tải hệ thống...</title>
 
   <script src="ketnoi.js"></script>
+  <script src="https://gdlaocailci.github.io/taphoi/sso-client.js?v=1"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -611,8 +612,20 @@
       } else { 
           checkPermissionAndLoad(isBooted); 
       }
+    } else {
+      thuDangNhapSSO();
     }
   };
+
+  // Đăng nhập một lần (SSO): đã đăng nhập Google ở trang Hệ thống thì vào thẳng, không phải bấm lại
+  function thuDangNhapSSO() {
+    if (sessionStorage.getItem("SCV_BO_QUA_SSO") === "1") return false;
+    if (!window.HT_SSO || typeof window.HT_SSO.getUser !== "function") return false;
+    const ssoUser = window.HT_SSO.getUser();
+    if (!ssoUser || !ssoUser.token) return false;
+    handleCredentialResponse({ credential: ssoUser.token });
+    return true;
+  }
 
   function decodeJwtResponse(token) {
     try {
@@ -644,6 +657,8 @@
         return;
     }
 
+    sessionStorage.removeItem("SCV_BO_QUA_SSO");
+    if (window.HT_SSO) window.HT_SSO.saveToken(response.credential);
     sessionStorage.setItem("SCV_ACTIVE_ID", sysAccount);
     window.SYS_ACTIVE_ID = sysAccount; 
     document.getElementById('login-overlay').style.display = 'none';
@@ -756,6 +771,7 @@
     const curId = sessionStorage.getItem("SCV_ACTIVE_ID");
     if (curId) localStorage.removeItem('SCV_APP_CACHE_' + curId);
     sessionStorage.removeItem("SCV_ACTIVE_ID"); 
+    sessionStorage.setItem("SCV_BO_QUA_SSO", "1"); // Đã chủ động đăng xuất: không tự đăng nhập SSO lại trong phiên này
     window.SYS_ACTIVE_ID = null; 
     GLOBAL_ADMIN = false; 
     window.GLOBAL_ADMIN = false; 
