@@ -27,7 +27,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <meta name="author" content="Phát triển Hoàng Ngọc Lâm">
     <title id="sys-title">Hồ sơ</title>
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <script src="https://apis.google.com/js/api.js"></script> 
+    <script src="https://apis.google.com/js/api.js" async defer></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script>
         let __matchId = (typeof KETNOI !== 'undefined' && KETNOI.WEB_APP_URL) ? KETNOI.WEB_APP_URL.match(/\/s\/([a-zA-Z0-9_-]+)/) : null;
@@ -1162,6 +1162,19 @@ function getUrlAndTarget(encodedTd2) {
         }
     }
 
+    // [TĂNG TỐC KHỞI ĐỘNG]: Gọi máy chủ ngay khi khung trang sẵn sàng, không chờ tải xong hình nền/ảnh đại diện.
+    // Chỉ phần cần thư viện Google (nút Đăng nhập khi chưa đăng nhập) mới chờ window.onload như cũ.
+    var _daKiemTraDangNhapSom = false;
+    function khoiDongSomTrangChu() {
+        taiBieuTuongCongKhai();
+        if (localStorage.getItem(PREFIX_MEM + 'session')) {
+            _daKiemTraDangNhapSom = true;
+            kiemTraTrangThaiDangNhap();
+        }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', khoiDongSomTrangChu);
+    else khoiDongSomTrangChu();
+
     window.onload = function() {
         google.accounts.id.initialize({ client_id: KETNOI.CLIENT_ID, callback: xuLyDangNhapThanhCong });
         tokenClient = google.accounts.oauth2.initTokenClient({
@@ -1169,8 +1182,7 @@ function getUrlAndTarget(encodedTd2) {
             callback: (tokenResponse) => { pickerAccessToken = tokenResponse.access_token; hienThiGooglePicker(pickerAccessToken); }
         });
         
-        taiBieuTuongCongKhai();
-        kiemTraTrangThaiDangNhap();
+        if (!_daKiemTraDangNhapSom) kiemTraTrangThaiDangNhap();
     };
 
 function taiBieuTuongCongKhai() {

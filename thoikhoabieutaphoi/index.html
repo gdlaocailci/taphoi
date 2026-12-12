@@ -68,7 +68,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         .reactbits-fade-in { animation: fadeInBlur 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards; opacity: 0; filter: blur(8px); transform: translateY(15px); }
@@ -761,6 +760,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__pwaSuKienCai=e;});</script>
     <script src="../pwa.js?v=10" defer></script>
     <script src="../cua-so-noi.js?v=1" defer></script>
+    <!-- Giao diện Tailwind dựng sẵn (thay cdn.tailwindcss.com cho nhanh); đặt cuối <head> để thứ tự ưu tiên CSS như cũ -->
+    <link rel="stylesheet" href="giaodien.css?v=20261212a">
 </head>
 <body class="bg-gray-100 text-slate-800 h-[100dvh] flex overflow-hidden">
 
