@@ -10,7 +10,8 @@ function docSoTietDMGV(giaTri) {
     if (chuoi === '') return '';
     let so = Number(chuoi);
     if (!isFinite(so) || so < 0) return '';
-    return Math.round(so * 100) / 100;
+    // Định mức tính theo số tiết nguyên/tuần (Thống kê đọc bằng parseInt) nên làm tròn về số nguyên
+    return Math.round(so);
 }
 
 // Số tiết cần dạy = Định mức tiêu chuẩn − Số tiết giảm trừ (trống nếu chưa nhập định mức tiêu chuẩn)
@@ -18,7 +19,18 @@ function tinhSoTietCanDayDMGV(gv) {
     let tieuChuan = docSoTietDMGV(gv.dinhMucTieuChuan);
     if (tieuChuan === '') return '';
     let giamTru = docSoTietDMGV(gv.soTietGiamTru);
-    return Math.round((tieuChuan - (giamTru === '' ? 0 : giamTru)) * 100) / 100;
+    return tieuChuan - (giamTru === '' ? 0 : giamTru);
+}
+
+// Người dùng chốt (12/2026): khi đã nhập Định mức tiêu chuẩn thì "Định mức Tuần" (cột D – giá trị Thống kê/Phân công đọc)
+// tự lấy bằng Số tiết cần dạy. Chưa nhập tiêu chuẩn thì giữ nguyên Định mức Tuần nhập tay như cũ.
+function coTuDongDinhMucTuanDMGV(gv) {
+    let soTiet = tinhSoTietCanDayDMGV(gv);
+    return soTiet !== '' && soTiet >= 0;
+}
+function dongBoDinhMucTuanDMGV(gv) {
+    if (coTuDongDinhMucTuanDMGV(gv)) gv.dinhMuc = tinhSoTietCanDayDMGV(gv);
+    return gv;
 }
 
 async function taiDuLieuDanhMucGV() {
@@ -47,6 +59,7 @@ async function taiDuLieuDanhMucGV() {
                     dinhMucTieuChuan: docSoTietDMGV(duLieuS[i][6]),
                     soTietGiamTru: docSoTietDMGV(duLieuS[i][7])
                 });
+                dongBoDinhMucTuanDMGV(duLieuDanhMucGV[duLieuDanhMucGV.length - 1]);
             }
         }
         veBangDanhMucGV();
@@ -70,6 +83,7 @@ function veBangDanhMucGV() {
             <option value="Đã chuyển công tác" ${gv.trangThai === 'Đã chuyển công tác' ? 'selected' : ''}>Đã chuyển công tác</option>
         `;
         let soTietCanDay = tinhSoTietCanDayDMGV(gv);
+        let tuDongDinhMuc = coTuDongDinhMucTuanDMGV(gv);
 
         html += `
         <tr class="hover:bg-slate-50 transition-colors">
@@ -80,9 +94,9 @@ function veBangDanhMucGV() {
             <td class="p-0 border border-gray-300"><input type="text" value="${gv.hopThu}" onchange="capNhatGv(${index}, 'hopThu', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-left font-semibold text-indigo-700 placeholder-indigo-200" placeholder="...@gmail.com"></td>
             
             <td class="p-0 border border-gray-300"><input type="text" value="${gv.toChuyenMon}" onchange="capNhatGv(${index}, 'toChuyenMon', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center"></td>
-            <td class="p-0 border border-gray-300"><input type="number" value="${gv.dinhMuc}" onchange="capNhatGv(${index}, 'dinhMuc', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-purple-700"></td>
-            <td class="p-0 border border-gray-300"><input type="number" min="0" step="0.5" value="${gv.dinhMucTieuChuan}" onchange="capNhatGv(${index}, 'dinhMucTieuChuan', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-teal-700"></td>
-            <td class="p-0 border border-gray-300"><input type="number" min="0" step="0.5" value="${gv.soTietGiamTru}" onchange="capNhatGv(${index}, 'soTietGiamTru', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-orange-700"></td>
+            <td class="p-0 border border-gray-300"><input id="oDinhMucTuanGV_${index}" type="number" value="${gv.dinhMuc}" ${tuDongDinhMuc ? 'readonly title="Tự lấy theo Số tiết cần dạy"' : ''} onchange="capNhatGv(${index}, 'dinhMuc', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-purple-700"></td>
+            <td class="p-0 border border-gray-300"><input id="oTieuChuanGV_${index}" type="number" min="0" step="1" value="${gv.dinhMucTieuChuan}" onchange="capNhatGv(${index}, 'dinhMucTieuChuan', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-teal-700"></td>
+            <td class="p-0 border border-gray-300"><input id="oGiamTruGV_${index}" type="number" min="0" step="1" value="${gv.soTietGiamTru}" onchange="capNhatGv(${index}, 'soTietGiamTru', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-orange-700"></td>
             <td id="oSoTietCanDayGV_${index}" class="py-1 px-2 border border-gray-300 bg-slate-50 font-bold ${mauSoTietCanDayDMGV(soTietCanDay)}" title="Tự tính: Định mức tiêu chuẩn − Số tiết giảm trừ">${soTietCanDay}</td>
             <td class="p-0 border border-gray-300">
                 <select onchange="capNhatGv(${index}, 'trangThai', this.value)" class="w-full h-full min-h-[30px] outline-none bg-transparent text-center cursor-pointer ${gv.trangThai === 'Đang công tác' ? 'text-green-700 font-bold' : 'text-gray-500 italic'}">
@@ -111,6 +125,16 @@ function capNhatOSoTietCanDayDMGV(index) {
     o.textContent = soTiet;
     o.classList.remove('text-red-600', 'text-emerald-700');
     o.classList.add(mauSoTietCanDayDMGV(soTiet));
+
+    // Định mức Tuần đi theo Số tiết cần dạy (khoá ô khi tự động, mở lại khi xoá Định mức tiêu chuẩn)
+    let gv = dongBoDinhMucTuanDMGV(duLieuDanhMucGV[index]);
+    let oDinhMuc = document.getElementById('oDinhMucTuanGV_' + index);
+    if (oDinhMuc) {
+        let tuDong = coTuDongDinhMucTuanDMGV(gv);
+        oDinhMuc.value = gv.dinhMuc;
+        oDinhMuc.readOnly = tuDong;
+        oDinhMuc.title = tuDong ? 'Tự lấy theo Số tiết cần dạy' : '';
+    }
 }
 
 function capNhatGv(index, truong, giaTri) { 
@@ -127,6 +151,8 @@ function capNhatGv(index, truong, giaTri) {
         duLieuDanhMucGV[index][truong] = maMoi; 
     } else if (truong === 'dinhMucTieuChuan' || truong === 'soTietGiamTru') {
         duLieuDanhMucGV[index][truong] = docSoTietDMGV(giaTri);
+        let oNhap = document.getElementById((truong === 'dinhMucTieuChuan' ? 'oTieuChuanGV_' : 'oGiamTruGV_') + index);
+        if (oNhap) oNhap.value = duLieuDanhMucGV[index][truong]; // hiện đúng giá trị đã chuẩn hoá (số nguyên)
         capNhatOSoTietCanDayDMGV(index);
     } else {
         duLieuDanhMucGV[index][truong] = giaTri; 
@@ -180,6 +206,7 @@ async function luuDuLieuDanhMucGVSangMayChu() {
             if (ma !== '') {
                 gv.maGv = ma;
                 gv.hoTen = ten;
+                dongBoDinhMucTuanDMGV(gv);
                 mangGhi.push([ma, ten, gv.toChuyenMon, gv.dinhMuc, gv.trangThai, gv.hopThu,
                     docSoTietDMGV(gv.dinhMucTieuChuan), docSoTietDMGV(gv.soTietGiamTru), soTietCanDay]);
             }
@@ -308,6 +335,7 @@ function nhapExcelDanhMucGV(e) {
                         dinhMucTieuChuan: docSoTietDMGV(row[6]),
                         soTietGiamTru: docSoTietDMGV(row[7])
                     });
+                    dongBoDinhMucTuanDMGV(duLieuDanhMucGV[duLieuDanhMucGV.length - 1]);
                 }
             }
             
