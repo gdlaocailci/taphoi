@@ -1,6 +1,38 @@
 let dsThamSo = [];
 let dsQuanTri = [];
-const TIEU_DE_CAI_DAT = ['MaThamSo', 'GiaTri', 'GhiChu', '', 'Quyền Admin'];
+// Danh mục vị trí kiêm nhiệm: lưu ở CAI_DAT cột G (Tên), H (Số tiết giảm trừ), I (Ghi chú); cột F để trống ngăn cách.
+// Các cột A, B, C, E giữ nguyên vị trí (máy chủ đọc tham số ở A–C, tài khoản Quản trị ở E).
+let dsViTriKiemNhiem = []; // [{ ten, soTiet, ghiChu, tenGoc }] – tenGoc: tên lúc tải về, để nhận biết đổi tên/xoá
+const TIEU_DE_CAI_DAT = ['MaThamSo', 'GiaTri', 'GhiChu', '', 'Quyền Admin', '', 'Vị trí kiêm nhiệm', 'Số tiết giảm trừ', 'Ghi chú vị trí'];
+
+// Chống vỡ HTML khi chèn chữ người dùng nhập vào value="..." hoặc nội dung ô
+function maHoaHtmlCaiDat(giaTri) {
+    return String(giaTri === undefined || giaTri === null ? '' : giaTri)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Số tiết: số nguyên >= 0, '' nếu trống/không hợp lệ
+function docSoTietViTriKN(giaTri) {
+    if (giaTri === undefined || giaTri === null) return '';
+    let chuoi = String(giaTri).trim().replace(',', '.');
+    if (chuoi === '') return '';
+    let so = Number(chuoi);
+    if (!isFinite(so) || so < 0) return '';
+    return Math.floor(so);
+}
+
+// Đọc danh mục vị trí kiêm nhiệm từ dữ liệu sheet CAI_DAT (dòng 1 là tiêu đề). Dùng chung cho tab Danh mục GV.
+function docDanhMucViTriKiemNhiem(duLieu) {
+    let ds = [];
+    if (!Array.isArray(duLieu)) return ds;
+    for (let i = 1; i < duLieu.length; i++) {
+        let r = duLieu[i] || [];
+        let ten = (r[6] !== undefined && r[6] !== null) ? String(r[6]).trim() : '';
+        if (ten === '') continue;
+        ds.push({ ten: ten, soTiet: docSoTietViTriKN(r[7]), ghiChu: (r[8] !== undefined && r[8] !== null) ? String(r[8]).trim() : '' });
+    }
+    return ds;
+}
 
 async function taiDuLieuCaiDatHeThong() {
     const tbThamSo = document.getElementById('vungThamSo');
@@ -9,12 +41,15 @@ async function taiDuLieuCaiDatHeThong() {
     // Nâng cấp: Sửa colspan thành 3 do đã bỏ cột xoá
     tbThamSo.innerHTML = `<tr><td colspan="3" class="text-center py-10 font-bold text-slate-500">Đang tải cấu hình...</td></tr>`;
     tbQuanTri.innerHTML = `<tr><td colspan="2" class="text-center py-10 font-bold text-slate-500">Đang tải cấu hình...</td></tr>`;
+    const tbViTri = document.getElementById('vungViTriKiemNhiem');
+    if (tbViTri) tbViTri.innerHTML = `<tr><td colspan="5" class="text-center py-6 font-bold text-slate-500">Đang tải cấu hình...</td></tr>`;
 
     try {
         const phanHoi = await fetch(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layCaiDat`);
         const duLieu = await phanHoi.json();
         
         dsThamSo = []; dsQuanTri = [];
+        dsViTriKiemNhiem = docDanhMucViTriKiemNhiem(duLieu).map(vt => Object.assign(vt, { tenGoc: vt.ten }));
         
         if (duLieu && duLieu.length > 1) {
             for (let i = 1; i < duLieu.length; i++) {
@@ -27,7 +62,7 @@ async function taiDuLieuCaiDatHeThong() {
                 }
             }
         }
-        veGiaoDienThamSo(); veGiaoDienQuanTri();
+        veGiaoDienThamSo(); veGiaoDienQuanTri(); veGiaoDienViTriKiemNhiem();
     } catch (loi) { console.error("Lỗi tải cài đặt:", loi); }
 }
 
@@ -70,6 +105,28 @@ function veGiaoDienQuanTri() {
     tbody.innerHTML = html;
 }
 
+function veGiaoDienViTriKiemNhiem() {
+    const tbody = document.getElementById('vungViTriKiemNhiem');
+    if (!tbody) return;
+    if (dsViTriKiemNhiem.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-500 italic">Chưa có vị trí nào. Bấm "+ Thêm vị trí" để bổ sung.</td></tr>`;
+        return;
+    }
+    let html = '';
+    dsViTriKiemNhiem.forEach((vt, idx) => {
+        html += `<tr class="hover:bg-slate-50" data-idx="${idx}">
+            <td class="py-1 px-2 border border-gray-300 font-bold text-slate-500">${idx + 1}</td>
+            <td class="p-0 border border-gray-300"><input type="text" value="${maHoaHtmlCaiDat(vt.ten)}" onchange="capNhatViTri(${idx}, 'ten', this.value)" placeholder="VD: Tổ trưởng chuyên môn" class="w-full h-full min-h-[35px] px-2 outline-none bg-transparent text-left font-bold text-blue-900 placeholder:text-gray-400 placeholder:font-normal placeholder:italic"></td>
+            <td class="p-0 border border-gray-300"><input type="number" min="0" step="1" value="${maHoaHtmlCaiDat(vt.soTiet)}" onchange="capNhatViTri(${idx}, 'soTiet', this.value)" class="w-full h-full min-h-[35px] px-2 outline-none bg-transparent text-center font-bold text-orange-700"></td>
+            <td class="p-0 border border-gray-300"><input type="text" value="${maHoaHtmlCaiDat(vt.ghiChu)}" onchange="capNhatViTri(${idx}, 'ghiChu', this.value)" class="w-full h-full min-h-[35px] px-2 outline-none bg-transparent text-left italic text-gray-600"></td>
+            <td class="p-1 border border-gray-300">
+                <button onclick="xoaViTri(${idx})" title="Xoá" class="bg-red-100 hover:bg-red-200 text-red-600 font-bold px-2 py-1.5 rounded transition shadow-sm">✕</button>
+            </td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
 // =========================================================================
 // KHỐI ĐỒNG BỘ & THAO TÁC CÀI ĐẶT (ĐÃ NÂNG CẤP KIÊN CỐ)
 // =========================================================================
@@ -95,6 +152,17 @@ function dongBoDomSangState() {
             dsQuanTri.push(input.value);
         }
     });
+
+    // Vị trí kiêm nhiệm: cập nhật tại chỗ để giữ tenGoc của từng dòng
+    document.querySelectorAll('#vungViTriKiemNhiem tr[data-idx]').forEach(tr => {
+        let vt = dsViTriKiemNhiem[parseInt(tr.getAttribute('data-idx'), 10)];
+        let cacInput = tr.querySelectorAll('input');
+        if (vt && cacInput.length === 3) {
+            vt.ten = cacInput[0].value;
+            vt.soTiet = docSoTietViTriKN(cacInput[1].value);
+            vt.ghiChu = cacInput[2].value;
+        }
+    });
 }
 
 function capNhatThamSo(idx, truong, giaTri) { dsThamSo[idx][truong] = giaTri; }
@@ -102,6 +170,78 @@ function capNhatThamSo(idx, truong, giaTri) { dsThamSo[idx][truong] = giaTri; }
 
 function capNhatQuanTri(idx, giaTri) { dsQuanTri[idx] = giaTri; }
 function themDongQuanTri() { dongBoDomSangState(); dsQuanTri.push(''); veGiaoDienQuanTri(); }
+function capNhatViTri(idx, truong, giaTri) {
+    if (!dsViTriKiemNhiem[idx]) return;
+    dsViTriKiemNhiem[idx][truong] = truong === 'soTiet' ? docSoTietViTriKN(giaTri) : giaTri;
+}
+function themDongViTri() {
+    dongBoDomSangState();
+    dsViTriKiemNhiem.push({ ten: '', soTiet: '', ghiChu: '', tenGoc: '' });
+    veGiaoDienViTriKiemNhiem();
+    let cacO = document.querySelectorAll('#vungViTriKiemNhiem tr[data-idx] input[type="text"]');
+    if (cacO.length >= 2) cacO[cacO.length - 2].focus();
+}
+
+// Tên các giáo viên đang chọn vị trí (dùng dữ liệu tab Danh mục GV nếu đã mở, nếu chưa thì tải từ máy chủ)
+async function layTenGvDangChonViTri(tenViTri) {
+    let khoa = String(tenViTri || '').trim().toLowerCase();
+    if (!khoa) return [];
+    if (typeof duLieuDanhMucGV !== 'undefined' && duLieuDanhMucGV.length > 0) {
+        return duLieuDanhMucGV.filter(gv => (gv.viTriKiemNhiem || []).some(t => t.toLowerCase() === khoa))
+            .map(gv => gv.hoTen || gv.maGv);
+    }
+    const phanHoi = await fetch(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDanhMucGV`);
+    const duLieu = await phanHoi.json();
+    let ds = [];
+    if (Array.isArray(duLieu)) {
+        for (let i = 1; i < duLieu.length; i++) {
+            let r = duLieu[i] || [];
+            let cacTen = String(r[8] === undefined || r[8] === null ? '' : r[8]).split(/[;\n]/).map(t => t.trim().toLowerCase());
+            if (cacTen.indexOf(khoa) !== -1) ds.push(String(r[1] || r[0] || '').trim());
+        }
+    }
+    return ds;
+}
+
+async function xoaViTri(idx) {
+    dongBoDomSangState();
+    let vt = dsViTriKiemNhiem[idx];
+    if (!vt) return;
+    let tenKiemTra = vt.tenGoc || vt.ten;
+    let thongBao = `Xoá vị trí "${vt.ten || '(chưa đặt tên)'}" khỏi danh mục?`;
+    if (tenKiemTra) {
+        try {
+            let dsGv = await layTenGvDangChonViTri(tenKiemTra);
+            if (dsGv.length > 0) {
+                let lietKe = dsGv.slice(0, 10).join(', ') + (dsGv.length > 10 ? `, ... (${dsGv.length} người)` : '');
+                thongBao = `⚠️ Vị trí "${tenKiemTra}" đang được chọn cho ${dsGv.length} giáo viên: ${lietKe}.\n\n`
+                    + `Nếu xoá, khi bấm "Lưu Thay Đổi" các giáo viên này sẽ bỏ vị trí đó và Số tiết cần dạy được tính lại (tăng thêm ${vt.soTiet || 0} tiết).\n\nĐồng chí vẫn muốn xoá?`;
+            }
+        } catch (loi) {
+            thongBao = `Không kiểm tra được giáo viên nào đang chọn vị trí "${tenKiemTra}" (lỗi mạng).\nNếu có, Số tiết cần dạy của họ sẽ được tính lại khi Lưu. Vẫn xoá?`;
+        }
+    }
+    if (!confirm(thongBao)) return;
+    dsViTriKiemNhiem.splice(idx, 1);
+    veGiaoDienViTriKiemNhiem();
+}
+
+// Kiểm tra danh mục vị trí trước khi lưu; trả về chuỗi lỗi hoặc ''
+function kiemTraDanhMucViTri() {
+    let daCo = {};
+    for (let i = 0; i < dsViTriKiemNhiem.length; i++) {
+        let vt = dsViTriKiemNhiem[i];
+        let ten = String(vt.ten || '').trim();
+        if (ten === '') return `Dòng ${i + 1} của Danh mục vị trí kiêm nhiệm chưa có Tên vị trí.`;
+        if (/[;\n]/.test(ten)) return `Tên vị trí "${ten}" không được chứa dấu chấm phẩy (;).`;
+        if (vt.soTiet === '') return `Vị trí "${ten}" chưa có Số tiết giảm trừ (số nguyên từ 0 trở lên).`;
+        let khoa = ten.toLowerCase();
+        if (daCo[khoa]) return `Tên vị trí "${ten}" bị trùng. Mỗi vị trí chỉ nhập một lần.`;
+        daCo[khoa] = true;
+    }
+    return '';
+}
+
 function xoaQuanTri(idx) { if(confirm("Hủy quyền Admin của tài khoản này?")) { dongBoDomSangState(); dsQuanTri.splice(idx, 1); veGiaoDienQuanTri(); } }
 
 async function luuCaiDatSangMayChu() {
@@ -112,26 +252,49 @@ async function luuCaiDatSangMayChu() {
     try {
         // Chốt hạ dữ liệu từ giao diện vào mảng trước khi chuẩn bị Payload gửi đi
         dongBoDomSangState();
+        // Bỏ dòng vị trí để trống hoàn toàn (bấm Thêm nhưng chưa nhập)
+        dsViTriKiemNhiem = dsViTriKiemNhiem.filter(vt => String(vt.ten || '').trim() !== '' || vt.soTiet !== '' || String(vt.ghiChu || '').trim() !== '' || vt.tenGoc);
+        let loiViTri = kiemTraDanhMucViTri();
+        if (loiViTri) { alert('⚠️ ' + loiViTri); veGiaoDienViTriKiemNhiem(); return; }
 
-        let mangGhi = [TIEU_DE_CAI_DAT]; // ['MaThamSo', 'GiaTri', 'GhiChu', '', 'Quyền Admin']
-        let soDongMax = Math.max(dsThamSo.length, dsQuanTri.length);
+        let mangGhi = [TIEU_DE_CAI_DAT];
+        let soDongMax = Math.max(dsThamSo.length, dsQuanTri.length, dsViTriKiemNhiem.length);
 
         for (let i = 0; i < soDongMax; i++) {
             let ts = dsThamSo[i] || { maThamSo: '', giaTri: '', ghiChu: '' };
             let qt = dsQuanTri[i] || '';
+            let vt = dsViTriKiemNhiem[i] || { ten: '', soTiet: '', ghiChu: '' };
             
             // Ép kiểu trim() làm sạch khoảng trắng thừa
-            if(ts.maThamSo.trim() !== '' || qt.trim() !== '') {
-                mangGhi.push([ts.maThamSo.trim(), ts.giaTri.trim(), ts.ghiChu.trim(), '', qt.trim()]);
+            if(ts.maThamSo.trim() !== '' || qt.trim() !== '' || String(vt.ten).trim() !== '') {
+                mangGhi.push([ts.maThamSo.trim(), ts.giaTri.trim(), ts.ghiChu.trim(), '', qt.trim(),
+                    '', String(vt.ten).trim(), vt.soTiet, String(vt.ghiChu || '').trim()]);
             }
         }
+
+        // Đổi tên vị trí: tên cũ (lúc tải) -> tên mới, để giáo viên đang chọn vẫn giữ vị trí
+        let mapDoiTen = {};
+        dsViTriKiemNhiem.forEach(vt => {
+            if (vt.tenGoc && vt.tenGoc.trim().toLowerCase() !== String(vt.ten).trim().toLowerCase()) mapDoiTen[vt.tenGoc.trim().toLowerCase()] = String(vt.ten).trim();
+        });
 
         const payload = { thaoTac: 'luuCaiDat', duLieu: mangGhi };
         const phanHoi = await fetch(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', body: JSON.stringify(payload) });
         const ketQua = await phanHoi.json();
         
         if (ketQua.trangThai === 'Thành công') { 
-            alert("Đã lưu Cấu hình hệ thống thành công! Vui lòng tải lại trang (F5) để các thông số mới có hiệu lực."); 
+            let thongBaoGv = '';
+            if (typeof dongBoDMGVTheoDanhMucViTri === 'function') {
+                let dsMoi = dsViTriKiemNhiem.map(vt => ({ ten: String(vt.ten).trim(), soTiet: vt.soTiet, ghiChu: String(vt.ghiChu || '').trim() }));
+                try {
+                    thongBaoGv = await dongBoDMGVTheoDanhMucViTri(dsMoi, mapDoiTen);
+                } catch (loiDb) {
+                    thongBaoGv = '⚠️ Chưa cập nhật được Số tiết cần dạy của giáo viên theo danh mục mới (' + window.moTaLoiMangHeThong(loiDb) + '). Hãy mở tab Danh mục Giáo viên và bấm Lưu Hệ Thống.';
+                }
+            }
+            dsViTriKiemNhiem.forEach(vt => { vt.ten = String(vt.ten).trim(); vt.tenGoc = vt.ten; });
+            veGiaoDienViTriKiemNhiem();
+            alert("Đã lưu Cấu hình hệ thống thành công! Vui lòng tải lại trang (F5) để các thông số mới có hiệu lực." + (thongBaoGv ? '\n\n' + thongBaoGv : '')); 
         } else { alert("Lỗi từ máy chủ: " + ketQua.thongBao); }
     } catch(loi) { alert(window.moTaLoiMangHeThong(loi)); } 
     finally { btn.innerHTML = textGoc; btn.disabled = false; }
