@@ -725,7 +725,7 @@ async function taiBoSungThongTinDoiChieuChuaCoSDB(dinhDanhCanDoiChieu) {
         let thongSoURL = `thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(tkRaw)}&taiToanBo=false&chiLayQuyen=true`;
         const phanHoi = await fetchVoiCoCheThuLai(
             `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?${thongSoURL}`,
-            {}, 2, 30000
+            {}, 1, 180000 // Lệnh này nặng: chỉ gọi 1 lần, chờ tối đa 3 phút (gọi lại sẽ bắt máy chủ làm lại từ đầu)
         );
         const duLieuQuyen = await phanHoi.json();
         if (duLieuQuyen && duLieuQuyen.trangThai !== 'loi_he_thong') {
@@ -1289,7 +1289,7 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
             ? window.taiDanhSachGiaoAnTuMayChu(false, '', false).catch(() => [])
             : Promise.resolve();
         const [phanHoi] = await Promise.all([
-            fetchVoiCoCheThuLai(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?${thongSoURL}`, {}, 3, 60000),
+            fetchVoiCoCheThuLai(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?${thongSoURL}`, {}, 1, 180000), // Lệnh này nặng: chỉ gọi 1 lần, chờ tối đa 3 phút (gọi lại sẽ bắt máy chủ làm lại từ đầu)
             promiseGiaoAnSongSong
         ]);
         
@@ -6145,7 +6145,7 @@ window.taiBoSungTuanCuSoDauBai = async function(tuanSo) {
             ? String(window.dinhDanhGiaoVienToanCuc).trim()
             : ((typeof window.emailGiaoVienToanCuc !== 'undefined' && window.emailGiaoVienToanCuc !== '') ? String(window.emailGiaoVienToanCuc).trim() : '');
         let url = `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(dinhDanhGoiLen)}&taiToanBo=false&tuanTu=${tNum}&tuanDen=${tNum}`;
-        const phanHoi = await fetchVoiCoCheThuLai(url, {}, 2, 45000);
+        const phanHoi = await fetchVoiCoCheThuLai(url, {}, 1, 180000); // Lệnh này nặng: chỉ gọi 1 lần, chờ tối đa 3 phút (gọi lại sẽ bắt máy chủ làm lại từ đầu)
         const duLieuMoi = await phanHoi.json();
         if (!duLieuMoi || duLieuMoi.trangThai === 'loi_he_thong') {
             throw new Error((duLieuMoi && duLieuMoi.thongBao) || 'Không tải được tuần cũ');

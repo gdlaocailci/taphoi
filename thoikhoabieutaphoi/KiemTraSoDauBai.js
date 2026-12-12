@@ -510,7 +510,7 @@ async function taiDuLieuTongHopKiemTraSDB(epBuocTaiMoi = false) {
             : (typeof window.emailGiaoVienToanCuc !== 'undefined' ? window.emailGiaoVienToanCuc : '');
 
         let urlAPI = `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(emailGoi)}&taiToanBo=false`;
-        const phanHoi = await (typeof fetchVoiCoCheThuLai === 'function' ? fetchVoiCoCheThuLai(urlAPI) : fetch(urlAPI));
+        const phanHoi = await (typeof fetchVoiCoCheThuLai === 'function' ? fetchVoiCoCheThuLai(urlAPI, {}, 1, 180000) : fetch(urlAPI)); // Lệnh này nặng: chỉ gọi 1 lần, chờ tối đa 3 phút (gọi lại sẽ bắt máy chủ làm lại từ đầu)
         const ketQua = await phanHoi.json();
 
         if (ketQua.trangThai === 'loi_he_thong') throw new Error(ketQua.thongBao);
