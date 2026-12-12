@@ -102,6 +102,9 @@ async function taiDuLieuDanhMucGV() {
         ]);
         const duLieuS = await phanHoi.json();
         dsViTriKiemNhiemDMGV = (Array.isArray(duLieuCD) && typeof docDanhMucViTriKiemNhiem === 'function') ? docDanhMucViTriKiemNhiem(duLieuCD) : null;
+        // Danh mục vị trí đang sửa dở ở tab Cài đặt (chưa lưu) được ưu tiên để 2 tab khớp nhau
+        let dmDangSua = (typeof caiDatViTriChuaLuu === 'function' && caiDatViTriChuaLuu()) ? layDanhMucViTriDangSua() : null;
+        if (dmDangSua) dsViTriKiemNhiemDMGV = dmDangSua.ds;
         
         duLieuDanhMucGV = [];
         if (duLieuS && duLieuS.length > 1) {
@@ -115,6 +118,11 @@ async function taiDuLieuDanhMucGV() {
                 // Dữ liệu cũ có định mức không phải số (hiếm) thì giữ nguyên giá trị gốc để Thống kê đọc như trước
                 if (gvMoi.dinhMuc === '' && duLieuS[i].length <= 6 && duLieuS[i][3] !== undefined && duLieuS[i][3] !== null) gvMoi.dinhMuc = duLieuS[i][3];
                 gvMoi.soTietCanDayDaLuu = duLieuS[i][3];
+                if (dmDangSua && gvMoi.viTriKiemNhiem.length > 0) {
+                    gvMoi.viTriKiemNhiem = doiTenViTriDMGV(gvMoi.viTriKiemNhiem, dmDangSua.mapGoc);
+                    gvMoi.soTietGiamTru = tinhTongGiamTruDMGV(gvMoi);
+                    gvMoi.dinhMuc = tinhSoTietCanDayDMGV(gvMoi);
+                }
                 duLieuDanhMucGV.push(gvMoi);
             }
         }
@@ -259,6 +267,8 @@ async function luuDuLieuDanhMucGVSangMayChu() {
 
     try {
         let mangGhi = [TIEU_DE_DM_GV]; 
+        // Lưu kèm danh mục vị trí vừa sửa: bỏ hẳn các vị trí đã xoá khỏi danh mục (đang hiện đỏ, 0 tiết)
+        let boViTriDaXoa = typeof caiDatViTriChuaLuu === 'function' && caiDatViTriChuaLuu() && dsViTriKiemNhiemDMGV !== null;
         for (let i = 0; i < duLieuDanhMucGV.length; i++) {
             let gv = duLieuDanhMucGV[i];
             let ma = String(gv.maGv || '').trim();
@@ -279,6 +289,7 @@ async function luuDuLieuDanhMucGVSangMayChu() {
             }
 
             if (ma !== '') {
+                if (boViTriDaXoa) gv.viTriKiemNhiem = (gv.viTriKiemNhiem || []).filter(t => timViTriDMGV(t, dsViTriKiemNhiemDMGV));
                 gv.maGv = ma;
                 gv.hoTen = ten;
                 gv.dinhMuc = soTietCanDay;
@@ -288,6 +299,13 @@ async function luuDuLieuDanhMucGVSangMayChu() {
                     docSoTietDMGV(gv.dinhMucTieuChuan), docSoTietDMGV(gv.soTietGiamTru),
                     (gv.viTriKiemNhiem || []).join('; '), docSoTietDMGV(gv.giamTruKhac)]);
             }
+        }
+
+        // Danh mục vị trí sửa ở Cài đặt chưa lưu: lưu luôn CAI_DAT trước để số liệu 2 sheet đồng nhất
+        let daLuuCaiDat = false;
+        if (typeof caiDatViTriChuaLuu === 'function' && caiDatViTriChuaLuu()) {
+            if (!(await luuCaiDatSangMayChu({ tuDMGV: true }))) return;
+            daLuuCaiDat = true;
         }
 
         const payload = { thaoTac: 'luuDanhMucGV', duLieu: mangGhi };
@@ -337,7 +355,8 @@ async function luuDuLieuDanhMucGVSangMayChu() {
 
             duLieuDanhMucGV.forEach(gv => { gv.soTietGiamTruDaLuu = gv.soTietGiamTru; gv.soTietCanDayDaLuu = gv.dinhMuc; });
             hienThongBaoViTriDMGV();
-            alert("Đã đồng bộ Danh mục Giáo viên lên hệ thống và cập nhật vào ô chọn Thời khóa biểu thành công!"); 
+            alert("Đã đồng bộ Danh mục Giáo viên lên hệ thống và cập nhật vào ô chọn Thời khóa biểu thành công!"
+                + (daLuuCaiDat ? "\nĐã lưu luôn Danh mục vị trí kiêm nhiệm (Cài đặt Hệ thống)." : "")); 
         } 
         else { alert("Lỗi từ máy chủ: " + ketQua.thongBao); }
     } catch(loi) { alert(window.moTaLoiMangHeThong(loi)); } 
@@ -441,6 +460,7 @@ function hienThongBaoViTriDMGV() {
     }
     let soGvDoi = duLieuDanhMucGV.filter(gv => gv.soTietCanDayDaLuu !== undefined && gv.dinhMuc !== ''
         && String(gv.soTietCanDayDaLuu).trim() !== '' && Number(gv.soTietCanDayDaLuu) !== Number(gv.dinhMuc)).length;
+    if (typeof caiDatViTriChuaLuu === 'function' && caiDatViTriChuaLuu()) cacCau.push('Danh mục vị trí kiêm nhiệm vừa sửa ở Cài đặt chưa lưu: số tiết bên dưới đã tính theo danh mục mới; bấm "Lưu Hệ Thống" sẽ lưu cả hai.');
     if (soGvDoi > 0) cacCau.push(`${soGvDoi} giáo viên có Số tiết cần dạy khác lần lưu trước (do danh mục vị trí thay đổi). Bấm "Lưu Hệ Thống" để cập nhật cho Thống kê.`);
     o.textContent = cacCau.join(' ');
     o.classList.toggle('hidden', cacCau.length === 0);
@@ -542,6 +562,30 @@ function dongChonViTriDMGV() {
     let hop = document.getElementById('hopChonViTriDMGV');
     if (hop) { hop.classList.add('hidden'); hop.innerHTML = ''; }
     chiSoGvDangChonViTri = -1;
+}
+
+// Chỉ đổi tên (không bỏ vị trí nào), bỏ trùng
+function doiTenViTriDMGV(dsTen, mapDoiTen) {
+    let ketQua = [];
+    (dsTen || []).forEach(t => {
+        let tenMoi = mapDoiTen[String(t).trim().toLowerCase()] || t;
+        if (!ketQua.some(x => x.toLowerCase() === tenMoi.toLowerCase())) ketQua.push(tenMoi);
+    });
+    return ketQua;
+}
+
+// Gọi từ Cài đặt mỗi khi sửa danh mục vị trí (chưa lưu): tính lại ngay các giáo viên đang mở.
+// Vị trí vừa xoá vẫn hiện (đỏ, 0 tiết) để chọn lại được; khi lưu sẽ được bỏ hẳn.
+function apDanhMucTamThoiDMGV(danhMuc, mapDoiTen) {
+    dsViTriKiemNhiemDMGV = danhMuc;
+    if (duLieuDanhMucGV.length === 0) return;
+    duLieuDanhMucGV.forEach(gv => {
+        gv.viTriKiemNhiem = doiTenViTriDMGV(gv.viTriKiemNhiem, mapDoiTen || {});
+        gv.soTietGiamTru = tinhTongGiamTruDMGV(gv);
+        gv.dinhMuc = tinhSoTietCanDayDMGV(gv);
+    });
+    veBangDanhMucGV();
+    hienThongBaoViTriDMGV();
 }
 
 // Áp danh mục vị trí mới (sau khi lưu ở Cài đặt): đổi tên, bỏ vị trí đã xoá

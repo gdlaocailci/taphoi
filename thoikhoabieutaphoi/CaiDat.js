@@ -2,7 +2,9 @@ let dsThamSo = [];
 let dsQuanTri = [];
 // Danh mục vị trí kiêm nhiệm: lưu ở CAI_DAT cột G (Tên), H (Số tiết giảm trừ), I (Ghi chú); cột F để trống ngăn cách.
 // Các cột A, B, C, E giữ nguyên vị trí (máy chủ đọc tham số ở A–C, tài khoản Quản trị ở E).
-let dsViTriKiemNhiem = []; // [{ ten, soTiet, ghiChu, tenGoc }] – tenGoc: tên lúc tải về, để nhận biết đổi tên/xoá
+let dsViTriKiemNhiem = []; // [{ ten, soTiet, ghiChu, tenGoc, tenDaApDung }] – tenGoc: tên lúc tải về (nhận biết đổi tên/xoá khi lưu)
+let daTaiViTriKN = false;     // đã tải danh mục vị trí từ máy chủ
+let viTriKNChuaLuu = false;   // danh mục vị trí có sửa đổi chưa lưu lên máy chủ
 const TIEU_DE_CAI_DAT = ['MaThamSo', 'GiaTri', 'GhiChu', '', 'Quyền Admin', '', 'Vị trí kiêm nhiệm', 'Số tiết giảm trừ', 'Ghi chú vị trí'];
 
 // Chống vỡ HTML khi chèn chữ người dùng nhập vào value="..." hoặc nội dung ô
@@ -49,7 +51,8 @@ async function taiDuLieuCaiDatHeThong() {
         const duLieu = await phanHoi.json();
         
         dsThamSo = []; dsQuanTri = [];
-        dsViTriKiemNhiem = docDanhMucViTriKiemNhiem(duLieu).map(vt => Object.assign(vt, { tenGoc: vt.ten }));
+        dsViTriKiemNhiem = docDanhMucViTriKiemNhiem(duLieu).map(vt => Object.assign(vt, { tenGoc: vt.ten, tenDaApDung: vt.ten }));
+        daTaiViTriKN = true; viTriKNChuaLuu = false;
         
         if (duLieu && duLieu.length > 1) {
             for (let i = 1; i < duLieu.length; i++) {
@@ -173,10 +176,51 @@ function themDongQuanTri() { dongBoDomSangState(); dsQuanTri.push(''); veGiaoDie
 function capNhatViTri(idx, truong, giaTri) {
     if (!dsViTriKiemNhiem[idx]) return;
     dsViTriKiemNhiem[idx][truong] = truong === 'soTiet' ? docSoTietViTriKN(giaTri) : giaTri;
+    apDanhMucViTriSangDMGV();
 }
+
+function caiDatViTriChuaLuu() { return viTriKNChuaLuu; }
+
+// Danh mục vị trí đang sửa trên màn hình (có thể chưa lưu) và bảng đổi tên: tên lúc tải -> tên hiện tại.
+// Dòng đang để trống tên hoặc trùng tên tạm giữ tên đã áp dụng trước đó để không làm mất vị trí của giáo viên.
+function layDanhMucViTriDangSua() {
+    if (!daTaiViTriKN) return null;
+    let ds = [], mapGoc = {};
+    dsViTriKiemNhiem.forEach(vt => {
+        let ten = tenHieuLucViTriKN(vt);
+        if (!ten || ds.some(x => x.ten.toLowerCase() === ten.toLowerCase())) return;
+        ds.push({ ten: ten, soTiet: vt.soTiet, ghiChu: String(vt.ghiChu || '').trim() });
+        if (vt.tenGoc && vt.tenGoc.toLowerCase() !== ten.toLowerCase()) mapGoc[vt.tenGoc.toLowerCase()] = ten;
+    });
+    return { ds: ds, mapGoc: mapGoc };
+}
+
+// Tên dùng để tính: tên đang gõ nếu hợp lệ (không trống, không trùng dòng khác), ngược lại tên đã áp dụng trước đó
+function tenHieuLucViTriKN(vt) {
+    let ten = String(vt.ten || '').trim();
+    let trung = ten !== '' && dsViTriKiemNhiem.some(x => x !== vt && String(x.ten || '').trim().toLowerCase() === ten.toLowerCase());
+    return (ten !== '' && !/[;\n]/.test(ten) && !trung) ? ten : String(vt.tenDaApDung || '').trim();
+}
+
+// Sửa danh mục vị trí -> tab Danh mục Giáo viên tính lại ngay (chưa ghi máy chủ).
+// Bấm Lưu ở tab nào cũng ghi đủ cả CAI_DAT và DM_GIAOVIEN.
+function apDanhMucViTriSangDMGV() {
+    viTriKNChuaLuu = true;
+    let dm = layDanhMucViTriDangSua();
+    if (!dm) return;
+    let mapMoi = {};
+    dsViTriKiemNhiem.forEach(vt => {
+        let ten = tenHieuLucViTriKN(vt), cu = String(vt.tenDaApDung || '').trim();
+        if (ten && cu && cu.toLowerCase() !== ten.toLowerCase()) mapMoi[cu.toLowerCase()] = ten;
+    });
+    if (typeof apDanhMucTamThoiDMGV === 'function') apDanhMucTamThoiDMGV(dm.ds, mapMoi);
+    dsViTriKiemNhiem.forEach(vt => { vt.tenDaApDung = tenHieuLucViTriKN(vt); });
+}
+
 function themDongViTri() {
     dongBoDomSangState();
-    dsViTriKiemNhiem.push({ ten: '', soTiet: '', ghiChu: '', tenGoc: '' });
+    dsViTriKiemNhiem.push({ ten: '', soTiet: '', ghiChu: '', tenGoc: '', tenDaApDung: '' });
+    viTriKNChuaLuu = true;
     veGiaoDienViTriKiemNhiem();
     let cacO = document.querySelectorAll('#vungViTriKiemNhiem tr[data-idx] input[type="text"]');
     if (cacO.length >= 2) cacO[cacO.length - 2].focus();
@@ -215,15 +259,16 @@ async function xoaViTri(idx) {
             if (dsGv.length > 0) {
                 let lietKe = dsGv.slice(0, 10).join(', ') + (dsGv.length > 10 ? `, ... (${dsGv.length} người)` : '');
                 thongBao = `⚠️ Vị trí "${tenKiemTra}" đang được chọn cho ${dsGv.length} giáo viên: ${lietKe}.\n\n`
-                    + `Nếu xoá, khi bấm "Lưu Thay Đổi" các giáo viên này sẽ bỏ vị trí đó và Số tiết cần dạy được tính lại (tăng thêm ${vt.soTiet || 0} tiết).\n\nĐồng chí vẫn muốn xoá?`;
+                    + `Nếu xoá, Số tiết cần dạy của các giáo viên này được tính lại ngay (tăng thêm ${vt.soTiet || 0} tiết); bấm Lưu để ghi lên máy chủ.\n\nĐồng chí vẫn muốn xoá?`;
             }
         } catch (loi) {
-            thongBao = `Không kiểm tra được giáo viên nào đang chọn vị trí "${tenKiemTra}" (lỗi mạng).\nNếu có, Số tiết cần dạy của họ sẽ được tính lại khi Lưu. Vẫn xoá?`;
+            thongBao = `Không kiểm tra được giáo viên nào đang chọn vị trí "${tenKiemTra}" (lỗi mạng).\nNếu có, Số tiết cần dạy của họ sẽ được tính lại. Vẫn xoá?`;
         }
     }
     if (!confirm(thongBao)) return;
     dsViTriKiemNhiem.splice(idx, 1);
     veGiaoDienViTriKiemNhiem();
+    apDanhMucViTriSangDMGV();
 }
 
 // Kiểm tra danh mục vị trí trước khi lưu; trả về chuỗi lỗi hoặc ''
@@ -244,10 +289,14 @@ function kiemTraDanhMucViTri() {
 
 function xoaQuanTri(idx) { if(confirm("Hủy quyền Admin của tài khoản này?")) { dongBoDomSangState(); dsQuanTri.splice(idx, 1); veGiaoDienQuanTri(); } }
 
-async function luuCaiDatSangMayChu() {
+// tuyChon.tuDMGV = true: gọi từ nút Lưu của tab Danh mục GV (không báo thành công, không tự ghi DM_GIAOVIEN
+// vì tab đó ghi ngay sau). Trả về true nếu lưu được.
+async function luuCaiDatSangMayChu(tuyChon) {
+    const tuDMGV = !!(tuyChon && tuyChon.tuDMGV);
     const btn = document.querySelector('#khungCaiDat button[onclick="luuCaiDatSangMayChu()"]');
     let textGoc = btn.innerHTML;
     btn.innerHTML = `Đang lưu...`; btn.disabled = true;
+    let thanhCong = false;
 
     try {
         // Chốt hạ dữ liệu từ giao diện vào mảng trước khi chuẩn bị Payload gửi đi
@@ -255,7 +304,7 @@ async function luuCaiDatSangMayChu() {
         // Bỏ dòng vị trí để trống hoàn toàn (bấm Thêm nhưng chưa nhập)
         dsViTriKiemNhiem = dsViTriKiemNhiem.filter(vt => String(vt.ten || '').trim() !== '' || vt.soTiet !== '' || String(vt.ghiChu || '').trim() !== '' || vt.tenGoc);
         let loiViTri = kiemTraDanhMucViTri();
-        if (loiViTri) { alert('⚠️ ' + loiViTri); veGiaoDienViTriKiemNhiem(); return; }
+        if (loiViTri) { alert('⚠️ ' + (tuDMGV ? 'Chưa lưu được vì Danh mục vị trí kiêm nhiệm (tab Cài đặt) có lỗi: ' : '') + loiViTri); veGiaoDienViTriKiemNhiem(); return false; }
 
         let mangGhi = [TIEU_DE_CAI_DAT];
         let soDongMax = Math.max(dsThamSo.length, dsQuanTri.length, dsViTriKiemNhiem.length);
@@ -283,8 +332,10 @@ async function luuCaiDatSangMayChu() {
         const ketQua = await phanHoi.json();
         
         if (ketQua.trangThai === 'Thành công') { 
+            thanhCong = true;
+            viTriKNChuaLuu = false;
             let thongBaoGv = '';
-            if (typeof dongBoDMGVTheoDanhMucViTri === 'function') {
+            if (!tuDMGV && typeof dongBoDMGVTheoDanhMucViTri === 'function') {
                 let dsMoi = dsViTriKiemNhiem.map(vt => ({ ten: String(vt.ten).trim(), soTiet: vt.soTiet, ghiChu: String(vt.ghiChu || '').trim() }));
                 try {
                     thongBaoGv = await dongBoDMGVTheoDanhMucViTri(dsMoi, mapDoiTen);
@@ -292,12 +343,13 @@ async function luuCaiDatSangMayChu() {
                     thongBaoGv = '⚠️ Chưa cập nhật được Số tiết cần dạy của giáo viên theo danh mục mới (' + window.moTaLoiMangHeThong(loiDb) + '). Hãy mở tab Danh mục Giáo viên và bấm Lưu Hệ Thống.';
                 }
             }
-            dsViTriKiemNhiem.forEach(vt => { vt.ten = String(vt.ten).trim(); vt.tenGoc = vt.ten; });
+            dsViTriKiemNhiem.forEach(vt => { vt.ten = String(vt.ten).trim(); vt.tenGoc = vt.ten; vt.tenDaApDung = vt.ten; });
             veGiaoDienViTriKiemNhiem();
-            alert("Đã lưu Cấu hình hệ thống thành công! Vui lòng tải lại trang (F5) để các thông số mới có hiệu lực." + (thongBaoGv ? '\n\n' + thongBaoGv : '')); 
+            if (!tuDMGV) alert("Đã lưu Cấu hình hệ thống thành công! Vui lòng tải lại trang (F5) để các thông số mới có hiệu lực." + (thongBaoGv ? '\n\n' + thongBaoGv : '')); 
         } else { alert("Lỗi từ máy chủ: " + ketQua.thongBao); }
     } catch(loi) { alert(window.moTaLoiMangHeThong(loi)); } 
     finally { btn.innerHTML = textGoc; btn.disabled = false; }
+    return thanhCong;
 }
 
 function moTabCaiDat() {
