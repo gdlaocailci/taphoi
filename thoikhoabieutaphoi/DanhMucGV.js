@@ -1,20 +1,22 @@
 let duLieuDanhMucGV = [];
-// Cột A–F giữ nguyên vị trí cũ (máy chủ & Thống kê đọc 'Định Mức Tuần' ở cột D).
-// 3 cột mới nối vào cuối (G, H, I) để không làm lệch chỉ số cột đang đọc theo vị trí.
-const TIEU_DE_DM_GV = ['Mã GV', 'Họ Tên', 'Tổ Chuyên Môn', 'Định Mức Tuần', 'Trạng Thái', 'Hộp Thư', 'Định Mức Tiêu Chuẩn', 'Số Tiết Giảm Trừ', 'Số Tiết Cần Dạy'];
+// Cột D giữ vị trí cũ và là "Số tiết cần dạy" – giá trị Thống kê, Phân công và máy chủ đọc (gv.dinhMuc).
+// 2 cột mới nối vào cuối (G, H) để không làm lệch chỉ số cột đang đọc theo vị trí.
+// Dữ liệu cũ chưa có cột G: số ở cột D (định mức tuần cũ) được hiểu là Định mức tiêu chuẩn, giảm trừ = 0
+// → Số tiết cần dạy = số cũ, thống kê không đổi.
+const TIEU_DE_DM_GV = ['Mã GV', 'Họ Tên', 'Tổ Chuyên Môn', 'Số Tiết Cần Dạy', 'Trạng Thái', 'Hộp Thư', 'Định Mức Tiêu Chuẩn', 'Số Tiết Giảm Trừ'];
 
-// Đọc số tiết từ ô (sheet/Excel/ô nhập): trả '' nếu trống hoặc không hợp lệ, ngược lại số >= 0 (làm tròn 2 chữ số)
+// Đọc số tiết từ ô (sheet/Excel/ô nhập): '' nếu trống/không hợp lệ, ngược lại số nguyên >= 0
+// (Thống kê vốn đọc định mức bằng parseInt nên dùng số nguyên)
 function docSoTietDMGV(giaTri) {
     if (giaTri === undefined || giaTri === null) return '';
     let chuoi = String(giaTri).trim().replace(',', '.');
     if (chuoi === '') return '';
     let so = Number(chuoi);
     if (!isFinite(so) || so < 0) return '';
-    // Định mức tính theo số tiết nguyên/tuần (Thống kê đọc bằng parseInt) nên làm tròn về số nguyên
-    return Math.round(so);
+    return Math.floor(so); // giống parseInt mà Thống kê đang dùng
 }
 
-// Số tiết cần dạy = Định mức tiêu chuẩn − Số tiết giảm trừ (trống nếu chưa nhập định mức tiêu chuẩn)
+// Số tiết cần dạy = Định mức tiêu chuẩn − Số tiết giảm trừ ('' nếu chưa có Định mức tiêu chuẩn)
 function tinhSoTietCanDayDMGV(gv) {
     let tieuChuan = docSoTietDMGV(gv.dinhMucTieuChuan);
     if (tieuChuan === '') return '';
@@ -22,20 +24,25 @@ function tinhSoTietCanDayDMGV(gv) {
     return tieuChuan - (giamTru === '' ? 0 : giamTru);
 }
 
-// Người dùng chốt (12/2026): khi đã nhập Định mức tiêu chuẩn thì "Định mức Tuần" (cột D – giá trị Thống kê/Phân công đọc)
-// tự lấy bằng Số tiết cần dạy. Chưa nhập tiêu chuẩn thì giữ nguyên Định mức Tuần nhập tay như cũ.
-function coTuDongDinhMucTuanDMGV(gv) {
-    let soTiet = tinhSoTietCanDayDMGV(gv);
-    return soTiet !== '' && soTiet >= 0;
-}
-function dongBoDinhMucTuanDMGV(gv) {
-    if (coTuDongDinhMucTuanDMGV(gv)) gv.dinhMuc = tinhSoTietCanDayDMGV(gv);
+// Tạo bản ghi GV từ 1 dòng (sheet hoặc Excel) theo bố cục cột A–H
+function taoBanGhiGvTuDongDMGV(dong, maGv, hoTen) {
+    let laDuLieuMoi = dong.length > 6 && String(dong[6] === undefined || dong[6] === null ? '' : dong[6]).trim() !== '';
+    let gv = {
+        maGv: maGv,
+        hoTen: hoTen,
+        toChuyenMon: (dong[2] !== undefined && dong[2] !== null && String(dong[2]).trim() !== '') ? String(dong[2]).trim() : 'Tiểu học',
+        trangThai: dong[4] ? String(dong[4]).trim() : 'Đang công tác',
+        hopThu: (dong[5] !== undefined && dong[5] !== null) ? String(dong[5]).trim() : '',
+        dinhMucTieuChuan: laDuLieuMoi ? docSoTietDMGV(dong[6]) : docSoTietDMGV(dong[3]),
+        soTietGiamTru: laDuLieuMoi ? docSoTietDMGV(dong[7]) : ''
+    };
+    gv.dinhMuc = tinhSoTietCanDayDMGV(gv);
     return gv;
 }
 
 async function taiDuLieuDanhMucGV() {
     const tbody = document.getElementById('vungDuLieuDanhMucGV');
-    tbody.innerHTML = `<tr><td colspan="11" class="text-center py-10 text-slate-500 font-bold"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang tải Danh mục Giáo viên...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-500 font-bold"><div class="dong-ho-quay dhq-lon text-blue-600 mx-auto mb-3"></div>Đang tải Danh mục Giáo viên...</td></tr>`;
     
     try {
         const phanHoi = await fetch(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDanhMucGV`);
@@ -48,30 +55,23 @@ async function taiDuLieuDanhMucGV() {
                 let ten = (duLieuS[i][1] !== undefined && duLieuS[i][1] !== null) ? String(duLieuS[i][1]).trim() : '';
                 if (ma === '' && ten === '') continue;
 
-                duLieuDanhMucGV.push({
-                    maGv: ma,
-                    hoTen: ten,
-                    toChuyenMon: (duLieuS[i][2] !== undefined && duLieuS[i][2] !== null) ? String(duLieuS[i][2]).trim() : '',
-                    dinhMuc: (duLieuS[i][3] !== undefined && duLieuS[i][3] !== null) ? duLieuS[i][3] : '',
-                    trangThai: duLieuS[i][4] ? String(duLieuS[i][4]).trim() : 'Đang công tác',
-                    hopThu: (duLieuS[i][5] !== undefined && duLieuS[i][5] !== null) ? String(duLieuS[i][5]).trim() : '',
-                    // Dữ liệu cũ chưa có cột G, H thì để trống
-                    dinhMucTieuChuan: docSoTietDMGV(duLieuS[i][6]),
-                    soTietGiamTru: docSoTietDMGV(duLieuS[i][7])
-                });
-                dongBoDinhMucTuanDMGV(duLieuDanhMucGV[duLieuDanhMucGV.length - 1]);
+                let gvMoi = taoBanGhiGvTuDongDMGV(duLieuS[i], ma, ten);
+                gvMoi.toChuyenMon = (duLieuS[i][2] !== undefined && duLieuS[i][2] !== null) ? String(duLieuS[i][2]).trim() : '';
+                // Dữ liệu cũ có định mức không phải số (hiếm) thì giữ nguyên giá trị gốc để Thống kê đọc như trước
+                if (gvMoi.dinhMuc === '' && duLieuS[i].length <= 6 && duLieuS[i][3] !== undefined && duLieuS[i][3] !== null) gvMoi.dinhMuc = duLieuS[i][3];
+                duLieuDanhMucGV.push(gvMoi);
             }
         }
         veBangDanhMucGV();
     } catch (loi) {
-        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-10 text-red-600 font-bold">${window.moTaLoiMangHeThong(loi, true)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-red-600 font-bold">${window.moTaLoiMangHeThong(loi, true)}</td></tr>`;
     }
 }
 
 function veBangDanhMucGV() {
     const tbody = document.getElementById('vungDuLieuDanhMucGV');
     if (duLieuDanhMucGV.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-10 text-slate-500 font-bold italic">Danh sách đang trống. Hãy thêm giáo viên mới hoặc Nhập từ Excel.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-500 font-bold italic">Danh sách đang trống. Hãy thêm giáo viên mới hoặc Nhập từ Excel.</td></tr>`;
         return;
     }
 
@@ -82,8 +82,6 @@ function veBangDanhMucGV() {
             <option value="Nghỉ chế độ" ${gv.trangThai === 'Nghỉ chế độ' ? 'selected' : ''}>Nghỉ chế độ</option>
             <option value="Đã chuyển công tác" ${gv.trangThai === 'Đã chuyển công tác' ? 'selected' : ''}>Đã chuyển công tác</option>
         `;
-        let soTietCanDay = tinhSoTietCanDayDMGV(gv);
-        let tuDongDinhMuc = coTuDongDinhMucTuanDMGV(gv);
 
         html += `
         <tr class="hover:bg-slate-50 transition-colors">
@@ -94,10 +92,9 @@ function veBangDanhMucGV() {
             <td class="p-0 border border-gray-300"><input type="text" value="${gv.hopThu}" onchange="capNhatGv(${index}, 'hopThu', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-left font-semibold text-indigo-700 placeholder-indigo-200" placeholder="...@gmail.com"></td>
             
             <td class="p-0 border border-gray-300"><input type="text" value="${gv.toChuyenMon}" onchange="capNhatGv(${index}, 'toChuyenMon', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center"></td>
-            <td class="p-0 border border-gray-300"><input id="oDinhMucTuanGV_${index}" type="number" value="${gv.dinhMuc}" ${tuDongDinhMuc ? 'readonly title="Tự lấy theo Số tiết cần dạy"' : ''} onchange="capNhatGv(${index}, 'dinhMuc', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-purple-700"></td>
-            <td class="p-0 border border-gray-300"><input id="oTieuChuanGV_${index}" type="number" min="0" step="1" value="${gv.dinhMucTieuChuan}" onchange="capNhatGv(${index}, 'dinhMucTieuChuan', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-teal-700"></td>
+            <td class="p-0 border border-gray-300"><input id="oTieuChuanGV_${index}" type="number" min="0" step="1" value="${gv.dinhMucTieuChuan}" onchange="capNhatGv(${index}, 'dinhMucTieuChuan', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-purple-700"></td>
             <td class="p-0 border border-gray-300"><input id="oGiamTruGV_${index}" type="number" min="0" step="1" value="${gv.soTietGiamTru}" onchange="capNhatGv(${index}, 'soTietGiamTru', this.value)" class="w-full h-full min-h-[30px] px-2 outline-none bg-transparent text-center font-bold text-orange-700"></td>
-            <td id="oSoTietCanDayGV_${index}" class="py-1 px-2 border border-gray-300 bg-slate-50 font-bold ${mauSoTietCanDayDMGV(soTietCanDay)}" title="Tự tính: Định mức tiêu chuẩn − Số tiết giảm trừ">${soTietCanDay}</td>
+            <td id="oSoTietCanDayGV_${index}" class="py-1 px-2 border border-gray-300 bg-slate-50 font-bold ${mauSoTietCanDayDMGV(gv.dinhMuc)}" title="Tự tính: Định mức tiêu chuẩn − Số tiết giảm trừ (Thống kê tính theo số này)">${gv.dinhMuc}</td>
             <td class="p-0 border border-gray-300">
                 <select onchange="capNhatGv(${index}, 'trangThai', this.value)" class="w-full h-full min-h-[30px] outline-none bg-transparent text-center cursor-pointer ${gv.trangThai === 'Đang công tác' ? 'text-green-700 font-bold' : 'text-gray-500 italic'}">
                     ${optionsTrangThai}
@@ -119,22 +116,14 @@ function mauSoTietCanDayDMGV(soTiet) {
 
 // Cập nhật riêng ô "Số tiết cần dạy" của 1 dòng (không vẽ lại cả bảng để không mất con trỏ khi đang nhập)
 function capNhatOSoTietCanDayDMGV(index) {
+    let gv = duLieuDanhMucGV[index];
+    if (!gv) return;
+    gv.dinhMuc = tinhSoTietCanDayDMGV(gv);
     let o = document.getElementById('oSoTietCanDayGV_' + index);
-    if (!o || !duLieuDanhMucGV[index]) return;
-    let soTiet = tinhSoTietCanDayDMGV(duLieuDanhMucGV[index]);
-    o.textContent = soTiet;
+    if (!o) return;
+    o.textContent = gv.dinhMuc;
     o.classList.remove('text-red-600', 'text-emerald-700');
-    o.classList.add(mauSoTietCanDayDMGV(soTiet));
-
-    // Định mức Tuần đi theo Số tiết cần dạy (khoá ô khi tự động, mở lại khi xoá Định mức tiêu chuẩn)
-    let gv = dongBoDinhMucTuanDMGV(duLieuDanhMucGV[index]);
-    let oDinhMuc = document.getElementById('oDinhMucTuanGV_' + index);
-    if (oDinhMuc) {
-        let tuDong = coTuDongDinhMucTuanDMGV(gv);
-        oDinhMuc.value = gv.dinhMuc;
-        oDinhMuc.readOnly = tuDong;
-        oDinhMuc.title = tuDong ? 'Tự lấy theo Số tiết cần dạy' : '';
-    }
+    o.classList.add(mauSoTietCanDayDMGV(gv.dinhMuc));
 }
 
 function capNhatGv(index, truong, giaTri) { 
@@ -206,9 +195,10 @@ async function luuDuLieuDanhMucGVSangMayChu() {
             if (ma !== '') {
                 gv.maGv = ma;
                 gv.hoTen = ten;
-                dongBoDinhMucTuanDMGV(gv);
-                mangGhi.push([ma, ten, gv.toChuyenMon, gv.dinhMuc, gv.trangThai, gv.hopThu,
-                    docSoTietDMGV(gv.dinhMucTieuChuan), docSoTietDMGV(gv.soTietGiamTru), soTietCanDay]);
+                gv.dinhMuc = soTietCanDay;
+                // Cột D = Số tiết cần dạy (Thống kê đọc), G = Định mức tiêu chuẩn, H = Số tiết giảm trừ
+                mangGhi.push([ma, ten, gv.toChuyenMon, soTietCanDay, gv.trangThai, gv.hopThu,
+                    docSoTietDMGV(gv.dinhMucTieuChuan), docSoTietDMGV(gv.soTietGiamTru)]);
             }
         }
 
@@ -268,14 +258,14 @@ function xuatExcelDanhMucGV() {
     if (typeof XLSX === 'undefined') { alert("Thư viện Excel chưa sẵn sàng."); return; }
     let mangXuat = [TIEU_DE_DM_GV];
     duLieuDanhMucGV.forEach(gv => { 
-        mangXuat.push([gv.maGv, gv.hoTen, gv.toChuyenMon, gv.dinhMuc, gv.trangThai, gv.hopThu,
-            docSoTietDMGV(gv.dinhMucTieuChuan), docSoTietDMGV(gv.soTietGiamTru), tinhSoTietCanDayDMGV(gv)]); 
+        mangXuat.push([gv.maGv, gv.hoTen, gv.toChuyenMon, tinhSoTietCanDayDMGV(gv), gv.trangThai, gv.hopThu,
+            docSoTietDMGV(gv.dinhMucTieuChuan), docSoTietDMGV(gv.soTietGiamTru)]); 
     });
     
     let wb = XLSX.utils.book_new();
     let ws = XLSX.utils.aoa_to_sheet(mangXuat);
     
-    ws['!cols'] = [{wch: 10}, {wch: 25}, {wch: 20}, {wch: 15}, {wch: 20}, {wch: 35}, {wch: 20}, {wch: 18}, {wch: 17}];
+    ws['!cols'] = [{wch: 10}, {wch: 25}, {wch: 20}, {wch: 17}, {wch: 20}, {wch: 35}, {wch: 20}, {wch: 18}];
     XLSX.utils.book_append_sheet(wb, ws, "DM_GIAOVIEN");
     XLSX.writeFile(wb, "DanhMucGiaoVien.xlsx");
 }
@@ -322,20 +312,9 @@ function nhapExcelDanhMucGV(e) {
                         continue; 
                     }
 
-                    let dinhMuc = row[3] !== '' && !isNaN(row[3]) ? parseInt(row[3], 10) : '';
-
-                    duLieuDanhMucGV.push({
-                        maGv: maGvMoi,
-                        hoTen: tenGvMoi,
-                        toChuyenMon: row[2] ? String(row[2]).trim() : 'Tiểu học',
-                        dinhMuc: dinhMuc,
-                        trangThai: row[4] ? String(row[4]).trim() : 'Đang công tác',
-                        hopThu: row[5] ? String(row[5]).trim() : '',
-                        // File Excel mẫu cũ (6 cột) vẫn nhập được; cột I "Số tiết cần dạy" luôn tự tính lại
-                        dinhMucTieuChuan: docSoTietDMGV(row[6]),
-                        soTietGiamTru: docSoTietDMGV(row[7])
-                    });
-                    dongBoDinhMucTuanDMGV(duLieuDanhMucGV[duLieuDanhMucGV.length - 1]);
+                    // File mẫu mới: G = Định mức tiêu chuẩn, H = Giảm trừ (cột D tự tính lại);
+                    // file mẫu cũ 6 cột: cột D là Định mức tiêu chuẩn
+                    duLieuDanhMucGV.push(taoBanGhiGvTuDongDMGV(row, maGvMoi, tenGvMoi));
                 }
             }
             
