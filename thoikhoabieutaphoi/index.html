@@ -68,6 +68,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
+    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         .reactbits-fade-in { animation: fadeInBlur 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards; opacity: 0; filter: blur(8px); transform: translateY(15px); }
@@ -91,31 +92,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             #vungHienThiSoDauBai .bang-so-dau-bai-container input:focus,
             #vungHienThiSoDauBai .bang-so-dau-bai-container textarea:focus,
             #vungHienThiSoDauBai .bang-so-dau-bai-container select:focus { font-size: 17px !important; }
-        }
-        /* Sổ đầu bài: màu chữ theo trạng thái ký của tiết (chỉ trên màn hình; in/xuất Word giữ chữ đen) */
-        /* Chưa ký: đỏ đậm #C62828 (tương phản 5,6:1); Đã ký: xanh lá #15803D (5,0:1); nhãn nhỏ nền nhạt viền mảnh */
-        @media screen {
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"],
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="nhanXet"] { color: #C62828 !important; }
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"] > textarea,
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"] > span,
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="nhanXet"] > textarea,
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="nhanXet"] > span { color: #C62828 !important; -webkit-text-fill-color: #C62828 !important; }
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"],
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="nhanXet"] { color: #15803D !important; }
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"] > textarea,
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"] > span,
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="nhanXet"] > textarea,
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="nhanXet"] > span { color: #15803D !important; -webkit-text-fill-color: #15803D !important; }
-            #vungHienThiSoDauBai tr[data-trangthaiky] td[data-loai="tenBai"] > textarea::placeholder,
-            #vungHienThiSoDauBai tr[data-trangthaiky] td[data-loai="nhanXet"] > textarea::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; font-weight: 400 !important; }
-            #vungHienThiSoDauBai tr[data-trangthaiky] td[data-loai="tenBai"]::after {
-                display: block; width: max-content; margin: 1px 0 0 4px; padding: 0 5px;
-                border: 1px solid; border-radius: 4px;
-                font-size: 11px; line-height: 14px; font-weight: 600; font-style: normal; letter-spacing: 0.2px;
-            }
-            #vungHienThiSoDauBai tr[data-trangthaiky="chua-ky"] td[data-loai="tenBai"]::after { content: "Chưa ký"; color: #B91C1C; background: #FEF2F2; border-color: #FECACA; }
-            #vungHienThiSoDauBai tr[data-trangthaiky="da-ky"] td[data-loai="tenBai"]::after { content: "✓ Đã ký"; color: #15803D; background: #F0FDF4; border-color: #BBF7D0; }
         }
         .bang-excel { border-collapse: collapse; width: 100%; min-width: 100%; }
         .bang-excel th, .bang-excel td { border: 1px solid #718096; padding: 6px 8px; font-size: 1rem; white-space: nowrap; }
@@ -760,8 +736,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__pwaSuKienCai=e;});</script>
     <script src="../pwa.js?v=10" defer></script>
     <script src="../cua-so-noi.js?v=1" defer></script>
-    <!-- Giao diện Tailwind dựng sẵn (thay cdn.tailwindcss.com cho nhanh); đặt cuối <head> để thứ tự ưu tiên CSS như cũ -->
-    <link rel="stylesheet" href="giaodien.css?v=20261212a">
 </head>
 <body class="bg-gray-100 text-slate-800 h-[100dvh] flex overflow-hidden">
 
@@ -1278,7 +1252,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
                         </div>
                     </div>
                     <div class="flex-1 overflow-auto border border-gray-400 shadow-sm bg-white relative">
-                        <table class="bang-excel w-full text-center" style="min-width:1350px">
+                        <table class="bang-excel w-full text-center" style="min-width:1600px">
                             <thead class="sticky top-0 z-20 bg-slate-200 text-slate-900 shadow-sm">
                                 <tr>
                                     <th class="py-2 w-16">STT</th>
@@ -1286,13 +1260,15 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
                                     <th class="py-2 min-w-[260px]">Họ và Tên</th>
                                     <th class="py-2 w-80">Hộp Thư Điện Tử</th> 
                                     <th class="py-2 w-40">Tổ Chuyên Môn</th>
-                                    <th class="py-2 w-32">Định Mức Tuần</th>
+                                    <th class="py-2 w-32" title="Định mức tiết dạy/tuần theo quy định">Định Mức Tiêu Chuẩn</th>
+                                    <th class="py-2 w-28" title="Số tiết được giảm do kiêm nhiệm/chế độ">Số Tiết Giảm Trừ</th>
+                                    <th class="py-2 w-28" title="Tự tính: Định mức tiêu chuẩn − Số tiết giảm trừ. Thống kê tính theo số này">Số Tiết Cần Dạy</th>
                                     <th class="py-2 w-40">Trạng Thái</th>
                                     <th class="py-2 w-32">Điều Chỉnh</th>
                                 </tr>
                             </thead>
                             <tbody id="vungDuLieuDanhMucGV">
-                                <tr><td colspan="7" class="text-center py-10 text-slate-500 font-bold">Vui lòng chờ, đang tải dữ liệu...</td></tr>
+                                <tr><td colspan="10" class="text-center py-10 text-slate-500 font-bold">Vui lòng chờ, đang tải dữ liệu...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1653,15 +1629,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
     <script src="PhanCong.js?v=20261209dhq"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="KhungChuongChinh.js?v=20261209dhq"></script>
-    <script src="DanhMucGV.js?v=20261209dhq"></script>
+    <script src="DanhMucGV.js?v=20261212dm3"></script>
     <script src="CaiDat.js?v=20261209a"></script>
     <script src="DanhMucLop.js?v=20261209dhq"></script>
     <script src="PhanPhoiChuongTrinh.js?v=20261209dhq"></script>
     <script src="XemTruocSGK.js?v=20261209dhq"></script>
     <script src="QuanLyDanhMucSGK.js?v=20261209dhq"></script>
     <script src="KySoTichHop.js?v=20261209dhq"></script>
-    <script src="SoDauBai.js?v=20261211vuatrang3"></script>
-    <script src="XuatSoDauBaiVuaTrang.js?v=20261211f"></script>
+    <script src="SoDauBai.js?v=20261210kytkb"></script>
     <script src="GoiYNhanXet.js?v=20261211h"></script>
     <script src="DuyetGiaoAn.js?v=20261209cuaso"></script>
     <script src="TongHopSiSo.js?v=20261209dhq"></script>
