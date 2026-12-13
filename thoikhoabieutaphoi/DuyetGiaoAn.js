@@ -1393,10 +1393,6 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ Câu lệnh bổ sung</span>
-                <select id="chonNhaCungCapAIGA" onchange="luuNhaCungCapAIGA(this.value)" title="Chọn AI dùng để duyệt giáo án (Claude cần khóa CLAUDE_API_KEY trên máy chủ)" class="border border-indigo-200 rounded px-1.5 py-0.5 text-[11px] font-bold text-indigo-900 bg-white outline-none cursor-pointer">
-                    <option value="claude" ${window.layNhaCungCapAIGA() === 'claude' ? 'selected' : ''}>AI: Claude</option>
-                    <option value="gemini" ${window.layNhaCungCapAIGA() === 'gemini' ? 'selected' : ''}>AI: Gemini</option>
-                </select>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
@@ -1420,9 +1416,15 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
     // Thanh nút cố định dưới cột duyệt: không trôi theo thanh cuộn dọc
     let htmlThanhNutCoDinhDuyet = coQuyenDuyet ? `
         <div id="thanhNutCoDinhDuyetGA" class="flex-none border-t border-slate-300 bg-slate-50 p-2 space-y-1.5 shadow-[0_-2px_6px_rgba(0,0,0,0.06)]">
-                <button type="button" id="btnChayAiDuyetGA" onclick="chayAiDuyetGiaoAnGA('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition flex items-center justify-center gap-1.5">
+            <div class="flex gap-1.5">
+                <select id="chonNhaCungCapAIGA" onchange="luuNhaCungCapAIGA(this.value)" title="Chọn AI dùng để duyệt giáo án (Claude cần khóa CLAUDE_API_KEY trên máy chủ)" class="flex-none border border-indigo-300 rounded px-1.5 text-xs font-bold text-indigo-900 bg-white outline-none cursor-pointer">
+                    <option value="claude" ${window.layNhaCungCapAIGA() === 'claude' ? 'selected' : ''}>Claude</option>
+                    <option value="gemini" ${window.layNhaCungCapAIGA() === 'gemini' ? 'selected' : ''}>Gemini</option>
+                </select>
+                <button type="button" id="btnChayAiDuyetGA" onclick="chayAiDuyetGiaoAnGA('${ga.id.replace(/'/g, "\\'")}')" class="flex-1 min-w-0 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition flex items-center justify-center gap-1.5">
                     <span>✨ AI duyệt giáo án</span>
                 </button>
+            </div>
             <button type="button" id="btnLuuPheDuyetGA" onclick="luuPheDuyetGiaoAn('${ga.id.replace(/'/g, "\\'")}')" class="w-full py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold rounded shadow cursor-pointer transition">Lưu Phê Duyệt</button>
         </div>` : '';
 
@@ -3750,7 +3752,8 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
         if (vungKQ) {
             let chiTietStack = (err && err.stack) ? String(err.stack).split('\n').slice(0, 3).join(' | ') : '';
             vungKQ.classList.remove('hidden');
-            vungKQ.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-300 rounded text-rose-700 font-bold">⚠️ [${buocDangChay}] ${err && err.message ? err.message : err}${chiTietStack ? `<div class="mt-1 text-[10px] font-normal text-rose-600 break-all">${chiTietStack}</div>` : ''}</div>`;
+            let nutDuyetLaiGemini = (nhaCungCapAI === 'claude') ? `<button type="button" onclick="luuNhaCungCapAIGA('gemini'); let s = document.getElementById('chonNhaCungCapAIGA'); if (s) s.value = 'gemini'; chayAiDuyetGiaoAnGA('${String(giaoAnId).replace(/'/g, "\\'").replace(/"/g, '&quot;')}', true)" class="mt-1.5 w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded cursor-pointer">↻ Duyệt lại bằng Gemini</button>` : '';
+            vungKQ.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-300 rounded text-rose-700 font-bold">⚠️ [${buocDangChay}] ${err && err.message ? err.message : err}${chiTietStack ? `<div class="mt-1 text-[10px] font-normal text-rose-600 break-all">${chiTietStack}</div>` : ''}${nutDuyetLaiGemini}</div>`;
         }
     } finally {
         if (btn) {
