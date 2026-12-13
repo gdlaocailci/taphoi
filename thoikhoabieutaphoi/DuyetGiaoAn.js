@@ -4164,7 +4164,6 @@ window.layKetQuaAiDaLocTheoChonGA = function(kqGoc) {
             _daBoQuaTatCa: (soLoiTHGoc > 0 && soLoiTHChon === 0)
         };
     }
-
     if (kqGoc.danh_gia_su_pham) {
         let dsKTGoc = Array.isArray(kqGoc.danh_gia_su_pham.loi_kien_thuc) ? kqGoc.danh_gia_su_pham.loi_kien_thuc.filter(Boolean) : [];
         let dsKTLoc = dsKTGoc.filter((_, i) => tapChon.kien_thuc.has(i));
