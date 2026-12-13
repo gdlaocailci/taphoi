@@ -1393,6 +1393,10 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
         <div class="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-indigo-900 uppercase">✨ Câu lệnh bổ sung</span>
+                <select id="chonNhaCungCapAIGA" onchange="luuNhaCungCapAIGA(this.value)" title="Chọn AI dùng để duyệt giáo án (Claude cần khóa CLAUDE_API_KEY trên máy chủ)" class="border border-indigo-200 rounded px-1.5 py-0.5 text-[11px] font-bold text-indigo-900 bg-white outline-none cursor-pointer">
+                    <option value="claude" ${window.layNhaCungCapAIGA() === 'claude' ? 'selected' : ''}>AI: Claude</option>
+                    <option value="gemini" ${window.layNhaCungCapAIGA() === 'gemini' ? 'selected' : ''}>AI: Gemini</option>
+                </select>
             </div>
             <textarea id="inpYeuCauThemAIGA" rows="2" class="w-full p-2 text-xs border border-indigo-200 rounded outline-none focus:border-indigo-500 resize-y bg-white" placeholder="Yêu cầu kiểm tra khác (nếu có, để trống sẽ đối sánh mặc định + đánh giá sư phạm)..."></textarea>
             <div class="flex items-center gap-1.5">
@@ -3624,6 +3628,16 @@ window.hauKiemKetQuaAiGA = function(kq, noiDungGiaoAn) {
     return kq;
 };
 
+// Chọn AI duyệt giáo án: 'claude' (mặc định) hoặc 'gemini' (cách cũ). Lưu theo máy để lần sau giữ nguyên lựa chọn.
+window.layNhaCungCapAIGA = function() {
+    let v = '';
+    try { v = String(localStorage.getItem('GA_NHA_CUNG_CAP_AI') || ''); } catch (e) {}
+    return (v === 'gemini') ? 'gemini' : 'claude';
+};
+window.luuNhaCungCapAIGA = function(v) {
+    try { localStorage.setItem('GA_NHA_CUNG_CAP_AI', v === 'gemini' ? 'gemini' : 'claude'); } catch (e) {}
+};
+
 window.chuyenVaChayAiDuyetGA = async function(giaoAnId, epChayLai = false) {
     let ga = (window.duLieuGiaoAnToanCuc || []).find(x => x.id === giaoAnId);
     if (!ga) return;
@@ -3656,7 +3670,8 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
         for (let i = 0; i < chuoi.length; i++) { h = ((h << 5) - h + chuoi.charCodeAt(i)) | 0; }
         vanTayBangChuan = (h >>> 0).toString(36);
     } catch (eVt) {}
-    let cacheKey = `${ga.id}_${ga.ngaySua || ga.ngayTai || ''}_${yeuCauThem}_${tenMauKey}_${vanTayBangChuan}`;
+    let nhaCungCapAI = window.layNhaCungCapAIGA();
+    let cacheKey = `${ga.id}_${ga.ngaySua || ga.ngayTai || ''}_${yeuCauThem}_${tenMauKey}_${vanTayBangChuan}${nhaCungCapAI === 'claude' ? '_claude' : ''}`;
     let vungKQ = document.getElementById('vungKetQuaAiDuyetGA');
     let btn = document.getElementById('btnChayAiDuyetGA');
 
@@ -3712,7 +3727,8 @@ window.chayAiDuyetGiaoAnGA = async function(giaoAnId, epChayLai = false, boQuaCa
                 noiDungGiaoAn: noiDungGiaoAn,
                 bangChuan: bangChuan,
                 yeuCauThem: yeuCauThem,
-                tepGiaoAnMau: window._tepGiaoAnMauAIGA || null
+                tepGiaoAnMau: window._tepGiaoAnMauAIGA || null,
+                nhaCungCapAI: nhaCungCapAI
             })
         }, 1, 200000);   // máy chủ tự dừng sau ~130 giây (gói Gemini miễn phí hay quá tải) nên luôn trả lời trước mốc này
 
@@ -4027,6 +4043,7 @@ window.hienThiKetQuaAiDuyetGA = function(kq, bangChuan) {
 
     vungKQ.classList.remove('hidden');
     vungKQ.innerHTML =
+        (kq._moHinh ? `<div class="text-[10px] text-slate-500">Mô hình AI: <b>${String(kq._moHinh).replace(/[<>&"]/g, '')}</b>${kq._thoiGianMs ? ` · ${Math.round(kq._thoiGianMs / 1000)} giây` : ''} · AI chỉ gợi ý, cán bộ duyệt quyết định.</div>` : '') +
         renderThe(`1. Số tiết phân công (${dt.tong_soan ?? '?'}/${(() => { const tg = (bangChuan && bangChuan.tongTietPhanCong !== undefined) ? bangChuan.tongTietPhanCong : dt.tong_phan_cong; const dm = Number(dt.tong_sai_mon) || 0; return tg === undefined ? '?' : (dm ? tg + `, ${dm} tiết soạn sai môn` : tg); })()})`, dtDat, dtTomTat, dtChiTiet) +
         renderThe('2. Tên bài theo SĐB / PPCT', tbDat, tbTomTat, tbChiTiet) +
         renderThe('3. Nội dung tích hợp', thDat, thTomTat, thChiTiet) +
