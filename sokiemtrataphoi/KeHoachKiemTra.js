@@ -202,9 +202,9 @@
   const RANK = { KTL: 0, CHUA: 1, IT: 2, NHIEU: 3 };
   // Nhãn trạng thái theo loại: Dự giờ (DG) và Khảo sát (KS)
   const NHAN = {
-    // Chỉ 4 ghi chú: Chưa kiểm tra, Kiểm tra lại, Chưa khảo sát, Khảo sát lại. Người đã có lượt và đạt yêu cầu thì không ghi chú.
-    DG: { KTL: "Kiểm tra lại", CHUA: "Chưa kiểm tra", IT: "", NHIEU: "" },
-    KS: { KTL: "Khảo sát lại", CHUA: "Chưa khảo sát", IT: "", NHIEU: "" }
+    // Chỉ 4 ghi chú: Chưa dự, Dự lại (dự giờ); Chưa KS, KS lại (khảo sát). Người đã có lượt và đạt yêu cầu thì không ghi chú.
+    DG: { KTL: "Dự lại", CHUA: "Chưa dự", IT: "", NHIEU: "" },
+    KS: { KTL: "KS lại", CHUA: "Chưa KS", IT: "", NHIEU: "" }
   };
   const CLASS = { KTL: "ktl", CHUA: "chua", IT: "it", NHIEU: "nhieu" };
 
