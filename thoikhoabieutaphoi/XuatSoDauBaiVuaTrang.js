@@ -418,7 +418,7 @@
 
     function wVien(tren, duoi) {
         const v = (ten, kieu) => kieu ? `<w:${ten} w:val="${kieu.val}" w:sz="${kieu.sz}" w:space="0" w:color="000000"/>` : '';
-        const lien = { val: 'single', sz: 4 };
+        const lien = { val: 'single', sz: 6 };
         return `<w:tcBorders>${v('top', tren)}${v('left', lien)}${v('bottom', duoi)}${v('right', lien)}</w:tcBorders>`;
     }
 
@@ -433,12 +433,13 @@
     function wBang(dl, bc, tu, den) {
         const { co, cot, hs } = bc;
         const grid = cot.map(w => `<w:gridCol w:w="${tw(w)}"/>`).join('');
-        const lien = { val: 'single', sz: 4 }, dam = { val: 'single', sz: 8 }, dut = { val: 'dashed', sz: 4 };
+        // Nét kẻ giống bản Excel: thường 0,75pt, ranh giới ngày 1,5pt, giữa các tiết cùng buổi nét đứt ngắn
+        const lien = { val: 'single', sz: 6 }, dam = { val: 'single', sz: 12 }, dut = { val: 'dashSmallGap', sz: 6 }, khong = { val: 'nil', sz: 0 };
         const o = (rong, noiDung, tcPrThem, vien) =>
             `<w:tc><w:tcPr><w:tcW w:w="${tw(rong)}" w:type="dxa"/>${tcPrThem || ''}${vien || ''}<w:vAlign w:val="center"/></w:tcPr>${noiDung}</w:tc>`;
 
         let xml = `<w:tbl><w:tblPr><w:tblW w:w="${tw(cot.reduce((a, b) => a + b, 0))}" w:type="dxa"/><w:jc w:val="center"/>` +
-            `<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:tblBorders>` +
+            `<w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tblBorders>` +
             `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${tw(hs.demDoc)}" w:type="dxa"/><w:left w:w="${tw(hs.demNgang)}" w:type="dxa"/><w:bottom w:w="${tw(hs.demDoc)}" w:type="dxa"/><w:right w:w="${tw(hs.demNgang)}" w:type="dxa"/></w:tblCellMar>` +
             `<w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>`;
 
@@ -459,9 +460,9 @@
                 // Cột THỨ gộp dọc cả ngày
                 if (iD === 0) {
                     const ndThu = wRun(ngay.thu, co, { dam: true }) + (ngay.ngay ? wRun('\n' + ngay.ngay, co - 1) : '');
-                    xml += o(cot[0], wPara(ndThu, co, { canh: 'center', giuVoiSau: giu }), '<w:vMerge w:val="restart"/>', wVien(dam, dam));
+                    xml += o(cot[0], wPara(ndThu, co, { canh: 'center', giuVoiSau: giu }), '<w:vMerge w:val="restart"/>', wVien(dam, cuoiNgay ? dam : khong));
                 } else {
-                    xml += o(cot[0], wPara('', co, { giuVoiSau: giu }), '<w:vMerge/>', wVien(dam, dam));
+                    xml += o(cot[0], wPara('', co, { giuVoiSau: giu }), '<w:vMerge/>', wVien(khong, cuoiNgay ? dam : khong));
                 }
                 d.o.forEach((chu, i) => {
                     const giua = [0, 1, 2, 3, 6, 7].includes(i);
