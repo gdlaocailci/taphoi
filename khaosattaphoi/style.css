@@ -173,3 +173,71 @@ body.entry .logo{width:36px;height:36px}
   .entry-title h2{font-size:1.1rem}
   body.entry .topbar{padding-bottom:12px}
 }
+
+/* ===== Tab điều hướng ===== */
+.tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;background:rgba(255,255,255,.12);color:#e0e7ff;padding:9px 16px;border-radius:999px;cursor:pointer;font-weight:600;font-size:.9rem;transition:background .15s}
+.tab:hover{background:rgba(255,255,255,.2)}
+.tab.active{background:#fff;color:var(--navy);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.tk-filters{display:contents}
+.btn.small{padding:10px 14px;font-size:.88rem}
+.filters .btn.ghost{background:rgba(255,255,255,.95)}
+body.entry .tabs{display:none}
+
+/* ===== Khung kết quả thống kê ===== */
+.panel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:6px 0 12px}
+.panel-head h2{margin:0;font-size:1.2rem}
+.panel-head p{margin:3px 0 0;font-size:.86rem;max-width:900px}
+.tablebox{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);overflow:auto;max-height:72vh}
+.tablebox .row.skeleton{margin:10px}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:.9rem}
+.tbl th{position:sticky;top:0;z-index:1;background:#f8fafc;color:var(--muted);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+.tbl tbody tr:hover td{background:#f8fbff}
+.tbl td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl td.num small{display:block;color:var(--muted);font-size:.74rem}
+.tbl td.lo{color:var(--red);font-weight:700}
+.tbl td.hi{color:var(--green);font-weight:600}
+.tbl td.up{color:var(--green);font-weight:700}
+.tbl td.down{color:var(--red);font-weight:700}
+.tbl tr.sub td{background:#f1f5f9;font-weight:600}
+.tbl tr.total td{background:#e0e7ff;font-weight:700;color:var(--navy)}
+.tbl.heat td.heatcell{font-weight:600;color:#1f2937;text-align:center;border:2px solid #fff;border-radius:8px}
+.hs-link{color:var(--blue);text-decoration:none;font-weight:500}
+.hs-link:hover{text-decoration:underline}
+.stack-cell{min-width:160px}
+.stack{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#eef2f7}
+.stack i{display:block;height:100%}
+.stack-cell small{color:var(--muted);font-size:.75rem}
+.legend-inline{display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;font-size:.82rem;color:var(--muted)}
+.legend-inline i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend-scale{display:flex;align-items:center;gap:10px;font-size:.8rem;color:var(--muted);margin-bottom:10px}
+.legend-scale i{width:180px;height:10px;border-radius:999px}
+.tablebox .note{margin:10px}
+
+/* ===== Hộp thoại lịch sử HS ===== */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:70;display:grid;place-items:center;padding:16px}
+.modal-box{background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:20px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal-box h3{margin:0 0 12px;font-size:1.15rem}
+.modal-x{position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;border-radius:50%;width:32px;height:32px;cursor:pointer}
+.sparks{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.sparks>div{background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:.82rem;color:var(--muted)}
+.sparks span{display:block;margin-bottom:2px}
+.spark polyline{fill:none;stroke:var(--blue);stroke-width:2}
+.spark circle{fill:var(--blue)}.spark circle.lo{fill:var(--red)}
+.spark line.mid{stroke:#fca5a5;stroke-dasharray:3 3}
+
+@media (max-width:720px){
+  .tab{padding:8px 12px;font-size:.84rem}
+  .tablebox{max-height:none}
+  .tbl{font-size:.84rem}
+  .tbl th,.tbl td{padding:8px}
+  .stack-cell{min-width:110px}
+}
+@media (max-width:720px){
+  .filters .field{flex:1 1 calc(50% - 5px);min-width:0}
+  .filters .field select,.filters .field input{width:100%}
+  .filters .field.grow{flex-basis:100%}
+  #tkLamMoi{flex:1 1 100%;justify-content:center}
+}
