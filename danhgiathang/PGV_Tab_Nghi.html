@@ -161,10 +161,11 @@
             <th class="text-center" style="width: 90px;">Buổi</th>
             <th class="text-center" style="width: 70px;">Số buổi</th>
             <th>Lý do</th>
+            <th class="text-center" style="width: 110px;">Người ghi</th>
             <th class="text-center" style="width: 70px;">Xóa</th>
           </tr>
         </thead>
-        <tbody><tr><td colspan="6" class="text-center text-muted py-3">Chọn cán bộ để xem và chấm nghỉ.</td></tr></tbody>
+        <tbody><tr><td colspan="7" class="text-center text-muted py-3">Chọn cán bộ để xem và chấm nghỉ.</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -321,22 +322,24 @@
       var tb = $('#bangChamNghi tbody').empty();
       if (!dl) {
         $('#cnThongTin').text('');
-        tb.append('<tr><td colspan="6" class="text-center text-muted py-3">Chọn cán bộ để xem và chấm nghỉ.</td></tr>');
+        tb.append('<tr><td colspan="7" class="text-center text-muted py-3">Chọn cán bộ để xem và chấm nghỉ.</td></tr>');
         return;
       }
       var laKhoa = String(dl.khoa || '').trim().toLowerCase().normalize('NFC') === 'khóa';
       $('#cnThongTin').html(esc(dl.tenn) + ' · ' + esc(dl.tgian) + ' · ' + esc(dl.nhoc) +
         ' · Tổng: <b class="text-danger">' + esc(dl.sobuoi) + ' buổi</b>' + (laKhoa ? ' · <span class="badge bg-secondary">Đã khóa</span>' : ''));
       if (!dl.ds || dl.ds.length === 0) {
-        tb.append('<tr><td colspan="6" class="text-center text-muted py-3">Chưa có buổi nghỉ nào trong tháng.</td></tr>');
+        tb.append('<tr><td colspan="7" class="text-center text-muted py-3">Chưa có buổi nghỉ nào trong tháng.</td></tr>');
         return;
       }
       dl.ds.forEach(function (r, i) {
-        var nutXoa = r.laCham
-          ? '<button class="btn btn-sm btn-outline-danger py-0" onclick="pgvChamNghiXoa(' + r.chiSo + ')" title="Xóa lần nghỉ này"><i class="bi bi-trash"></i></button>'
-          : '<span class="small text-muted fst-italic">Ghi cũ</span>';
+        // Máy chủ quyết định duocXoa: chỉ người ghi (hoặc Quản trị tối cao) mới thấy nút Xóa
+        var nutXoa = !r.laCham ? '<span class="small text-muted fst-italic">Ghi cũ</span>'
+          : (r.duocXoa ? '<button class="btn btn-sm btn-outline-danger py-0" onclick="pgvChamNghiXoa(' + r.chiSo + ')" title="Xóa lần nghỉ này"><i class="bi bi-trash"></i></button>'
+                       : '<i class="bi bi-lock text-muted" title="Chỉ người ghi mới được xóa"></i>');
         tb.append('<tr><td class="text-center">' + (i + 1) + '</td><td class="text-center">' + esc(r.ngay || '-') + '</td><td class="text-center">' +
-          esc(r.buoi || '-') + '</td><td class="text-center">' + (r.laCham ? esc(r.sobuoi) : '-') + '</td><td>' + esc(r.ldo) + '</td><td class="text-center">' + nutXoa + '</td></tr>');
+          esc(r.buoi || '-') + '</td><td class="text-center">' + (r.laCham ? esc(r.sobuoi) : '-') + '</td><td>' + esc(r.ldo) + '</td><td class="text-center">' +
+          esc(r.nguoiGhi || '-') + '</td><td class="text-center">' + nutXoa + '</td></tr>');
       });
     }
 
@@ -357,12 +360,12 @@
       var lan = ++lanTai;
       dlHienTai = null;
       $('#cnThongTin').text('');
-      $('#bangChamNghi tbody').html('<tr><td colspan="6" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm me-1"></span> Đang lấy danh sách nghỉ...</td></tr>');
+      $('#bangChamNghi tbody').html('<tr><td colspan="7" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm me-1"></span> Đang lấy danh sách nghỉ...</td></tr>');
       window.khachApi.yeucauApi('laydlnghicanhan', { ttrg: ttrg }, function (dl) {
         if (lan === lanTai) veDs(dl); // bỏ qua kết quả cũ nếu đã chọn người khác
       }, function (loi) {
         if (lan !== lanTai) return;
-        $('#bangChamNghi tbody').html('<tr><td colspan="6" class="text-center text-danger py-3">' + esc((loi && loi.message) ? loi.message : String(loi)) + '</td></tr>');
+        $('#bangChamNghi tbody').html('<tr><td colspan="7" class="text-center text-danger py-3">' + esc((loi && loi.message) ? loi.message : String(loi)) + '</td></tr>');
       });
     };
 
