@@ -15,10 +15,12 @@ function napXlsx() {
   });
 }
 
-/** Chuẩn bị dữ liệu một lớp: chỉ các môn có HS dưới 5. */
+/** Chuẩn bị dữ liệu một lớp: các em đã chọn và các môn của các em đó. */
 function goiDanhSach(d) {
-  const mon = (state.dm.monKS || state.dm.mon).filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
-  return { lop: d.lop, thang: $('thang').value, namHoc: $('namHoc').value, lan: d.lanTiepTheo, dotTruoc: d.dotTruoc, mon, hs: d.hocSinh };
+  // Chỉ các em được chọn làm đối tượng khảo sát lại (mặc định: các em có môn dưới 5)
+  const hs = hsDaChon(d);
+  const mon = (state.dm.monKS || state.dm.mon).filter(m => hs.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
+  return { lop: d.lop, thang: $('thang').value, namHoc: $('namHoc').value, lan: d.lanTiepTheo, dotTruoc: d.dotTruoc, mon, hs };
 }
 
 /** Lấy danh sách của mọi lớp cần khảo sát (đã có sẵn nếu máy chủ gửi kèm). */
@@ -33,7 +35,8 @@ async function layTatCaLop() {
         d = await api.get('dsHocSinh', { namHoc: $('namHoc').value, thang: $('thang').value, lop: l.lop });
         state.dsCache[khoaDot() + l.lop] = d;
       }
-      kq.push(goiDanhSach(d));
+      const L = goiDanhSach(d);
+      if (L.hs.length) kq.push(L);
     }
   } finally { tai(false); }
   return kq;
@@ -154,8 +157,9 @@ async function chayNut(btn, viec) {
   finally { btn.disabled = false; btn.innerHTML = cu; }
 }
 const tenTepLop = L => `DS-khao-sat-lai_${L.lop}_${L.thang}_${L.lan}.xlsx`.replace(/\s+/g, '-');
-$('btnTaiLop').onclick = e => chayNut(e.currentTarget, async () => { const L = goiDanhSach(state.lop); await taiExcel([L], tenTepLop(L)); });
-$('btnInLop').onclick = () => inDanhSach([goiDanhSach(state.lop)]);
+const lopDaChon = () => { const L = goiDanhSach(state.lop); if (!L.hs.length) { bao('Chưa chọn học sinh nào để tải.', 'warn'); return null; } return L; };
+$('btnTaiLop').onclick = e => { const L = lopDaChon(); if (L) chayNut(e.currentTarget, () => taiExcel([L], tenTepLop(L))); };
+$('btnInLop').onclick = () => { const L = lopDaChon(); if (L) inDanhSach([L]); };
 $('btnTaiTatCa').onclick = e => chayNut(e.currentTarget, async () => {
   const ds = await layTatCaLop();
   await taiExcel(ds, `DS-khao-sat-lai_tat-ca-lop_${$('thang').value}.xlsx`.replace(/\s+/g, '-'));
