@@ -180,21 +180,43 @@ function veTraCuu() {
   const kq = TK.rows.filter(r => (!L.tcThang || r.thang === L.tcThang) && (!L.tcLan || r.lan === L.tcLan)
       && (!L.tcKhoi || r.khoi === L.tcKhoi) && (!L.tcLop || r.lop === L.tcLop)
       && (!L.tcMon || r.diem[L.tcMon] !== null) && trungMuc(r) && (!ten || khongDau(r.hoTen).includes(ten)))
-    .sort((a, b) => a.dot - b.dot || TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop] || a.stt - b.stt);
-  const soHS = new Set(kq.map(r => r.lop + '|' + r.hoTen)).size;
-  $('tcMoTa').textContent = `Tìm thấy ${kq.length} lượt kết quả của ${soHS} học sinh. Bấm vào tên để xem lịch sử điểm qua các đợt.`;
+    ;
+  // Nhóm theo từng học sinh: các lần khảo sát của một em nằm liền nhau theo thời gian
+  const nhom = new Map();
+  kq.forEach(r => { const k = r.lop + '|' + r.hoTen; if (!nhom.has(k)) nhom.set(k, []); nhom.get(k).push(r); });
+  const sttGoc = rs => (rs.reduce((a, b) => (b.dot < a.dot ? b : a)).stt) || 9999;
+  const ds = [...nhom.values()].map(rs => rs.sort((a, b) => a.dot - b.dot))
+    .sort((a, b) => TK.thuTuLop[a[0].lop] - TK.thuTuLop[b[0].lop] || sttGoc(a) - sttGoc(b) || a[0].hoTen.localeCompare(b[0].hoTen, 'vi'));
+  $('tcMoTa').textContent = `Tìm thấy ${kq.length} lượt kết quả của ${ds.length} học sinh, xếp theo từng em (lớp, STT), các lần khảo sát theo thứ tự thời gian. `
+    + '▲▼ so với lần trước của chính em đó. Bấm vào tên để xem biểu đồ.';
   const GIOI_HAN = 400;
-  const cot = ['STT', 'Tháng', 'Đợt', 'Lớp', 'Họ và tên', ...mon, 'ĐTB'];
-  const dong = kq.map((r, i) => {
-    const ds = mon.map(m => r.diem[m]).filter(v => v !== null);
-    return [i + 1, r.thang, r.lan, r.lop, r.hoTen, ...mon.map(m => r.diem[m]), ds.length ? tb(ds) : null];
-  });
-  TK.xuat.tc = { ten: 'tra-cuu', cot, dong };
-  $('tcKetQua').innerHTML = kq.length ? `<table class="tbl"><thead><tr>${cot.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
-    ${dong.slice(0, GIOI_HAN).map(d => `<tr><td class="ctr">${d[0]}</td><td>${esc(d[1])}</td><td>${esc(d[2])}</td><td><b>${esc(d[3])}</b></td>
-      <td><a href="#" class="hs-link" data-lop="${esc(d[3])}" data-ten="${esc(d[4])}">${esc(d[4])}</a></td>
-      ${mon.map((m, i) => tdDiem(d[5 + i])).join('')}<td class="num"><b>${f2(d[d.length - 1])}</b></td></tr>`).join('')}
-    </tbody></table>${kq.length > GIOI_HAN ? `<div class="note">Đang hiện ${GIOI_HAN}/${kq.length} dòng đầu. Thu hẹp bộ lọc hoặc bấm "Xuất Excel" để lấy đủ.</div>` : ''}`
+  const dtb = r => { const v = mon.map(m => r.diem[m]).filter(x => x !== null); return v.length ? tb(v) : null; };
+  const cot = ['STT', 'Lớp', 'Họ và tên', 'Tháng', 'Đợt', ...mon, 'ĐTB'];
+  const dong = [];
+  ds.forEach((rs, i) => rs.forEach(r => dong.push([i + 1, r.lop, r.hoTen, r.thang, r.lan, ...mon.map(m => r.diem[m]), dtb(r)])));
+  TK.xuat.tc = { ten: 'tra-cuu-theo-hoc-sinh', cot, dong };
+  const tdTD = (v, truoc) => {
+    if (v === null || v === undefined) return '<td class="num muted">–</td>';
+    const mt = truoc === null || truoc === undefined || Math.abs(v - truoc) < 1e-9 ? ''
+      : v > truoc ? ' <i class="td up">▲</i>' : ' <i class="td down">▼</i>';
+    return `<td class="num ${v < 5 ? 'lo' : v >= 9 ? 'hi' : ''}">${f1(v)}${mt}</td>`;
+  };
+  let soDong = 0, html = '';
+  for (let i = 0; i < ds.length && soDong < GIOI_HAN; i++) {
+    const rs = ds[i], n = rs.length, truoc = {};
+    let tbTruoc = null;
+    html += '<tbody class="hs-grp">' + rs.map((r, k) => {
+      const o = mon.map(m => { const c = tdTD(r.diem[m], truoc[m]); if (r.diem[m] !== null) truoc[m] = r.diem[m]; return c; }).join('');
+      const d = dtb(r), oTb = tdTD(d, tbTruoc).replace('<td class="num', '<td class="num b'); if (d !== null) tbTruoc = d;
+      const dau = k === 0 ? `<td class="ctr" rowspan="${n}">${i + 1}</td><td class="ctr" rowspan="${n}"><b>${esc(r.lop)}</b></td>
+        <td rowspan="${n}" class="tc-ten"><a href="#" class="hs-link" data-lop="${esc(r.lop)}" data-ten="${esc(r.hoTen)}">${esc(r.hoTen)}</a>
+        <small>${n} lần</small></td>` : '';
+      return `<tr>${dau}<td>${esc(r.thang)}</td><td>${esc(r.lan)}</td>${o}${oTb}</tr>`;
+    }).join('') + '</tbody>';
+    soDong += n;
+  }
+  $('tcKetQua').innerHTML = kq.length ? `<table class="tbl tc-tbl"><thead><tr>${cot.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+    ${html}</table>${soDong < kq.length ? `<div class="note">Đang hiện ${soDong}/${kq.length} dòng đầu. Thu hẹp bộ lọc hoặc bấm "Xuất Excel" để lấy đủ.</div>` : ''}`
     : '<div class="empty">Không có kết quả phù hợp bộ lọc.</div>';
   $('tcKetQua').querySelectorAll('.hs-link').forEach(a => a.onclick = e => { e.preventDefault(); lichSuHS(a.dataset.lop, a.dataset.ten); });
 }

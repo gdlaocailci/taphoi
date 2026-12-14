@@ -381,3 +381,14 @@ body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
 .q-trong{justify-content:center;padding:18px}
 @media (max-width:860px){.quyen-grid{grid-template-columns:1fr}}
 body.tab-quyen .filters{display:none}
+
+/* ---------- Tra cứu theo từng học sinh ---------- */
+.tc-tbl tbody.hs-grp tr:first-child td{border-top:2px solid #cbd5e1}
+.tc-tbl tbody.hs-grp:nth-of-type(even) td[rowspan]{background:#f8fafc}
+.tc-tbl td[rowspan]{vertical-align:middle}
+.tc-tbl td.tc-ten{white-space:nowrap}
+.tc-tbl td.tc-ten small{display:block;color:var(--muted);font-size:.74rem}
+.tc-tbl tbody.hs-grp:hover td{background:#f8fbff}
+.tc-tbl td.b{font-weight:700}
+.td{font-style:normal;font-size:.7rem;margin-left:2px}
+.td.up{color:var(--green)}.td.down{color:var(--red)}
