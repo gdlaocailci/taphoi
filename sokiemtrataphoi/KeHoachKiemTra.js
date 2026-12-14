@@ -90,9 +90,9 @@
       .khkt-table td { border:1px solid #cbd5e1; padding:5px 8px; vertical-align:top; }
       .khkt-table td.c { text-align:center; }
       .khkt-h { font-weight:bold; color:#1e3a8a; margin:8px 0 4px; font-size:15px; text-transform:uppercase; }
-      .khkt-tag { display:inline-block; border-radius:10px; padding:1px 8px; font-size:12px; font-weight:bold; color:#fff; margin:1px 2px; white-space:nowrap; }
+      .khkt-tag { display:inline-block; border-radius:8px; padding:0 5px; font-size:10px; font-weight:normal; line-height:15px; color:#fff; margin:0 0 0 3px; white-space:nowrap; vertical-align:middle; }
       .khkt-tag.ktl { background:#b91c1c; } .khkt-tag.chua { background:#d97706; } .khkt-tag.it { background:#2563eb; } .khkt-tag.nhieu { background:#15803d; }
-      .khkt-name { display:inline-block; margin:2px 6px 2px 0; padding:2px 6px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; }
+      .khkt-name { display:inline-block; margin:1px 4px 1px 0; padding:1px 5px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; font-size:13px; }
       .khkt-scroll { overflow-x:auto; }
       @media print { .khkt-bar, .khkt-btn { display:none !important; } }
     `;
@@ -202,8 +202,9 @@
   const RANK = { KTL: 0, CHUA: 1, IT: 2, NHIEU: 3 };
   // Nhãn trạng thái theo loại: Dự giờ (DG) và Khảo sát (KS)
   const NHAN = {
-    DG: { KTL: "Kiểm tra lại", CHUA: "Chưa kiểm tra", IT: "Có ít", NHIEU: "Có nhiều" },
-    KS: { KTL: "Khảo sát lại", CHUA: "Chưa khảo sát", IT: "Có ít", NHIEU: "Có nhiều" }
+    // Chỉ 4 ghi chú: Chưa dự, Dự lại (dự giờ); Chưa KS, KS lại (khảo sát). Người đã có lượt và đạt yêu cầu thì không ghi chú.
+    DG: { KTL: "Dự lại", CHUA: "Chưa dự", IT: "", NHIEU: "" },
+    KS: { KTL: "KS lại", CHUA: "Chưa KS", IT: "", NHIEU: "" }
   };
   const CLASS = { KTL: "ktl", CHUA: "chua", IT: "it", NHIEU: "nhieu" };
 
@@ -371,7 +372,7 @@
   };
 
   /* ---------------------------- HIỂN THỊ ---------------------------------- */
-  function tag(nhom, loai) { return `<span class="khkt-tag ${CLASS[nhom]}">${NHAN[loai][nhom]}</span>`; }
+  function tag(nhom, loai) { const t = NHAN[loai][nhom]; return t ? `<span class="khkt-tag ${CLASS[nhom]}">${t}</span>` : ""; }
 
   function veKetQua(y0) {
     const kq = document.getElementById("khkt_ketqua");
@@ -450,7 +451,7 @@
       sapXep.forEach(function (p, i) {
         const o = function (loai) {
           const x = p[loai];
-          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom, loai)}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) + "<br><small>Tuần " + (x.tuan + 1) + "</small>" : "—"}</td>`;
+          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom, loai) || "—"}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) + "<br><small>Tuần " + (x.tuan + 1) + "</small>" : "—"}</td>`;
         };
         h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
       });
