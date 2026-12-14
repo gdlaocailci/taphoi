@@ -65,12 +65,15 @@ function khoangTuan(tk) {
 function tinhLich() {
   const L = TK.loc, mon = L.lcMon || '__chung';
   const hs = anhThang(L.lcThang);
+  // "Chung": chỉ xét các môn đang khảo sát (bỏ môn đã ngừng)
+  const laYeu = d => mon === '__chung' && TK.d.monKS
+    ? TK.d.monKS.some(m => d[m] !== null && d[m] !== undefined && d[m] < 5) : yeuTheo(d, mon);
   const theoLop = {};
   hs.forEach(h => (theoLop[h.lop] = theoLop[h.lop] || []).push(h));
   const lop = TK.d.lop.map(x => {
     const ds = theoLop[x.lop] || [];
     const siSo = ds.length;
-    const yeu = ds.filter(h => yeuTheo(h.cuoi, mon)).length;
+    const yeu = ds.filter(h => laYeu(h.cuoi)).length;
     const tyLe = siSo ? yeu / siSo * 100 : null;
     let canLan = 1; // số lần cần theo ngưỡng tỷ lệ
     if (siSo && yeu) canLan = tyLe >= L.lc3 ? 3 : tyLe >= L.lc2 ? 2 : 1;

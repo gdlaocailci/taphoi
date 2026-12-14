@@ -392,3 +392,9 @@ body.tab-quyen .filters{display:none}
 .tc-tbl td.b{font-weight:700}
 .td{font-style:normal;font-size:.7rem;margin-left:2px}
 .td.up{color:var(--green)}.td.down{color:var(--red)}
+.mon-list li small{display:block;color:var(--muted);font-size:.76rem}
+.mon-list li.ngung .q-mail b{color:var(--muted);text-decoration:line-through}
+.mon-list li .q-mail{white-space:normal}
+.q-mail em.on{background:var(--green-bg);color:var(--green)}
+.q-mail em.off{background:#f1f5f9;color:var(--muted)}
+#monKetQua .q-card{max-width:760px}
