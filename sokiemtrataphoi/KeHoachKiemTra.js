@@ -62,7 +62,7 @@
     const st = document.createElement("style");
     st.id = "khkt-style";
     st.textContent = `
-      .khkt-layout { font-family: "Times New Roman", serif; width: 100%; box-sizing: border-box; }
+      .khkt-layout { font-family: "Times New Roman", serif; width: 100%; box-sizing: border-box; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
       .khkt-header { background:#fff; padding:10px 14px; border-radius:6px; border-top:3px solid #1e3a8a; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:8px; text-align:center; }
       .khkt-title { font-size:22px; font-weight:900; color:#1e3a8a; text-transform:uppercase; margin:0 0 4px; letter-spacing:.8px; }
       .khkt-sub { font-size:14px; color:#475569; }
@@ -135,8 +135,8 @@
           <input type="number" id="khkt_quota" min="1" max="200" placeholder="15% GV" title="Để trống: khoảng 15% tổng số giáo viên của tổ (làm tròn lên)" style="width:100px;" onchange="khkt_lapKeHoach()">
           <label style="font-weight:normal;"><input type="checkbox" id="khkt_extra" onchange="khkt_lapKeHoach()"> Bổ sung lượt cho người đã có ít/nhiều</label>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu()">🔄 Tải lại dữ liệu</button>
-          <button class="khkt-btn khkt-btn-green" id="khkt_btn_csv" onclick="khkt_xuatCSV()" disabled>⬇ Xuất CSV</button>
-          <button class="khkt-btn khkt-btn-blue" onclick="window.print()">🖨 In</button>
+          <button class="khkt-btn khkt-btn-green" id="khkt_btn_xlsx" onclick="khkt_xuatExcel()" disabled>⬇ Xuất Excel</button>
+          <button class="khkt-btn khkt-btn-blue" id="khkt_btn_in" onclick="khkt_inKeHoach()" disabled>🖨 In kế hoạch tháng</button>
         </div>
         <div id="khkt_ketqua"><div class="khkt-msg">Đang tải dữ liệu...</div></div>
       </div>`;
@@ -349,8 +349,10 @@
     });
     napOChonThang();
     veKetQua(y0);
-    const btnCsv = document.getElementById("khkt_btn_csv");
-    if (btnCsv) btnCsv.disabled = !khKetQua.length;
+    ["khkt_btn_xlsx", "khkt_btn_in"].forEach(function (id) {
+      const b = document.getElementById(id);
+      if (b) b.disabled = !khKetQua.length;
+    });
   };
 
   function napOChonThang() {
@@ -457,26 +459,180 @@
     kq.innerHTML = h;
   }
 
-  /* ---------------------------- XUẤT CSV ---------------------------------- */
-  window.khkt_xuatCSV = function () {
-    if (!khKetQua.length) return;
-    const cell = function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
-    const dong = [["Tổ", "Họ và tên", "Dự giờ - số lần", "Dự giờ - xếp loại gần nhất", "Dự giờ - mức ưu tiên", "Dự giờ - dự kiến",
-      "Khảo sát - số lần", "Khảo sát - xếp loại gần nhất", "Khảo sát - mức ưu tiên", "Khảo sát - dự kiến"]];
-    khKetQua.forEach(function (r) {
-      r.nguoi.forEach(function (p) {
-        dong.push([r.to.ten, p.ten,
-          p.DG.so, p.DG.cuoiXL, NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) + " - Tuần " + (p.DG.tuan + 1) : "",
-          p.KS.so, p.KS.cuoiXL, NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) + " - Tuần " + (p.KS.tuan + 1) : ""]);
-      });
+  /* ---------------------------- XUẤT EXCEL (.xlsx) ------------------------ */
+  const EXCELJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+  function napExcelJS() {
+    return new Promise(function (resolve, reject) {
+      if (window.ExcelJS) return resolve(window.ExcelJS);
+      const sc = document.createElement("script");
+      sc.src = EXCELJS_URL;
+      sc.onload = function () { window.ExcelJS ? resolve(window.ExcelJS) : reject(new Error("Không nạp được thư viện Excel.")); };
+      sc.onerror = function () { reject(new Error("Không tải được thư viện xuất Excel (kiểm tra kết nối mạng).")); };
+      document.head.appendChild(sc);
     });
-    const csv = "﻿" + dong.map(function (d) { return d.map(cell).join(","); }).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = "ke_hoach_kiem_tra.csv";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  }
+
+  function tieuDeBang(ws, hang, soCot) {
+    const r = ws.getRow(hang);
+    r.height = 30;
+    for (let c = 1; c <= soCot; c++) {
+      const o = r.getCell(c);
+      o.font = { name: "Times New Roman", size: 12, bold: true, color: { argb: "FF1E3A8A" } };
+      o.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
+      o.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      o.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+    }
+  }
+  function vienOChiTiet(ws, tuHang, soCot, canGiua) {
+    for (let h = tuHang; h <= ws.rowCount; h++) {
+      for (let c = 1; c <= soCot; c++) {
+        const o = ws.getRow(h).getCell(c);
+        o.font = { name: "Times New Roman", size: 12 };
+        o.alignment = { vertical: "middle", horizontal: canGiua.indexOf(c) >= 0 ? "center" : "left", wrapText: true };
+        o.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+      }
+    }
+  }
+
+  window.khkt_xuatExcel = function () {
+    if (!khKetQua.length) return;
+    const btn = document.getElementById("khkt_btn_xlsx");
+    if (btn) { btn.disabled = true; btn.innerText = "⏳ Đang tạo file..."; }
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value);
+    const khoiPhuc = function () { if (btn) { btn.disabled = false; btn.innerText = "⬇ Xuất Excel"; } };
+
+    napExcelJS().then(function (ExcelJS) {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = typeof SKT_TEN_PM !== "undefined" ? SKT_TEN_PM : "Sổ kiểm tra nội bộ";
+
+      // Trang 1: Kế hoạch theo tháng / tuần (mỗi người một dòng)
+      const ws1 = wb.addWorksheet("Kế hoạch theo tháng", { views: [{ state: "frozen", ySplit: 3 }] });
+      ws1.mergeCells("A1:H1");
+      ws1.getCell("A1").value = "KẾ HOẠCH KIỂM TRA NĂM HỌC " + y0 + " - " + (y0 + 1);
+      ws1.getCell("A1").font = { name: "Times New Roman", size: 14, bold: true };
+      ws1.getCell("A1").alignment = { horizontal: "center" };
+      ws1.getRow(3).values = ["Tổ", "Tháng", "Tuần", "Thời gian", "Loại kiểm tra", "STT", "Họ và tên", "Mức ưu tiên"];
+      tieuDeBang(ws1, 3, 8);
+      khKetQua.forEach(function (r) {
+        r.thangs.forEach(function (t, i) {
+          [["DG", "Dự giờ"], ["KS", "Khảo sát"]].forEach(function (lk) {
+            const loai = lk[0];
+            for (let w = 0; w < SO_TUAN; w++) {
+              const ds = r.lich[loai][i].filter(function (p) { return p[loai].tuan === w; });
+              ds.forEach(function (p, k) {
+                ws1.addRow([r.to.ten, tenThang(t), "Tuần " + (w + 1), khoangTuan(t, w).replace(/^Tuần \d+ \(|\)$/g, ""), lk[1], k + 1, p.ten, NHAN[loai][p[loai].nhom]]);
+              });
+            }
+          });
+        });
+      });
+      vienOChiTiet(ws1, 4, 8, [2, 3, 4, 5, 6, 8]);
+      [24, 14, 10, 20, 16, 8, 32, 18].forEach(function (w, i) { ws1.getColumn(i + 1).width = w; });
+      ws1.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 8 } };
+
+      // Trang 2: Chi tiết từng người
+      const ws2 = wb.addWorksheet("Chi tiết từng người", { views: [{ state: "frozen", ySplit: 3, xSplit: 2 }] });
+      ws2.mergeCells("A1:L1");
+      ws2.getCell("A1").value = "TÌNH HÌNH KIỂM TRA TRONG NĂM HỌC " + y0 + " - " + (y0 + 1) + " VÀ DỰ KIẾN";
+      ws2.getCell("A1").font = { name: "Times New Roman", size: 14, bold: true };
+      ws2.getCell("A1").alignment = { horizontal: "center" };
+      ws2.getRow(3).values = ["Tổ", "Họ và tên", "Dự giờ: số lần", "Dự giờ: xếp loại gần nhất", "Dự giờ: ngày", "Dự giờ: mức ưu tiên", "Dự giờ: dự kiến",
+        "Khảo sát: số lần", "Khảo sát: xếp loại gần nhất", "Khảo sát: ngày", "Khảo sát: mức ưu tiên", "Khảo sát: dự kiến"];
+      tieuDeBang(ws2, 3, 12);
+      khKetQua.forEach(function (r) {
+        r.nguoi.forEach(function (p) {
+          ws2.addRow([r.to.ten, p.ten,
+            p.DG.so, p.DG.cuoiXL, p.DG.cuoiNgay ? dinhDangNgay(p.DG.cuoiNgay) : "", NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) + " - Tuần " + (p.DG.tuan + 1) : "",
+            p.KS.so, p.KS.cuoiXL, p.KS.cuoiNgay ? dinhDangNgay(p.KS.cuoiNgay) : "", NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) + " - Tuần " + (p.KS.tuan + 1) : ""]);
+        });
+      });
+      vienOChiTiet(ws2, 4, 12, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      [22, 30, 10, 14, 13, 16, 22, 10, 14, 13, 16, 22].forEach(function (w, i) { ws2.getColumn(i + 1).width = w; });
+      ws2.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 12 } };
+
+      return wb.xlsx.writeBuffer();
+    }).then(function (buf) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      a.download = "ke_hoach_kiem_tra_" + y0 + "-" + (y0 + 1) + ".xlsx";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      khoiPhuc();
+    }).catch(function (err) {
+      khoiPhuc();
+      alert("Không xuất được file Excel: " + (err && err.message));
+    });
+  };
+
+  /* ---------------------------- IN KẾ HOẠCH THÁNG (A4) -------------------- */
+  // Chỉ in nội dung kế hoạch của tháng và tổ đang chọn, không in giao diện phần mềm.
+  window.khkt_inKeHoach = function () {
+    if (!khKetQua.length) return;
+    const chon = (document.getElementById("khkt_thang") || {}).value;
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value);
+    const tenTruong = typeof SKT_TEN_TRUONG_UP !== "undefined" ? String(SKT_TEN_TRUONG_UP).trim() : "";
+    const trang = [];
+    let tChonDauTien = null;
+
+    khKetQua.forEach(function (r) {
+      const mIdx = r.thangs.findIndex(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; });
+      if (mIdx < 0 || !r.nguoi.length) return;
+      const t = r.thangs[mIdx];
+      tChonDauTien = tChonDauTien || t;
+      let hang = "";
+      for (let w = 0; w < SO_TUAN; w++) {
+        const cel = function (loai) {
+          const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
+          if (!ds.length) return "";
+          return ds.map(function (p, k) {
+            return (k + 1) + ". " + esc(p.ten) + (p[loai].nhom === "KTL" ? " <i>(" + NHAN[loai].KTL.toLowerCase() + ")</i>" : "");
+          }).join("<br>");
+        };
+        const kt = khoangTuan(t, w).match(/^(Tuần \d+) \((.+)\)$/);
+        hang += `<tr><td class="c"><b>${kt[1]}</b></td><td class="c">${kt[2]}</td><td>${cel("DG")}</td><td>${cel("KS")}</td><td></td></tr>`;
+      }
+      const soDG = r.lich.DG[mIdx].length, soKS = r.lich.KS[mIdx].length;
+      trang.push(`<section class="trang">
+        <table class="tieude"><tr>
+          <td class="trai"><div>${esc(tenTruong)}</div><div class="gach">_______________</div></td>
+          <td class="phai"><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b></div><div><b>Độc lập - Tự do - Hạnh phúc</b></div><div class="gach">_______________________</div></td>
+        </tr><tr><td></td><td class="phai"><i>......................, ngày ..... tháng ..... năm 20.....</i></td></tr></table>
+        <h2>KẾ HOẠCH KIỂM TRA THÁNG ${t.getMonth() + 1}/${t.getFullYear()}</h2>
+        <p class="c">${esc(r.to.ten)} - Năm học ${y0} - ${y0 + 1}</p>
+        <p>Căn cứ tình hình kiểm tra nội bộ đã thực hiện, nhà trường lập kế hoạch kiểm tra tháng ${t.getMonth() + 1}/${t.getFullYear()} như sau: dự giờ ${soDG} lượt, khảo sát ${soKS} lượt.</p>
+        <table class="bang"><thead><tr><th style="width:11%">Tuần</th><th style="width:17%">Thời gian</th><th>Dự giờ</th><th>Khảo sát</th><th style="width:17%">Người kiểm tra</th></tr></thead><tbody>${hang}</tbody></table>
+        <table class="ky"><tr><td><b>NGƯỜI LẬP KẾ HOẠCH</b><br><i>(Ký, ghi rõ họ tên)</i></td><td><b>HIỆU TRƯỞNG</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i></td></tr></table>
+      </section>`);
+    });
+
+    if (!trang.length) { alert("Chưa có nội dung kế hoạch để in cho tháng đã chọn."); return; }
+
+    const css = `@page { size: A4 portrait; margin: 18mm 15mm 18mm 25mm; }
+      body { font-family: "Times New Roman", serif; font-size: 13pt; color: #000; margin: 0; }
+      .trang { page-break-after: always; } .trang:last-child { page-break-after: auto; }
+      table { border-collapse: collapse; width: 100%; }
+      .tieude td { vertical-align: top; text-align: center; font-size: 12pt; width: 50%; }
+      .tieude .trai { text-transform: uppercase; font-weight: bold; } .gach { line-height: 6px; }
+      h2 { text-align: center; font-size: 15pt; margin: 18px 0 2px; } .c { text-align: center; } p { margin: 6px 0; text-align: justify; }
+      .bang { margin-top: 10px; } .bang th, .bang td { border: 1px solid #000; padding: 5px 6px; vertical-align: top; font-size: 12pt; }
+      .bang th { text-align: center; background: #f1f1f1; } .bang td.c { text-align: center; } .bang tr { page-break-inside: avoid; }
+      .ky { margin-top: 28px; } .ky td { width: 50%; text-align: center; height: 110px; vertical-align: top; }`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kế hoạch kiểm tra tháng ${tChonDauTien.getMonth() + 1}-${tChonDauTien.getFullYear()}</title><style>${css}</style></head><body>${trang.join("")}</body></html>`;
+
+    const cu = document.getElementById("khkt_khung_in");
+    if (cu) cu.remove();
+    const fr = document.createElement("iframe");
+    fr.id = "khkt_khung_in";
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+    document.body.appendChild(fr);
+    const doc = fr.contentWindow.document;
+    doc.open(); doc.write(html); doc.close();
+    setTimeout(function () {
+      fr.contentWindow.focus();
+      fr.contentWindow.print();
+    }, 300);
   };
 
   /* ---------------------------- MỞ TAB (GỌI TỪ MENU) ---------------------- */
