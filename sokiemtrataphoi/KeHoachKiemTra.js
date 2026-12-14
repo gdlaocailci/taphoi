@@ -140,7 +140,7 @@
           <label for="khkt_quota">Số lượt/tháng mỗi loại:</label>
           <input type="number" id="khkt_quota" min="1" max="200" placeholder="15% GV" title="Để trống: khoảng 15% tổng số giáo viên của tổ (làm tròn lên)" style="width:100px;" onchange="khkt_lapKeHoach()">
           <label style="font-weight:normal;"><input type="checkbox" id="khkt_extra" onchange="khkt_lapKeHoach()"> Bổ sung lượt cho người đã có ít/nhiều</label>
-          <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu()">🔄 Tải lại dữ liệu</button>
+          <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu(true)">🔄 Tải lại dữ liệu</button>
           <button class="khkt-btn khkt-btn-green" id="khkt_btn_xlsx" onclick="khkt_xuatExcel()" disabled>⬇ Xuất Excel</button>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_in" onclick="khkt_inKeHoach()" disabled>🖨 In kế hoạch tháng</button>
         </div>
@@ -154,12 +154,33 @@
   }
 
   /* ---------------------------- TẢI DỮ LIỆU ------------------------------- */
-  window.khkt_taiDuLieu = function () {
+  // Bộ nhớ đệm trình duyệt (sessionStorage): mở lại tab hiện ngay dữ liệu lần trước, đồng thời cập nhật ngầm từ máy chủ
+  function khoaDemTrinhDuyet() {
+    try { return "khkt_dl_" + (sessionStorage.getItem("SKT_MA_DON_VI") || "") + "_" + (sessionStorage.getItem("SKT_DINHDANH_TAIK") || ""); } catch (e) { return ""; }
+  }
+  function docDemTrinhDuyet() {
+    try {
+      const k = khoaDemTrinhDuyet(); if (!k) return null;
+      const o = JSON.parse(sessionStorage.getItem(k) || "null");
+      return o && o.kq && o.kq.tcon && Date.now() - o.t < 30 * 60 * 1000 ? o.kq : null;
+    } catch (e) { return null; }
+  }
+  function ghiDemTrinhDuyet(kq) {
+    try { const k = khoaDemTrinhDuyet(); if (k) sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), kq: kq })); } catch (e) {}
+  }
+
+  window.khkt_taiDuLieu = function (lamMoi) {
     if (khDangTai) return;
     khDangTai = true;
     const btn = document.getElementById("khkt_btn_tai");
     if (btn) btn.disabled = true;
-    hienThongBao("⏳ Đang tải dữ liệu kiểm tra và lập kế hoạch...");
+    const dem = lamMoi === true ? null : docDemTrinhDuyet();
+    if (dem) {
+      khDuLieu = dem; // hiện ngay từ đệm, bên dưới vẫn cập nhật ngầm
+      try { napBoLoc(); window.khkt_lapKeHoach(); } catch (e) { console.error("[KeHoachKiemTra]", e); }
+    } else {
+      hienThongBao("⏳ Đang tải dữ liệu kiểm tra và lập kế hoạch...");
+    }
 
     // Chống treo: sau 40 giây chưa có phản hồi thì báo rõ; nếu máy chủ trả lời muộn vẫn hiển thị bình thường
     const luot = ++khLuotTai;
@@ -168,6 +189,7 @@
       if (luot !== khLuotTai || !khDangTai) return;
       khDangTai = false;
       if (btn) btn.disabled = false;
+      if (dem) return;
       hienThongBao("Máy chủ Google phản hồi quá chậm (hơn 40 giây). Hãy bấm \"Tải lại dữ liệu\"; nếu vẫn lỗi, kiểm tra kết nối mạng hoặc mở F12 > Console để xem lỗi.", true);
     }, 40000);
 
@@ -182,6 +204,9 @@
             hienThongBao(esc((kq && kq.tbao) || "Không tải được dữ liệu."), true);
             return;
           }
+          const khacDem = !dem || JSON.stringify(dem) !== JSON.stringify(kq);
+          ghiDemTrinhDuyet(kq);
+          if (!khacDem) return; // dữ liệu mới giống bản đang hiển thị
           khDuLieu = kq;
           napBoLoc();
           window.khkt_lapKeHoach();
@@ -194,9 +219,9 @@
         clearTimeout(khHenGio);
         khDangTai = false;
         if (btn) btn.disabled = false;
-        hienThongBao("Lỗi kết nối máy chủ: " + esc(err && err.message), true);
+        if (!dem) hienThongBao("Lỗi kết nối máy chủ: " + esc(err && err.message), true);
       })
-      .skt_kh_laydl();
+      .skt_kh_laydl(lamMoi === true);
   };
 
   function napBoLoc() {
