@@ -310,3 +310,8 @@ body.entry .tabs{display:none}
 /* Ô trùng điểm lần trước: sẽ không lưu */
 .entry-tbl td.in-td input.same{background:#f1f5f9!important;color:#64748b!important;border-color:#cbd5e1!important;text-decoration:line-through}
 .toast.warn{background:#92400e}
+
+/* Căn giữa tiêu đề cột cho mọi bảng */
+.tbl th,.entry-tbl th,.entry-tbl th.left{text-align:center}
+.tbl td.ctr{text-align:center;color:var(--muted)}
+.tbl td.num{text-align:center}
