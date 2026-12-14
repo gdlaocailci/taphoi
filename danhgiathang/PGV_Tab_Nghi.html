@@ -298,10 +298,21 @@
         function (loi) { dangTai(false); bao('loi', (loi && loi.message) ? loi.message : String(loi)); });
     }
 
-    function sauKhiThayDoi(ttrg) {
-      // Làm mới bảng tổng hợp nghỉ và bộ nhớ hồ sơ để tab Nhiệm vụ hiển thị số liệu mới
+    function sauKhiThayDoi(dl) {
+      if (!dl || !dl.ttrg) return;
+      // Cập nhật ngay tab Nhiệm vụ (2 ô nghỉ chỉ xem) và bộ nhớ hồ sơ, không cần tải lại trang
+      var ldoMoi = (dl.ds || []).map(function (r) { return r.dong; }).join('\n');
+      var ganNghi = function (kq) { if (kq && kq.tde) { kq.tde.snnghi = dl.sobuoi; kq.tde.ldo = ldoMoi; } };
+      try { if (typeof cacheCanb !== 'undefined' && cacheCanb) ganNghi(cacheCanb[dl.ttrg]); } catch (e) {}
+      try {
+        if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === dl.ttrg) {
+          ganNghi(canbHientai);
+          $('#nhapSngayNghi').val(dl.sobuoi);
+          $('#nhapLdoNghi').val(ldoMoi);
+        }
+      } catch (e) {}
+      // Làm mới ngầm bảng tổng hợp nghỉ cả năm (đã nộp báo cáo thì DATAGV vừa được cập nhật)
       try { if (typeof dataiNghi !== 'undefined') dataiNghi = false; } catch (e) {}
-      try { if (typeof cacheCanb !== 'undefined' && cacheCanb) delete cacheCanb[ttrg]; } catch (e) {}
       if (typeof taiDlNghi === 'function') taiDlNghi(true);
     }
 
@@ -361,7 +372,7 @@
       if (!ngay) { bao('cbh', 'Vui lòng chọn ngày nghỉ.'); return; }
       if (!ldo) { bao('cbh', 'Vui lòng nhập lý do nghỉ.'); return; }
       goi('chamnghi', { ttrg: ttrg, ngay: ngay, buoi: buoi, ldo: ldo }, function (dl) {
-        veDs(dl); $('#cnLdo').val(''); sauKhiThayDoi(ttrg);
+        veDs(dl); $('#cnLdo').val(''); sauKhiThayDoi(dl);
       });
     };
 
@@ -371,7 +382,7 @@
       if (!r) return;
       var ttrg = dlHienTai.ttrg;
       var thucHien = function () {
-        goi('xoanghi', { ttrg: ttrg, chiSo: chiSo, dong: r.dong }, function (dl) { veDs(dl); sauKhiThayDoi(ttrg); });
+        goi('xoanghi', { ttrg: ttrg, chiSo: chiSo, dong: r.dong }, function (dl) { veDs(dl); sauKhiThayDoi(dl); });
       };
       if (typeof hienThongb === 'function') hienThongb('xn', 'Xóa lần nghỉ: ' + r.ngay + ' ' + r.buoi + ' - ' + r.ldo + '?', thucHien);
       else if (confirm('Xóa lần nghỉ này?')) thucHien();
