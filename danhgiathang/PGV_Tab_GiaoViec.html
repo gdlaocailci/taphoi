@@ -476,6 +476,12 @@
             }
         }
 
+        // [TĂNG TỐC] Đưa yêu cầu đang xếp hàng (chưa chạy) của lệnh hdong lên đầu hàng đợi
+        window.khachApi.nangUuTien = function(hdong) {
+            const viTri = hangDoi.findIndex(t => t.hdong === hdong);
+            if (viTri > 0) hangDoi.unshift(hangDoi.splice(viTri, 1)[0]);
+        };
+
         window.khachApi.yeucauApi = function(hdong, tdtai, khiTcong, khiLoi) {
             if (typeof ddungApi === 'undefined' || !ddungApi) {
                 if (khiLoi) khiLoi(new Error("Liên kết API hệ thống chưa sẵn sàng. Vui lòng tải lại trang."));
@@ -488,7 +494,10 @@
                 return;
             }
 
-            const laUuTienCao = (hdong === "gvxulynviec" || hdong === "gvlaydlbdau" || hdong === "gvlaydscanb" || hdong === "luutam" || hdong === "nopbcao");
+            // [TĂNG TỐC] Yêu cầu do người dùng tự bấm (cờ __uuTien) cũng được lên đầu hàng đợi; cờ không gửi lên máy chủ
+            const uuTienNguoiDung = !!(tdtai && tdtai.__uuTien);
+            if (uuTienNguoiDung) { tdtai = Object.assign({}, tdtai); delete tdtai.__uuTien; }
+            const laUuTienCao = uuTienNguoiDung || (hdong === "gvxulynviec" || hdong === "gvlaydlbdau" || hdong === "gvlaydscanb" || hdong === "luutam" || hdong === "nopbcao");
 
             const thucThiFetch = () => new Promise((resolve) => {
                 const dlieu = { hdong: hdong, token: window.PGV_TOKEN || "", tkdn: window.PGV_ID_TC || "", ...tdtai };
@@ -547,6 +556,7 @@
                 goiThu(1);
             });
 
+            thucThiFetch.hdong = hdong;
             if (laUuTienCao) {
                 hangDoi.unshift(thucThiFetch);
             } else {

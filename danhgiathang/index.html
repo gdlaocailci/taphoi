@@ -162,6 +162,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
                 return;
             }
             var banThan = this;
+            // [TĂNG TỐC] Cờ __uuTien chỉ dùng cho hàng đợi phía trình duyệt, không gửi lên máy chủ
+            if (tdtai && tdtai.__uuTien) { tdtai = Object.assign({}, tdtai); delete tdtai.__uuTien; }
             var dlieu = { hdong: hdong, token: window.PGV_TOKEN || "", tkdn: window.PGV_ID_TC || "", ...tdtai };
             
             // NÂNG CẤP: Đính kèm hdong vào URL để chống lỗi mất payload khi GAS redirect 302 sang GET
@@ -197,6 +199,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             .catch(function(loie) { if (khiLoi) khiLoi(loie); });
         },
         layDlCanb: function(ttrang, taik, khiTcong, khiLoi) { this.yeucauApi("laydlcanb", { ttrang: ttrang, tkcanb: taik }, khiTcong, khiLoi); },
+        // [TĂNG TỐC] Người dùng tự chọn hồ sơ: đưa lên đầu hàng đợi (vượt qua tải ngầm)
+        layDlCanbUuTien: function(ttrang, taik, khiTcong, khiLoi) { this.yeucauApi("laydlcanb", { ttrang: ttrang, tkcanb: taik, __uuTien: true }, khiTcong, khiLoi); },
         luuTam: function(dldeu, khiTcong, khiLoi) { this.yeucauApi("luutam", { dldeu: dldeu }, khiTcong, khiLoi); },
         nopBcao: function(dl, khiTcong, khiLoi) { this.yeucauApi("nopbcao", { dldeu: dl }, khiTcong, khiLoi); },
         layDlThop: function(khiTcong, khiLoi) { this.yeucauApi("laydlthop", {}, khiTcong, khiLoi); },
@@ -1241,6 +1245,7 @@ function taiDsTrang() {
         
        let dsIdTainNgam = [];
       window.PGV_MAP_TEN_ID = {}; // TẠO BỘ TỪ ĐIỂN ID TOÀN CỤC TRÊN RAM
+      window.PGV_DS_CANBO = danhSachBo; // [TĂNG TỐC] Khung Chấm nghỉ dùng lại, không gọi máy chủ lần nữa
       window.PGV_MAP_EMAIL_ID = {}; // TỪ ĐIỂN ÁNH XẠ EMAIL CỘT C -> ID CỘT B (KHAIBAO)
 
       danhSachBo.forEach(pt => {
@@ -1278,7 +1283,7 @@ function taiDsTrang() {
                     }, function(){});
                 } else {
                     datTaiDl(true, "Đang truy xuất hồ sơ..."); 
-                    window.khachApi.layDlCanb(tcd, window.PGV_ID_TC, function(kq) {
+                    window.khachApi.layDlCanbUuTien(tcd, window.PGV_ID_TC, function(kq) {
                         if (!kq.koxd) cacheCanb[tcd] = kq; 
                         khiTaiDlXong(kq);
                     }, khiLoiMayChu); 
@@ -1347,11 +1352,22 @@ function taiDsTrang() {
         taiDlThop(true);
     };
     
+    // [TĂNG TỐC] Chống gọi trùng: đang có yêu cầu laydlnghi thì chờ chính nó (người dùng bấm tab thì đưa nó lên đầu hàng đợi)
+    let nghiDangGoi = false, nghiChoHienThi = false;
     function taiDlNghi(amtham = false) { 
         if (!amtham && dataiNghi) return; 
-        if (!amtham) datTaiDl(true); 
-        window.khachApi.layDlNghi(function(kq) { 
-            if (!amtham) datTaiDl(false); 
+        if (nghiDangGoi) {
+            if (!amtham) {
+                if (!nghiChoHienThi) { nghiChoHienThi = true; datTaiDl(true); }
+                if (window.khachApi && typeof window.khachApi.nangUuTien === 'function') window.khachApi.nangUuTien('laydlnghi');
+            }
+            return;
+        }
+        nghiDangGoi = true;
+        if (!amtham) { nghiChoHienThi = true; datTaiDl(true); }
+        window.khachApi.yeucauApi("laydlnghi", amtham ? {} : { __uuTien: true }, function(kq) { 
+            nghiDangGoi = false;
+            if (nghiChoHienThi) { nghiChoHienThi = false; datTaiDl(false); }
             let dlt = (kq && Array.isArray(kq.dliu)) ? kq.dliu : (Array.isArray(kq) ? kq : []);
             dlNghiGoc = dlt; 
             dataiNghi = true; 
@@ -1361,7 +1377,11 @@ function taiDsTrang() {
             nams.forEach(y => lchon.append(`<option value="${window.pgvEsc(y)}">${window.pgvEsc(y)}</option>`)); 
             if(nams.length > 0) lchon.val(nams[0]);
             if(typeof veBangNghi === 'function') veBangNghi(); 
-        }, function(l) { if(!amtham) khiLoiMayChu(l); }); 
+        }, function(l) {
+            nghiDangGoi = false;
+            var canBao = nghiChoHienThi; nghiChoHienThi = false;
+            if (canBao) khiLoiMayChu(l);
+        }); 
     }
     
     function taiDlYkien(amtham = false) { 
@@ -2537,7 +2557,7 @@ function chuyenDenHoSo(maId) {
         }, function(){});
     } else {
         if (typeof datTaiDl === 'function') datTaiDl(true, "Đang truy xuất hồ sơ...");
-        window.khachApi.layDlCanb(maId, window.PGV_ID_TC, function(kq) {
+        window.khachApi.layDlCanbUuTien(maId, window.PGV_ID_TC, function(kq) {
             if (!kq.koxd && typeof cacheCanb !== 'undefined') cacheCanb[maId] = kq;
             khiTaiDlXong(kq);
         }, khiLoiMayChu);
