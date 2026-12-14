@@ -346,3 +346,17 @@ body.entry .tabs{display:none}
 .lc-warn{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;font-size:.88rem}
 .tbl td.lc-gc{white-space:normal;min-width:200px;font-size:.82rem;color:#92400e}
 .tbl b.lo{color:var(--red)}
+
+/* ---------- Tài khoản & phân quyền ---------- */
+.account{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.acc-chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 12px 4px 4px;color:#fff;font-size:.82rem}
+.acc-chip.warn{padding:6px 12px;background:rgba(245,158,11,.25)}
+.acc-av{width:28px;height:28px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:700}
+.acc-chip.no .acc-av{background:#fecaca;color:var(--red)}
+.acc-txt{display:flex;flex-direction:column;line-height:1.15}.acc-txt b{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-txt small{opacity:.8;font-size:.72rem}
+.account .acc-out{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+.lock-note{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;font-size:.9rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lock-note .btn{margin-left:auto}
+body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
+@media (max-width:720px){.acc-txt small{display:none}.acc-txt b{max-width:110px}.account .acc-out{padding:4px 8px}}

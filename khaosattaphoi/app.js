@@ -56,6 +56,7 @@ const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
     const m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
     if (state.dm.thang.includes(m)) $('thang').value = m;
     $('nguoiNhap').value = localStorage.getItem('nguoiNhap') || '';
+    if (typeof khoiTaoDangNhap === 'function') khoiTaoDangNhap(state.dm.googleClientId);
     await taiBanDo();
   } catch (e) { bao(e.message, 'err'); }
   finally { tai(false); }
@@ -190,6 +191,7 @@ function hienManNhap(ban, d) {
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); (inputs[k + 1] || $('btnLuu')).focus(); } };
   });
   capNhatTienDo();
+  if (typeof apDungQuyen === 'function') apDungQuyen();
 }
 
 const docDiem = s => { const v = parseFloat(String(s).replace(',', '.')); return isNaN(v) ? null : v; };
@@ -226,6 +228,7 @@ function veBanDo(tuPopstate) {
 }
 
 async function luu() {
+  if (typeof coQuyen === 'function' && !coQuyen()) { apDungQuyen(); bao('Cần đăng nhập bằng tài khoản được cấp quyền để lưu điểm.', 'err'); return; }
   const d = state.lop;
   const inputs = [...$('bangHS').querySelectorAll('input')];
   const sai = inputs.filter(x => x.classList.contains('invalid'));
@@ -255,11 +258,15 @@ async function luu() {
   try {
     const r = await api.post('luuKetQua', {
       namHoc: $('namHoc').value, thang: $('thang').value, lan: d.lanTiepTheo,
-      lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua
+      lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua,
+      idToken: typeof AUTH === 'object' ? AUTH.token : ''
     });
     if (r.khongDoi) { bao('Không có điểm nào thay đổi so với lần trước nên không lưu.', 'warn'); return; }
     bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop} lúc ${r.thoiGian}.`);
     veBanDo(); taiBanDo();
-  } catch (e) { bao(e.message, 'err'); }
-  finally { btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = '💾 Lưu kết quả'; tai(false); }
+  } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
+  finally {
+    btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = '💾 Lưu kết quả'; tai(false);
+    if (typeof apDungQuyen === 'function') apDungQuyen();
+  }
 }
