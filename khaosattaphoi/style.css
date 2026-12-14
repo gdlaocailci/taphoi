@@ -360,3 +360,24 @@ body.entry .tabs{display:none}
 .lock-note .btn{margin-left:auto}
 body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
 @media (max-width:720px){.acc-txt small{display:none}.acc-txt b{max-width:110px}.account .acc-out{padding:4px 8px}}
+
+/* ---------- Phân quyền ---------- */
+.quyen-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}
+.q-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.q-card header h3{margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px}
+.q-card header p{margin:4px 0 12px;font-size:.85rem}
+.q-dem{background:#eff6ff;color:var(--navy);border-radius:999px;padding:1px 10px;font-size:.8rem}
+.q-them{display:flex;gap:8px;margin-bottom:10px}
+.q-them input,.q-tim{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:.9rem}
+.q-them input:focus,.q-tim:focus{outline:2px solid #bfdbfe;border-color:var(--blue)}
+.q-tim{width:100%;margin-bottom:8px}
+.q-list{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto;border-top:1px solid #f1f5f9}
+.q-list li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #f1f5f9}
+.q-av{width:30px;height:30px;flex:none;border-radius:50%;background:#eff6ff;color:var(--navy);display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.q-mail{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.q-mail em{font-style:normal;font-size:.72rem;background:#fef3c7;color:#92400e;border-radius:999px;padding:1px 8px;margin-left:4px}
+.q-xoa{border:0;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:.95rem}
+.q-xoa:hover{background:var(--red-bg);color:var(--red)}
+.q-trong{justify-content:center;padding:18px}
+@media (max-width:860px){.quyen-grid{grid-template-columns:1fr}}
+body.tab-quyen .filters{display:none}

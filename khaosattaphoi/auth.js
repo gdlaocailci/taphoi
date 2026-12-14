@@ -80,6 +80,13 @@ function veTaiKhoan() {
 /** Khoá / mở phần nhập điểm theo quyền. Gọi lại mỗi khi vẽ bảng nhập hoặc đổi tài khoản. */
 function apDungQuyen() {
   const ok = coQuyen();
+  const laQT = AUTH.vaiTro === 'admin' && AUTH.exp > Date.now();
+  const nut = $('nutTabQuyen');
+  if (nut) {
+    nut.hidden = !laQT;
+    if (!laQT && typeof QUYEN === 'object') QUYEN.d = null;
+    if (!laQT && typeof TK === 'object' && TK.tab === 'tabQuyen') chuyenTab('tabKhaoSat');
+  }
   document.body.classList.toggle('khoa-nhap', !ok);
   document.querySelectorAll('#bangHS input').forEach(i => i.disabled = !ok);
   const btn = $('btnLuu');
