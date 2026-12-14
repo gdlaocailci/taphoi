@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Khảo sát lại học sinh yếu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1e3a8a">
@@ -14,40 +17,53 @@
 <meta name="apple-mobile-web-app-title" content="Khảo sát">
 </head>
 <body>
-<header>
-  <h1><img src="icons/icon.svg" alt="" class="logo"> Khảo sát lại học sinh yếu theo tháng</h1>
+<div id="thanhTai" class="loadbar"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="icons/icon.svg" alt="" class="logo">
+    <div>
+      <h1>Khảo sát lại học sinh yếu</h1>
+      <p>Theo dõi và nhập kết quả khảo sát lại học sinh dưới 5 điểm</p>
+    </div>
+  </div>
   <div class="filters">
-    <select id="namHoc"></select>
-    <select id="thang"></select>
-    <input id="nguoiNhap" placeholder="Họ tên người nhập">
-    <button id="btnTai">Lập bản đồ</button>
+    <label class="field"><span>Năm học</span><select id="namHoc"></select></label>
+    <label class="field"><span>Tháng</span><select id="thang"></select></label>
+    <label class="field grow"><span>Người nhập</span><input id="nguoiNhap" placeholder="Họ và tên giáo viên" autocomplete="name"></label>
+    <button id="btnTai" class="btn primary"><span class="ico">⟳</span> Lập bản đồ</button>
   </div>
 </header>
 
-<main>
+<main class="wrap">
   <!-- Màn 1: Bản đồ khảo sát -->
   <section id="banDo">
-    <div class="legend">
-      <span class="tag CAN_KHAO_SAT">Cần khảo sát lại</span>
-      <span class="tag HET_LUOT">Đã đủ 3 lần/tháng</span>
-      <span class="tag DAT">Không có HS dưới 5</span>
-      <span class="tag CHUA_CO_DU_LIEU">Chưa có dữ liệu</span>
-    </div>
+    <div id="tongQuan" class="stats"></div>
+    <div id="boLoc" class="chips"></div>
     <div id="luoiLop" class="grid"></div>
   </section>
 
   <!-- Màn 2: Danh sách HS + nhập kết quả -->
   <section id="nhap" hidden>
-    <h2 id="tieuDeNhap"></h2>
-    <p id="moTaNhap" class="muted"></p>
-    <table id="bangHS"></table>
-    <div class="actions">
-      <button id="btnQuayLai" class="ghost">← Quay lại bản đồ</button>
-      <button id="btnLuu">💾 Lưu kết quả</button>
+    <div class="entry-head">
+      <button id="btnQuayLai" class="btn ghost">← Bản đồ</button>
+      <div class="entry-title">
+        <h2 id="tieuDeNhap"></h2>
+        <p id="moTaNhap"></p>
+      </div>
+      <div class="progress-pill" id="tienDo"></div>
     </div>
+    <div class="note">Nhập điểm lần này vào các ô trống (0–10). Ô chuyển <b class="ok">xanh</b> khi đạt từ 5 trở lên, <b class="bad">đỏ</b> khi vẫn dưới 5. Môn đã đạt lần trước không phải khảo sát lại.</div>
+    <div id="bangHS" class="students"></div>
   </section>
-  <div id="thongBao"></div>
 </main>
+
+<div id="thanhLuu" class="savebar" hidden>
+  <span id="tomTatLuu"></span>
+  <button id="btnLuu" class="btn primary">💾 Lưu kết quả</button>
+</div>
+<div id="thongBao" class="toast" role="status" aria-live="polite"></div>
+
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
