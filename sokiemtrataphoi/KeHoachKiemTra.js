@@ -63,10 +63,10 @@
     st.id = "khkt-style";
     st.textContent = `
       .khkt-layout { font-family: "Times New Roman", serif; width: 100%; box-sizing: border-box; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
-      .khkt-header { background:#fff; padding:10px 14px; border-radius:6px; border-top:3px solid #1e3a8a; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:8px; text-align:center; }
-      .khkt-title { font-size:22px; font-weight:900; color:#1e3a8a; text-transform:uppercase; margin:0 0 4px; letter-spacing:.8px; }
+      .khkt-header { background:#fff; padding:6px 12px; border-radius:6px; border-top:3px solid #1e3a8a; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:8px; text-align:center; }
+      .khkt-title { font-size:19px; font-weight:900; color:#1e3a8a; text-transform:uppercase; margin:0 0 2px; letter-spacing:.8px; }
       .khkt-sub { font-size:14px; color:#475569; }
-      .khkt-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#fff; padding:10px 14px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:8px; font-size:15px; }
+      .khkt-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#fff; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:6px; font-size:14px; }
       .khkt-bar label { font-weight:bold; color:#1e3a8a; margin:0; }
       .khkt-bar select, .khkt-bar input[type=number] { height:32px; border:1px solid #64748b; border-radius:4px; padding:0 8px; font-family:inherit; font-size:14px; }
       .khkt-btn { height:32px; padding:0 14px; border:none; border-radius:4px; color:#fff; font-weight:bold; font-family:inherit; font-size:14px; cursor:pointer; }
@@ -74,22 +74,25 @@
       .khkt-btn:disabled { opacity:.6; cursor:not-allowed; }
       .khkt-msg { background:#fff; border:1px dashed #94a3b8; border-radius:6px; padding:18px; text-align:center; color:#475569; font-size:15px; }
       .khkt-msg.khkt-err { color:#b91c1c; border-color:#b91c1c; font-weight:bold; }
-      .khkt-cards { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
-      .khkt-card { flex:1 1 150px; background:#fff; border:1px solid #cbd5e1; border-left:4px solid #1e3a8a; border-radius:6px; padding:8px 12px; }
-      .khkt-card b { display:block; font-size:22px; color:#1e3a8a; }
+      .khkt-cards { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+      .khkt-card { flex:0 0 auto; display:flex; align-items:baseline; gap:8px; background:#fff; border:1px solid #cbd5e1; border-left:4px solid #1e3a8a; border-radius:6px; padding:3px 12px; }
+      .khkt-card b { font-size:17px; color:#1e3a8a; }
       .khkt-card span { font-size:13px; color:#475569; }
       .khkt-card.red { border-left-color:#b91c1c; } .khkt-card.red b { color:#b91c1c; }
       .khkt-card.amber { border-left-color:#d97706; } .khkt-card.amber b { color:#d97706; }
-      .khkt-to { background:#fff; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px; overflow:hidden; }
-      .khkt-to-head { background:#1e3a8a; color:#fff; padding:8px 14px; font-weight:bold; font-size:16px; text-transform:uppercase; }
-      .khkt-to-body { padding:10px 12px; }
-      .khkt-warn { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:4px; padding:6px 10px; margin-bottom:8px; font-size:14px; }
-      .khkt-ok { background:#dcfce7; border:1px solid #16a34a; color:#166534; border-radius:4px; padding:6px 10px; margin-bottom:8px; font-size:14px; }
-      .khkt-table { width:100%; border-collapse:collapse; font-size:14px; margin-bottom:10px; }
-      .khkt-table th { background:#dbeafe; color:#1e3a8a; border:1px solid #94a3b8; padding:6px; text-align:center; }
-      .khkt-table td { border:1px solid #cbd5e1; padding:5px 8px; vertical-align:top; }
+      .khkt-to { background:#fff; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:8px; overflow:hidden; }
+      .khkt-to-head { background:#1e3a8a; color:#fff; padding:4px 12px; font-weight:bold; font-size:14px; text-transform:uppercase; }
+      .khkt-to-head small { font-weight:normal; text-transform:none; opacity:.85; font-size:13px; margin-left:8px; }
+      .khkt-to-body { padding:6px 8px; }
+      .khkt-warn { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:4px; padding:3px 10px; margin-bottom:6px; font-size:13px; }
+      .khkt-ok { background:#dcfce7; border:1px solid #16a34a; color:#166534; border-radius:4px; padding:3px 10px; margin-bottom:6px; font-size:13px; }
+      .khkt-table { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:6px; }
+      .khkt-table.khkt-ct { width:auto; max-width:none; } .khkt-ct th, .khkt-ct td { white-space:nowrap; }
+      .khkt-table .w1 { width:1%; white-space:nowrap; }
+      .khkt-table th { background:#dbeafe; color:#1e3a8a; border:1px solid #94a3b8; padding:2px 6px; text-align:center; }
+      .khkt-table td { border:1px solid #cbd5e1; padding:2px 6px; vertical-align:middle; line-height:1.3; }
       .khkt-table td.c { text-align:center; }
-      .khkt-h { font-weight:bold; color:#1e3a8a; margin:8px 0 4px; font-size:15px; text-transform:uppercase; }
+      .khkt-h { font-weight:bold; color:#1e3a8a; margin:6px 0 3px; font-size:14px; text-transform:uppercase; }
       .khkt-tag { display:inline-block; border-radius:8px; padding:0 5px; font-size:10px; font-weight:normal; line-height:15px; color:#fff; margin:0 0 0 3px; white-space:nowrap; vertical-align:middle; }
       .khkt-tag.ktl { background:#b91c1c; } .khkt-tag.chua { background:#d97706; } .khkt-tag.it { background:#2563eb; } .khkt-tag.nhieu { background:#15803d; }
       .khkt-name { display:inline-block; margin:1px 4px 1px 0; padding:1px 5px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; font-size:13px; }
@@ -388,7 +391,7 @@
 
       h += `<div class="khkt-to"><div class="khkt-to-head">${esc(r.to.ten)} (${esc(r.to.ma)}) - Năm học ${y0} - ${y0 + 1}</div><div class="khkt-to-body">`;
       if (!n) {
-        h += `<div class="khkt-msg">Tổ này chưa có người nào được chọn tổ tại tab Cấp quyền truy cập.</div></div></div>`;
+        h = h.slice(0, h.lastIndexOf('<div class="khkt-to">')) + `<div class="khkt-to"><div class="khkt-to-head">${esc(r.to.ten)} (${esc(r.to.ma)})<small>Chưa có người nào được chọn tổ ở tab Cấp quyền truy cập</small></div></div>`;
         return;
       }
       h += `<div class="khkt-cards">
@@ -408,14 +411,14 @@
       // Lịch theo tháng
       if (r.thangs.length) {
         h += `<div class="khkt-h">Lịch kiểm tra theo tháng</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
-          <th style="width:110px;">Tháng</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
+          <th class="w1">Tháng</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
         r.thangs.forEach(function (t, i) {
           const cel = function (loai) {
             const ds = r.lich[loai][i];
             if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
             return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}</span>`; }).join("");
           };
-          h += `<tr><td class="c"><b>${esc(tenThang(t))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
+          h += `<tr><td class="c w1"><b>${esc(tenThang(t))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         });
         h += `</tbody></table></div>`;
       }
@@ -426,14 +429,14 @@
       if (mIdx >= 0) {
         const tChon = r.thangs[mIdx];
         h += `<div class="khkt-h">Chi tiết ${esc(tenThang(tChon))} - chia ${SO_TUAN} tuần từ thứ Hai đầu tiên của tháng</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
-          <th style="width:190px;">Tuần</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
+          <th class="w1">Tuần</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
         for (let w = 0; w < SO_TUAN; w++) {
           const cel = function (loai) {
             const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
             if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
             return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}</span>`; }).join("");
           };
-          h += `<tr><td class="c"><b>${esc(khoangTuan(tChon, w))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
+          h += `<tr><td class="c w1"><b>${esc(khoangTuan(tChon, w))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         }
         h += `</tbody></table></div>`;
       }
@@ -443,15 +446,17 @@
         const ra = Math.min(RANK[a.DG.nhom], RANK[a.KS.nhom]), rb = Math.min(RANK[b.DG.nhom], RANK[b.KS.nhom]);
         return ra !== rb ? ra - rb : a.ten.localeCompare(b.ten, "vi");
       });
-      h += `<div class="khkt-h">Chi tiết từng người (đã kiểm tra trong năm học)</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
+      h += `<div class="khkt-h">Chi tiết từng người (đã kiểm tra trong năm học)</div><div class="khkt-scroll"><table class="khkt-table khkt-ct"><thead><tr>
         <th rowspan="2">STT</th><th rowspan="2">Họ và tên</th>
         <th colspan="4">Dự giờ</th><th colspan="4">Khảo sát</th></tr><tr>
-        <th>Số lần</th><th>Xếp loại gần nhất</th><th>Mức ưu tiên</th><th>Dự kiến</th>
-        <th>Số lần</th><th>Xếp loại gần nhất</th><th>Mức ưu tiên</th><th>Dự kiến</th></tr></thead><tbody>`;
+        <th>Lần</th><th>XL gần nhất</th><th>Ghi chú</th><th>Dự kiến</th>
+        <th>Lần</th><th>XL gần nhất</th><th>Ghi chú</th><th>Dự kiến</th></tr></thead><tbody>`;
       sapXep.forEach(function (p, i) {
         const o = function (loai) {
           const x = p[loai];
-          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom, loai) || "—"}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) + "<br><small>Tuần " + (x.tuan + 1) + "</small>" : "—"}</td>`;
+          const xl = x.cuoiNgay ? esc(x.cuoiXL || "") + ` <small style="color:#64748b;">${dinhDangNgay(x.cuoiNgay)}</small>` : "";
+          const dk = x.thang ? "T" + (x.thang.getMonth() + 1) + "/" + x.thang.getFullYear() + " - Tuần " + (x.tuan + 1) : "—";
+          return `<td class="c">${x.so}</td><td class="c">${xl}</td><td class="c">${tag(x.nhom, loai) || "—"}</td><td class="c">${dk}</td>`;
         };
         h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
       });
