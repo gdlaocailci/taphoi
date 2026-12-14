@@ -164,8 +164,8 @@ function hienManNhap(ban, d) {
     $('bangHS').innerHTML = Array(6).fill('<div class="row skeleton"></div>').join('');
     return;
   }
-  // Chỉ hiện các môn có ít nhất một HS dưới 5
-  const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.monYeu.includes(m)));
+  // Hiện các môn mà nhóm HS này có điểm lần trước (môn dưới 5: bắt buộc; môn đã đạt: tuỳ chọn, kiểm tra tính bền vững)
+  const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
   $('bangHS').innerHTML = `<table class="entry-tbl">
     <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => '<col class="c-prev"><col class="c-in">').join('')}</colgroup>
     <thead>
@@ -175,10 +175,14 @@ function hienManNhap(ban, d) {
     <tbody>${d.hocSinh.map((h, i) => `<tr>
       <td class="stt">${h.stt}</td>
       <td class="name">${esc(h.hoTen)}</td>
-      ${mon.map(m => h.monYeu.includes(m)
-        ? `<td class="prev-td" data-mon="${esc(m)}"><span class="prev">${fmt(h.diemTruoc[m])}</span></td>
-           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}" placeholder="Điểm" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`
-        : `<td colspan="2" class="pass-td" data-mon="${esc(m)}"><span class="okchip">Đạt ${fmt(h.diemTruoc[m])} · không khảo sát lại</span></td>`).join('')}
+      ${mon.map(m => {
+        const v = h.diemTruoc[m];
+        if (v === null || v === undefined) return `<td colspan="2" class="none-td" data-mon="${esc(m)}">–</td>`;
+        const yeu = h.monYeu.includes(m);
+        return `<td class="prev-td ${yeu ? '' : 'pass'}" data-mon="${esc(m)}"><span class="prev">${fmt(v)}</span></td>
+           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}"
+             class="${yeu ? 'req' : 'opt'}" placeholder="${yeu ? 'Điểm' : 'Tùy chọn'}" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
+      }).join('')}
     </tr>`).join('')}</tbody></table>`;
   const inputs = [...$('bangHS').querySelectorAll('input')];
   inputs.forEach((inp, k) => {
@@ -198,10 +202,15 @@ function danhGiaO(inp) {
 }
 function capNhatTienDo() {
   const inputs = [...$('bangHS').querySelectorAll('input')];
-  const da = inputs.filter(x => x.value.trim() !== '').length;
-  const dat = inputs.filter(x => x.classList.contains('up')).length;
-  $('tienDo').innerHTML = `<b>${da}</b>/${inputs.length} ô đã nhập`;
-  $('tomTatLuu').innerHTML = `Đã nhập <b>${da}/${inputs.length}</b> · <span class="ok">${dat} đạt</span> · <span class="bad">${da - dat - inputs.filter(x => x.classList.contains('invalid')).length} còn dưới 5</span>`;
+  const batBuoc = inputs.filter(x => x.classList.contains('req'));
+  const tuyChon = inputs.filter(x => x.classList.contains('opt') && x.value.trim() !== '');
+  const da = batBuoc.filter(x => x.value.trim() !== '').length;
+  const dat = batBuoc.filter(x => x.classList.contains('up')).length;
+  const duoi = batBuoc.filter(x => x.classList.contains('down')).length;
+  const tutLai = tuyChon.filter(x => x.classList.contains('down')).length;
+  $('tienDo').innerHTML = `<b>${da}</b>/${batBuoc.length} môn dưới 5 đã nhập`;
+  $('tomTatLuu').innerHTML = `Môn dưới 5: <b>${da}/${batBuoc.length}</b> · <span class="ok">${dat} đạt</span> · <span class="bad">${duoi} còn dưới 5</span>`
+    + (tuyChon.length ? ` · Bền vững: <b>${tuyChon.length}</b> ô${tutLai ? ` (<span class="bad">${tutLai} tụt dưới 5</span>)` : ''}` : '');
 }
 
 function veBanDo(tuPopstate) {
@@ -215,8 +224,8 @@ async function luu() {
   const inputs = [...$('bangHS').querySelectorAll('input')];
   const sai = inputs.filter(x => x.classList.contains('invalid'));
   if (sai.length) { sai[0].focus(); bao('Có điểm không hợp lệ (phải từ 0 đến 10).', 'err'); return; }
-  const thieu = inputs.filter(x => x.value.trim() === '');
-  if (thieu.length && !confirm(`Còn ${thieu.length} ô chưa nhập. Vẫn lưu?`)) return;
+  const thieu = inputs.filter(x => x.classList.contains('req') && x.value.trim() === '');
+  if (thieu.length && !confirm(`Còn ${thieu.length} ô môn dưới 5 chưa nhập. Vẫn lưu?`)) return;
   const ketQua = d.hocSinh.map((h, i) => ({
     stt: h.stt, hoTen: h.hoTen,
     diem: Object.fromEntries(inputs.filter(x => +x.dataset.i === i && x.value.trim() !== '')

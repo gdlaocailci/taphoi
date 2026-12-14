@@ -292,3 +292,17 @@ body.entry .tabs{display:none}
   .entry-tbl tbody td.prev-td,.entry-tbl tbody td.pass-td{background:transparent!important}
   .entry-tbl tbody td.pass-td .okchip{background:var(--green-bg);padding:4px 10px;border-radius:999px}
 }
+
+/* Môn đã đạt: ô nhập tuỳ chọn (kiểm tra tính bền vững) */
+.entry-tbl td.prev-td.pass{background:#f0fdf4!important}
+.entry-tbl td.prev-td.pass .prev{color:var(--green);font-weight:600}
+.entry-tbl td.in-td input.req{border:2px solid #93c5fd}
+.entry-tbl td.in-td input.opt{border-style:dashed;background:#fafafa}
+.entry-tbl td.in-td input.opt::placeholder{font-size:.8rem;color:#94a3b8}
+.entry-tbl td.none-td{color:var(--gray)}
+@media (max-width:720px){
+  .entry-tbl tbody td.none-td{grid-column:1/-1;display:flex;justify-content:space-between}
+  .entry-tbl td.none-td::before{content:attr(data-mon);color:var(--muted);font-size:.88rem}
+  .entry-tbl tbody td.prev-td.pass .prev{background:var(--green-bg)}
+}
+@media (max-width:720px){.entry-tbl tbody td.prev-td.pass{background:transparent!important}}
