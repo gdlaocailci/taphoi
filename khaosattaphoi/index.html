@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khảo sát lại học sinh yếu</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🎯 Khảo sát lại học sinh yếu theo tháng</h1>
+  <div class="filters">
+    <select id="namHoc"></select>
+    <select id="thang"></select>
+    <input id="nguoiNhap" placeholder="Họ tên người nhập">
+    <button id="btnTai">Lập bản đồ</button>
+  </div>
+</header>
+
+<main>
+  <!-- Màn 1: Bản đồ khảo sát -->
+  <section id="banDo">
+    <div class="legend">
+      <span class="tag CAN_KHAO_SAT">Cần khảo sát lại</span>
+      <span class="tag HET_LUOT">Đã đủ 3 lần/tháng</span>
+      <span class="tag DAT">Không có HS dưới 5</span>
+      <span class="tag CHUA_CO_DU_LIEU">Chưa có dữ liệu</span>
+    </div>
+    <div id="luoiLop" class="grid"></div>
+  </section>
+
+  <!-- Màn 2: Danh sách HS + nhập kết quả -->
+  <section id="nhap" hidden>
+    <h2 id="tieuDeNhap"></h2>
+    <p id="moTaNhap" class="muted"></p>
+    <table id="bangHS"></table>
+    <div class="actions">
+      <button id="btnQuayLai" class="ghost">← Quay lại bản đồ</button>
+      <button id="btnLuu">💾 Lưu kết quả</button>
+    </div>
+  </section>
+  <div id="thongBao"></div>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
