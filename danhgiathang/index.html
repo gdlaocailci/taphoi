@@ -672,8 +672,8 @@ th.cot-thang-hien-tai-th { background-color: #ffc107 !important; color: #000 !im
     @media screen and (min-width: 769px) {
       #bo-cuc-he-thong { height: 100vh; } /* .k-ngoai (overflow-y:auto) tự cuộn khi nội dung dài, không bị lấp đáy */
     }
-    #khuBaoCao, #khuNghi, #khuYkien, #khuYkienGiamSat { padding-top: 6px !important; padding-bottom: 6px !important; }
-    #khuBaoCao .card-header, #khuNghi .card-header, #khuYkien .card-header { padding-top: 6px !important; padding-bottom: 6px !important; }
+    #khuTongHop, #khuBaoCao, #khuNghi, #khuYkien, #khuYkienGiamSat { padding-top: 6px !important; padding-bottom: 6px !important; }
+    #khuTongHop .card-header, #khuBaoCao .card-header, #khuNghi .card-header, #khuYkien .card-header { padding-top: 6px !important; padding-bottom: 6px !important; }
   </style>
     <!-- PWA: cài như ứng dụng trên điện thoại/máy tính -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -2830,7 +2830,7 @@ $(document).on('click', '#tabNhacBaoCao', () => {
     document.addEventListener('shown.bs.tab', window.pgvCanBangVuaManHinh);
     if ('ResizeObserver' in window) {
       var ro = new ResizeObserver(window.pgvCanBangVuaManHinh);
-      ['khuBaoCao', 'khuNghi', 'khuYkien', 'khuYkienGiamSat'].forEach(function(id) {
+      ['khuTongHop', 'khuBaoCao', 'khuNghi', 'khuYkien', 'khuYkienGiamSat'].forEach(function(id) {
         var p = document.getElementById(id); if (p) ro.observe(p);
       });
     }
