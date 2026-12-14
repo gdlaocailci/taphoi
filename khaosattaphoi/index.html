@@ -47,7 +47,13 @@
   <!-- Màn 1: Bản đồ khảo sát -->
   <section id="banDo">
     <div id="tongQuan" class="stats"></div>
-    <div id="boLoc" class="chips"></div>
+    <div class="map-toolbar">
+      <div id="boLoc" class="chips"></div>
+      <div class="dl-group">
+        <button id="btnTaiTatCa" class="btn ghost">⬇ Tải DS cần khảo sát (Excel)</button>
+        <button id="btnInTatCa" class="btn ghost">🖨 In tất cả</button>
+      </div>
+    </div>
     <div id="luoiLop" class="grid"></div>
   </section>
 
@@ -58,6 +64,10 @@
       <div class="entry-title">
         <h2 id="tieuDeNhap"></h2>
         <p id="moTaNhap"></p>
+      </div>
+      <div class="dl-group">
+        <button id="btnTaiLop" class="btn ghost">⬇ Tải Excel</button>
+        <button id="btnInLop" class="btn ghost">🖨 In / PDF</button>
       </div>
       <div class="progress-pill" id="tienDo"></div>
     </div>
@@ -103,5 +113,6 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="thongke.js"></script>
+<script src="taids.js"></script>
 </body>
 </html>
