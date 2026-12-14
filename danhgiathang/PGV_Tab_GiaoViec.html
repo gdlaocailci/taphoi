@@ -18,6 +18,8 @@
   #khuGvChinh .hopDau { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; border-bottom: 2px solid #0d6efd; padding-bottom: 5px; background-color: #f8f9fa; padding: 10px; border-radius: 4px; }
   #khuGvChinh .tDe { font-weight: bold; font-size: 20px; color: #dc3545; text-transform: uppercase; margin: 0; }
   #khuGvChinh .hopLoc { display: flex; gap: 10px; align-items: center; }
+  /* Đang tải khi mở tab: chỉ khóa thao tác trong phiếu, không che cả trang */
+  #khuGvChinh.gv-dang-tai .hopLoc, #khuGvChinh.gv-dang-tai .hopBang { pointer-events: none; opacity: .6; }
   #khuGvChinh .nhapTuyChinh { font-size: 16px; font-weight: bold; color: #0d6efd; border: 1px solid #ced4da; padding: 4px 10px; border-radius: 4px; height: 34px; }
   /* Không để chữ bị lấp: nút/ô không co lại, nút không xuống dòng, ô chọn chừa chỗ cho mũi tên */
   #khuGvChinh .hopDau { flex-wrap: wrap; gap: 6px 12px; }
@@ -583,7 +585,15 @@
             mh.style.display = 'flex'; 
         } else { 
             mh.style.display = 'none'; 
+            gvDangTaiTrongTab(false);
         } 
+    }
+
+    // Tải dữ liệu khi mở tab: KHÔNG che cả trang; chỉ khóa thao tác trong phiếu giao việc và báo nhỏ trong tab
+    function gvDangTaiTrongTab(bat, tbt) {
+        const khu = document.getElementById('khuGvChinh');
+        if (khu) khu.classList.toggle('gv-dang-tai', !!bat);
+        if (typeof window.pgvBaoTaiTab === 'function') window.pgvBaoTaiTab('khuGiaoViecChinh', !!bat, tbt);
     }
     
     // Hàm hiển thị Modal UI thay vì toast
@@ -655,7 +665,7 @@
     }
 
 function gvTaiCanb() { 
-        gvDatTai(true, "Đang tải danh sách nhân sự..."); 
+        gvDangTaiTrongTab(true, "Đang tải danh sách nhân sự..."); 
         if (typeof khachApi === 'undefined' || !khachApi.gvLaydsCanb) {
             gvTbaoNhanh('loi', "Lỗi: API không khả dụng. Vui lòng kiểm tra kết nối.");
             gvDatTai(false);
@@ -952,7 +962,7 @@ function gvTaiCanb() {
     }
 
     function gvLaydlGoc() { 
-        gvDatTai(true, "✨ Đang cập nhật nhiệm vụ mới ✨"); 
+        gvDangTaiTrongTab(true, "Đang cập nhật nhiệm vụ..."); 
         if (typeof khachApi === 'undefined' || !khachApi.gvLaydlBdau) {
             gvTbaoNhanh('loi', "Lỗi: API không khả dụng. Vui lòng kiểm tra kết nối.");
             gvDatTai(false);
