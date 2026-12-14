@@ -246,7 +246,13 @@
     };
     var nhanCanBo = function (cb) { return (cb.tenn || cb.ttrg) + ' (' + cb.ttrg + ')'; };
 
+    // [TĂNG TỐC] Dùng lại danh sách cán bộ index.html đã tải lúc đăng nhập (window.PGV_DS_CANBO)
+    function napDsCanBo(ds) {
+      dsCanBo = (Array.isArray(ds) ? ds : []).filter(function (cb) { return cb && cb.ttrg; });
+    }
+
     function veGoiY() {
+      if (!dsCanBo.length && Array.isArray(window.PGV_DS_CANBO)) napDsCanBo(window.PGV_DS_CANBO);
       var tu = boDau($('#cnTimCanBo').val());
       var hop = $('#cnDsGoiY').empty();
       var kq = dsCanBo.filter(function (cb) { return !tu || boDau(cb.tenn).indexOf(tu) >= 0 || boDau(cb.ttrg).indexOf(tu) >= 0; });
@@ -295,7 +301,7 @@
     function goi(hdong, tdtai, khiTcong) {
       if (!window.khachApi) { bao('loi', 'Hệ thống chưa sẵn sàng, vui lòng tải lại trang.'); return; }
       dangTai(true);
-      window.khachApi.yeucauApi(hdong, tdtai, function (kq) { dangTai(false); khiTcong(kq); },
+      window.khachApi.yeucauApi(hdong, Object.assign({ __uuTien: true }, tdtai), function (kq) { dangTai(false); khiTcong(kq); },
         function (loi) { dangTai(false); bao('loi', (loi && loi.message) ? loi.message : String(loi)); });
     }
 
@@ -348,9 +354,10 @@
       if (!window.PGV_SHOW_GIAOVIEC) { $('#khungChamNghi').hide(); return; }
       $('#khungChamNghi').show();
       if (daTaiDsCanBo || !window.khachApi) return;
+      if (Array.isArray(window.PGV_DS_CANBO) && window.PGV_DS_CANBO.length) { napDsCanBo(window.PGV_DS_CANBO); daTaiDsCanBo = true; return; }
       daTaiDsCanBo = true;
       window.khachApi.yeucauApi('gvlaydscanb', {}, function (ds) {
-        dsCanBo = (Array.isArray(ds) ? ds : []).filter(function (cb) { return cb && cb.ttrg; });
+        napDsCanBo(ds);
       }, function (loi) { daTaiDsCanBo = false; console.warn('Chấm nghỉ - tải danh sách cán bộ:', loi); });
     };
 
@@ -362,7 +369,7 @@
       dlHienTai = null;
       $('#cnThongTin').text('');
       $('#bangChamNghi tbody').html('<tr><td colspan="7" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm me-1"></span> Đang lấy danh sách nghỉ...</td></tr>');
-      window.khachApi.yeucauApi('laydlnghicanhan', { ttrg: ttrg }, function (dl) {
+      window.khachApi.yeucauApi('laydlnghicanhan', { ttrg: ttrg, __uuTien: true }, function (dl) {
         if (lan === lanTai) veDs(dl); // bỏ qua kết quả cũ nếu đã chọn người khác
       }, function (loi) {
         if (lan !== lanTai) return;
