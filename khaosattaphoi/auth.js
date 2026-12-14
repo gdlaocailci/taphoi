@@ -120,7 +120,7 @@ function apDungQuyen() {
     if (!laQT && typeof TK === 'object' && TK.tab === 'tabQuyen') chuyenTab('tabKhaoSat');
   }
   document.body.classList.toggle('khoa-nhap', !ok);
-  document.querySelectorAll('#bangHS input').forEach(i => i.disabled = !ok);
+  document.querySelectorAll('#bangHS input[data-mon]').forEach(i => i.disabled = !ok || !!i.closest('tr.bo'));
   const btn = $('btnLuu');
   if (btn && !btn.classList.contains('busy')) {
     btn.disabled = !ok;

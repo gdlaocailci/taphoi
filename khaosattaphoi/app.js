@@ -155,7 +155,8 @@ async function moLop(lop, card) {
 function hienManNhap(ban, d) {
   state.lop = d;
   $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${$('thang').value} · ${ban.lanTiepTheo}`;
-  $('moTaNhap').textContent = `So với ${ban.dotTruoc.thang} · ${ban.dotTruoc.lan} — ${ban.soYeu} học sinh cần khảo sát lại`;
+  $('moTaNhap').textContent = `So với ${ban.dotTruoc.thang} · ${ban.dotTruoc.lan} — ${ban.soYeu} học sinh có môn dưới 5`
+    + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
   if ($('nhap').hidden) history.pushState({ nhap: 1 }, '');
   $('banDo').hidden = true; $('nhap').hidden = false; $('thanhLuu').hidden = !d;
   document.body.classList.add('entry');
@@ -167,15 +168,21 @@ function hienManNhap(ban, d) {
   }
   // Hiện các môn mà nhóm HS này có điểm lần trước (môn dưới 5: bắt buộc; môn đã đạt: tuỳ chọn, kiểm tra tính bền vững)
   const mon = (state.dm.monKS || state.dm.mon).filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
-  $('bangHS').innerHTML = `<table class="entry-tbl">
+  $('bangHS').innerHTML = `<div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
+      <button class="btn ghost small" data-chon="yeu">Chỉ HS có môn dưới 5</button>
+      <button class="btn ghost small" data-chon="tat">Chọn tất cả</button>
+      <button class="btn ghost small" data-chon="bo">Bỏ chọn</button>
+      <span id="chonTomTat" class="chon-tt"></span></div>
+    <table class="entry-tbl">
     <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => '<col class="c-prev"><col class="c-in">').join('')}</colgroup>
     <thead>
-      <tr><th rowspan="2">STT</th><th rowspan="2" class="left">Họ và tên</th>${mon.map(m => `<th colspan="2" class="grp">${esc(m)}</th>`).join('')}</tr>
+      <tr><th rowspan="2">STT</th><th rowspan="2" class="left">Họ và tên <small>(tích chọn để khảo sát lại)</small></th>${mon.map(m => `<th colspan="2" class="grp">${esc(m)}</th>`).join('')}</tr>
       <tr>${mon.map(() => '<th class="subh">Lần trước</th><th class="subh">Lần này</th>').join('')}</tr>
     </thead>
-    <tbody>${d.hocSinh.map((h, i) => `<tr>
+    <tbody>${d.hocSinh.map((h, i) => `<tr data-i="${i}">
       <td class="stt">${i + 1}</td>
-      <td class="name">${esc(h.hoTen)}</td>
+      <td class="name"><label class="chon-o"><input type="checkbox" class="chon-hs" aria-label="Chọn ${esc(h.hoTen)}">
+        <span>${esc(h.hoTen)}</span>${h.monYeu && h.monYeu.length ? '' : ' <em class="tag-dat">đã đạt</em>'}</label></td>
       ${mon.map(m => {
         const v = h.diemTruoc[m];
         if (v === null || v === undefined) return `<td colspan="2" class="none-td" data-mon="${esc(m)}">–</td>`;
@@ -185,13 +192,52 @@ function hienManNhap(ban, d) {
              class="${yeu ? 'req' : 'opt'}" placeholder="${yeu ? 'Điểm' : 'Tùy chọn'}" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
       }).join('')}
     </tr>`).join('')}</tbody></table>`;
-  const inputs = [...$('bangHS').querySelectorAll('input')];
+  const inputs = [...$('bangHS').querySelectorAll('input[data-mon]')];
   inputs.forEach((inp, k) => {
     inp.oninput = () => { danhGiaO(inp); capNhatTienDo(); };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); (inputs[k + 1] || $('btnLuu')).focus(); } };
   });
-  capNhatTienDo();
+  $('bangHS').querySelectorAll('.chon-hs').forEach(cb => cb.onchange = () => {
+    const h = d.hocSinh[+cb.closest('tr').dataset.i], c = boChon(d);
+    cb.checked ? c.add(h.hoTen) : c.delete(h.hoTen);
+    apDungChon();
+  });
+  $('bangHS').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
+  apDungChon();
   if (typeof apDungQuyen === 'function') apDungQuyen();
+}
+
+/* ===== Chọn đối tượng khảo sát lại =====
+ * Máy chủ gửi toàn bộ lớp; mặc định chọn các em có môn dưới 5. Lựa chọn được nhớ theo năm học|tháng|lớp. */
+state.chon = {};
+const khoaChon = d => khoaDot() + '|' + d.lop + '|' + d.lanTiepTheo;
+function boChon(d) {
+  const k = khoaChon(d);
+  if (!state.chon[k]) state.chon[k] = new Set(d.hocSinh.filter(h => !h.monYeu || h.monYeu.length).map(h => h.hoTen));
+  return state.chon[k];
+}
+const hsDaChon = d => { const c = boChon(d); return d.hocSinh.filter(h => c.has(h.hoTen)); };
+/** Ô điểm của các em đang được chọn */
+const oNhap = () => [...$('bangHS').querySelectorAll('tr:not(.bo) input[data-mon]')];
+function apDungChon() {
+  const d = state.lop; if (!d) return;
+  const c = boChon(d);
+  const coQ = typeof coQuyen !== 'function' || coQuyen();
+  $('bangHS').querySelectorAll('tbody tr').forEach(tr => {
+    const h = d.hocSinh[+tr.dataset.i], chon = c.has(h.hoTen);
+    tr.classList.toggle('bo', !chon);
+    tr.querySelector('.chon-hs').checked = chon;
+    tr.querySelectorAll('input[data-mon]').forEach(i => i.disabled = !chon || !coQ);
+  });
+  const yeu = d.hocSinh.filter(h => h.monYeu && h.monYeu.length).length;
+  $('chonTomTat').innerHTML = `Đã chọn <b>${c.size}</b>/${d.hocSinh.length} em (${yeu} em có môn dưới 5)`;
+  capNhatTienDo();
+}
+function chonNhanh(kieu) {
+  const d = state.lop, c = boChon(d);
+  c.clear();
+  d.hocSinh.forEach(h => { if (kieu === 'tat' || (kieu === 'yeu' && h.monYeu && h.monYeu.length)) c.add(h.hoTen); });
+  apDungChon();
 }
 
 const docDiem = s => { const v = parseFloat(String(s).replace(',', '.')); return isNaN(v) ? null : v; };
@@ -207,7 +253,7 @@ function danhGiaO(inp) {
   }
 }
 function capNhatTienDo() {
-  const inputs = [...$('bangHS').querySelectorAll('input')];
+  const inputs = oNhap();
   const batBuoc = inputs.filter(x => x.classList.contains('req'));
   const tuyChon = inputs.filter(x => x.classList.contains('opt') && x.value.trim() !== '');
   const da = batBuoc.filter(x => x.value.trim() !== '').length;
@@ -230,11 +276,12 @@ function veBanDo(tuPopstate) {
 async function luu() {
   if (typeof coQuyen === 'function' && !coQuyen()) { apDungQuyen(); bao('Cần đăng nhập bằng tài khoản được cấp quyền để lưu điểm.', 'err'); return; }
   const d = state.lop;
-  const inputs = [...$('bangHS').querySelectorAll('input')];
+  const inputs = oNhap();
   const sai = inputs.filter(x => x.classList.contains('invalid'));
   if (sai.length) { sai[0].focus(); bao('Có điểm không hợp lệ (phải từ 0 đến 10).', 'err'); return; }
   // Chỉ lấy ô có nhập VÀ khác điểm hiện tại; HS không có ô nào thay đổi thì bỏ qua
   const doi = x => x.value.trim() !== '' && !x.classList.contains('same');
+  if (!boChon(d).size) { bao('Chưa chọn học sinh nào để khảo sát lại.', 'warn'); return; }
   const ketQua = d.hocSinh.map((h, i) => ({
     stt: h.stt, hoTen: h.hoTen,
     diem: Object.fromEntries(inputs.filter(x => +x.dataset.i === i && doi(x)).map(x => [x.dataset.mon, String(docDiem(x.value))]))
@@ -246,7 +293,7 @@ async function luu() {
   const soO = ketQua.reduce((s, h) => s + Object.keys(h.diem).length, 0);
   const khongDoi = inputs.filter(x => x.classList.contains('same')).length;
   const thieu = inputs.filter(x => x.classList.contains('req') && x.value.trim() === '').length;
-  const boQua = d.hocSinh.length - ketQua.length;
+  const boQua = boChon(d).size - ketQua.length;
   if (!confirm(`Sẽ lưu ${ketQua.length} học sinh có thay đổi (${soO} điểm).`
     + (boQua ? `\nBỏ qua ${boQua} học sinh không nhập hoặc không đổi điểm.` : '')
     + (khongDoi ? `\n${khongDoi} ô trùng điểm cũ sẽ không ghi.` : '')
