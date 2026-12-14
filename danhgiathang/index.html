@@ -1573,7 +1573,7 @@ function taiDsTrang() {
             tho.forEach(m => { 
                 let dtb = gr.thangs[m], chuh = '-'; 
                 if (dtb && (dtb.gtri > 0 || (dtb.gtri !== "" && dtb.gtri != null))) { 
-                    let gc = (dtb.gchu) ? ` <span class="text-muted small fst-italic">(${window.pgvEsc(dtb.gchu)})</span>` : ""; 
+                    let gc = (dtb.gchu) ? ` <span class="text-muted small fst-italic">(${window.pgvEsc(String(dtb.gchu).replace(/\s*\n+\s*/g, "; "))})</span>` : ""; // [CHẤM NGHỈ 2026-12] mỗi lần nghỉ một dòng -> nối bằng "; " 
                     chuh = `<div class="voBocYk"><div class="ndYk text-center"><span class="fw-bold text-danger">${window.pgvEsc(dtb.gtri)}</span>${gc}</div></div>`; 
                 } 
                 dr += `<td class="p-1 align-middle">${chuh}</td>`; 

@@ -478,8 +478,8 @@
 
         <div class="d-flex align-items-center mb-2 px-2 py-1 gap-2 flex-wrap" style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; min-height: 42px;">
              <div class="d-flex align-items-center justify-content-start px-3" style="flex: 1;">
-                 <span class="nhanNhiemVu me-2 text-nowrap">Số ngày nghỉ:</span><input type="number" id="nhapSngayNghi" class="nhapTuyChinh text-center me-2" style="width: 45px; font-weight: bold;" placeholder="0">
-                 <textarea id="nhapLdoNghi" class="form-control me-3" placeholder="Nhập lý do..." style="height: 30px; min-height: 30px; font-size: 13px; border-radius: 4px; width: 300px; resize: none; overflow: hidden; white-space: pre-wrap; padding: 4px 8px;" oninput="gdang(this)" onfocus="gdang(this)" onblur="cgon(this, '30px')"></textarea>
+                 <span class="nhanNhiemVu me-2 text-nowrap">Số buổi nghỉ:</span><input type="number" id="nhapSngayNghi" class="nhapTuyChinh text-center me-2" style="width: 45px; font-weight: bold;" placeholder="0" readonly title="Do người có quyền Giao việc chấm ở tab Nghỉ">
+                 <textarea id="nhapLdoNghi" class="form-control me-3" placeholder="Người có quyền Giao việc chấm nghỉ ở tab Nghỉ" readonly title="Do người có quyền Giao việc chấm ở tab Nghỉ" style="height: 30px; min-height: 30px; font-size: 13px; border-radius: 4px; width: 300px; resize: none; overflow: hidden; white-space: pre-wrap; padding: 4px 8px;" oninput="gdang(this)" onfocus="gdang(this)" onblur="cgon(this, '30px')"></textarea>
              </div>
              <div class="d-flex align-items-center justify-content-end gap-2" style="flex: auto;">
                <span id="hienThiNgayKhoa" class="badge bg-warning text-dark border me-2" style="display: none !important; height: 30px; font-size: 12px; align-items: center;"></span>
@@ -962,6 +962,10 @@ function apDungKhoaGiaoDien() {
         'pointer-events': (isLocked || (daChonGvKhac && (isBGH || isGS))) ? 'none' : 'auto',
         'opacity': (isLocked || (daChonGvKhac && (isBGH || isGS))) ? '0.5' : '1'
     });
+
+    // [CHẤM NGHỈ 2026-12] Số buổi nghỉ và lý do do người có quyền Giao việc chấm ở tab Nghỉ:
+    // luôn chỉ xem, không ai gõ trực tiếp (tránh Lưu nhật ký ghi đè lần chấm nghỉ)
+    $('#nhapSngayNghi, #nhapLdoNghi').prop('readonly', true);
 }
   
 function xulyLuuTam(ath = false, xltc = null) {
@@ -1071,8 +1075,7 @@ function nopBcaoChinh() {
         return;
     }
 
-    const gn = parseInt($('#nhapSngayNghi').val()) || 0, ld = $('#nhapLdoNghi').val().trim();
-    if (gn > 0 && ld === "") { hienThongb('cbh', `Bạn đã có ${gn} ngày nghỉ.\nPhải nhập lý do!`, () => setTimeout(() => $('#nhapLdoNghi').focus(), 500)); return; }
+    // [CHẤM NGHỈ 2026-12] Số buổi nghỉ và lý do do người có quyền Giao việc chấm, máy chủ lấy từ hồ sơ khi nộp
     
     const yk = $('#nhapYkien').val().trim(), bc = $('#nhapBcao').val().trim();
     if (yk === "" || bc === "") { hienThongb('loi', "Thiếu: Ý kiến tham mưu hoặc Báo cáo tóm tắt"); return; }
