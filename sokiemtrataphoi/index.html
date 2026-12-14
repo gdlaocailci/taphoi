@@ -139,6 +139,7 @@ _call: function(hdong, tso, lan_thu = 1) { // NÂNG CẤP: Thêm tham số đế
             skt_lay_dm_lop: function() { this._call('skt_lay_dm_lop', {}); },
             skt_luu_dm_lop: function(mangdl) { this._call('skt_luu_dm_lop', { mangdl: mangdl }); },
             skt_ks_laykq: function(lop, namHoc) { this._call('skt_ks_laykq', { lop: lop, namHoc: namHoc }); },
+            skt_dongbo_dm_lop: function(ghi) { this._call('skt_dongbo_dm_lop', { ghi: !!ghi }); },
             skt_xoatep_dd: function(ddan) { this._call('skt_xoatep_dd', { ddan: ddan }); },
             skt_chuan_bi_pdf_ky_so: function(url) { this._call('skt_chuan_bi_pdf_ky_so', { url: url }); },
             skt_hoan_tat_ky_so_vgca: function(oldUrl, signedBase64, fileName, allLinks, maHoSo, tempPdfId, signedFileUrl) { this._call('skt_hoan_tat_ky_so_vgca', { oldUrl: oldUrl, signedBase64: signedBase64, fileName: fileName, allLinks: allLinks, maHoSo: maHoSo, tempPdfId: tempPdfId, signedFileUrl: signedFileUrl }); },
