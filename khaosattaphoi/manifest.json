@@ -1,7 +1,7 @@
 {
-  "name": "Khảo sát lại học sinh yếu",
+  "name": "Khảo sát chất lượng học sinh",
   "short_name": "Khảo sát",
-  "description": "Lập bản đồ và nhập kết quả khảo sát lại học sinh dưới 5 điểm theo tháng",
+  "description": "Theo dõi sự tiến bộ của học sinh",
   "lang": "vi",
   "start_url": "./index.html",
   "scope": "./",

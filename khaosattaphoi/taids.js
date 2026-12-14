@@ -17,7 +17,7 @@ function napXlsx() {
 
 /** Chuẩn bị dữ liệu một lớp: chỉ các môn có HS dưới 5. */
 function goiDanhSach(d) {
-  const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.monYeu.includes(m)));
+  const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
   return { lop: d.lop, thang: $('thang').value, namHoc: $('namHoc').value, lan: d.lanTiepTheo, dotTruoc: d.dotTruoc, mon, hs: d.hocSinh };
 }
 
@@ -67,7 +67,7 @@ async function taiExcel(dsLop, tenTep) {
     const gop = (r1, c1, r2, c2) => merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
     dat(0, 0, 'DANH SÁCH HỌC SINH CẦN KHẢO SÁT LẠI', S.tieuDe); gop(0, 0, 0, soCot - 1);
     dat(1, 0, `Lớp ${L.lop} · ${L.thang} · ${L.lan} · Năm học ${L.namHoc}`, S.phu); gop(1, 0, 1, soCot - 1);
-    dat(2, 0, `Điểm lần trước: ${L.dotTruoc.thang} · ${L.dotTruoc.lan}. Ghi điểm lần này vào ô màu vàng.`, S.phu); gop(2, 0, 2, soCot - 1);
+    dat(2, 0, `Điểm lần trước: ${L.dotTruoc.thang} · ${L.dotTruoc.lan}. Ô vàng: môn dưới 5, bắt buộc ghi. Ô trắng: môn đã đạt, ghi khi kiểm tra tính bền vững.`, S.phu); gop(2, 0, 2, soCot - 1);
     for (let c = 1; c < soCot; c++) { dat(0, c, '', S.tieuDe); dat(1, c, '', S.phu); dat(2, c, '', S.phu); }
     // Đầu bảng 2 dòng
     dat(4, 0, 'STT', S.dau); dat(5, 0, '', S.dau); gop(4, 0, 5, 0);
@@ -82,8 +82,9 @@ async function taiExcel(dsLop, tenTep) {
       dat(r, 0, h.stt, S.giua); dat(r, 1, h.hoTen, S.o);
       L.mon.forEach((m, i) => {
         const c = 2 + i * 2, v = h.diemTruoc[m];
-        if (h.monYeu.includes(m)) { dat(r, c, v, S.yeu); dat(r, c + 1, '', S.nhap); }
-        else { dat(r, c, v === null ? 'Đạt' : `Đạt ${v}`, S.dat); dat(r, c + 1, '', S.dat); gop(r, c, r, c + 1); }
+        if (v === null || v === undefined) { dat(r, c, '–', S.giua); dat(r, c + 1, '', S.giua); gop(r, c, r, c + 1); }
+        else if (h.monYeu.includes(m)) { dat(r, c, v, S.yeu); dat(r, c + 1, '', S.nhap); }
+        else { dat(r, c, v, S.dat); dat(r, c + 1, '', S.o); } // môn đã đạt: ghi nếu kiểm tra tính bền vững
       });
     });
     const rKy = 6 + L.hs.length + 2;
@@ -109,14 +110,16 @@ function inDanhSach(dsLop) {
   const trang = dsLop.map(L => `<section class="trang">
     <h1>DANH SÁCH HỌC SINH CẦN KHẢO SÁT LẠI</h1>
     <p class="phu">Lớp <b>${esc(L.lop)}</b> · ${esc(L.thang)} · ${esc(L.lan)} · Năm học ${esc(L.namHoc)}</p>
-    <p class="phu nho">Điểm lần trước: ${esc(L.dotTruoc.thang)} · ${esc(L.dotTruoc.lan)}. Ô gạch chéo: môn đã đạt, không khảo sát lại.</p>
+    <p class="phu nho">Điểm lần trước: ${esc(L.dotTruoc.thang)} · ${esc(L.dotTruoc.lan)}. Điểm in đậm: môn dưới 5, bắt buộc khảo sát lại. Điểm in nghiêng: môn đã đạt, ghi khi kiểm tra tính bền vững.</p>
     <table><thead>
       <tr><th rowspan="2" style="width:7%">STT</th><th rowspan="2">Họ và tên</th>${L.mon.map(m => `<th colspan="2">${esc(m)}</th>`).join('')}</tr>
       <tr>${L.mon.map(() => '<th class="nho">Lần trước</th><th class="nho">Lần này</th>').join('')}</tr></thead>
       <tbody>${L.hs.map(h => `<tr><td class="c">${h.stt}</td><td>${esc(h.hoTen)}</td>
-        ${L.mon.map(m => h.monYeu.includes(m)
-          ? `<td class="c yeu">${fmt(h.diemTruoc[m])}</td><td></td>`
-          : `<td class="c dat" colspan="2">Đạt ${fmt(h.diemTruoc[m])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        ${L.mon.map(m => {
+          const v = h.diemTruoc[m];
+          if (v === null || v === undefined) return '<td class="c" colspan="2">–</td>';
+          return h.monYeu.includes(m) ? `<td class="c yeu">${fmt(v)}</td><td class="bb"></td>` : `<td class="c dat">${fmt(v)}</td><td></td>`;
+        }).join('')}</tr>`).join('')}</tbody></table>
     <div class="ky"><div><b>Người duyệt</b><i>(Ký, ghi rõ họ tên)</i></div>
       <div><span>......, ngày ..... tháng ..... năm 20.....</span><b>Giáo viên khảo sát</b><i>(Ký, ghi rõ họ tên)</i></div></div>
   </section>`).join('');
@@ -133,7 +136,7 @@ function inDanhSach(dsLop) {
     th,td{border:1px solid #000;padding:5px 6px}
     th{background:#e5e7eb}.c{text-align:center}
     td.yeu{font-weight:bold;width:12%}
-    td.dat{text-align:center;font-style:italic;color:#444;background:repeating-linear-gradient(135deg,#fff 0 6px,#eee 6px 7px)}
+    td.dat{text-align:center;font-style:italic;color:#444}td.bb{background:#fff8dc}
     tbody tr{height:30px}
     .ky{display:flex;justify-content:space-between;margin-top:18px;font-size:12pt}
     .ky div{text-align:center;width:45%;display:flex;flex-direction:column;gap:2px}
