@@ -198,7 +198,11 @@
 
   /* ---------------------------- THUẬT TOÁN LẬP KẾ HOẠCH ------------------- */
   const RANK = { KTL: 0, CHUA: 1, IT: 2, NHIEU: 3 };
-  const NHAN = { KTL: "Kiểm tra lại", CHUA: "Chưa có", IT: "Có ít", NHIEU: "Có nhiều" };
+  // Nhãn trạng thái theo loại: Dự giờ (DG) và Khảo sát (KS)
+  const NHAN = {
+    DG: { KTL: "Kiểm tra lại", CHUA: "Chưa kiểm tra", IT: "Có ít", NHIEU: "Có nhiều" },
+    KS: { KTL: "Khảo sát lại", CHUA: "Chưa khảo sát", IT: "Có ít", NHIEU: "Có nhiều" }
+  };
   const CLASS = { KTL: "ktl", CHUA: "chua", IT: "it", NHIEU: "nhieu" };
 
   function phanTichNguoi(nguoi, lichSu, ngayDau, ngayCuoi) {
@@ -309,7 +313,7 @@
   };
 
   /* ---------------------------- HIỂN THỊ ---------------------------------- */
-  function tag(nhom) { return `<span class="khkt-tag ${CLASS[nhom]}">${NHAN[nhom]}</span>`; }
+  function tag(nhom, loai) { return `<span class="khkt-tag ${CLASS[nhom]}">${NHAN[loai][nhom]}</span>`; }
 
   function veKetQua(y0) {
     const kq = document.getElementById("khkt_ketqua");
@@ -350,7 +354,7 @@
           const cel = function (loai) {
             const ds = r.lich[loai][i];
             if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
-            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom)}</span>`; }).join("");
+            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}</span>`; }).join("");
           };
           h += `<tr><td class="c"><b>${esc(tenThang(t))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         });
@@ -370,7 +374,7 @@
       sapXep.forEach(function (p, i) {
         const o = function (loai) {
           const x = p[loai];
-          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom)}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) : "—"}</td>`;
+          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom, loai)}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) : "—"}</td>`;
         };
         h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
       });
@@ -388,8 +392,8 @@
     khKetQua.forEach(function (r) {
       r.nguoi.forEach(function (p) {
         dong.push([r.to.ten, p.ten,
-          p.DG.so, p.DG.cuoiXL, NHAN[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) : "",
-          p.KS.so, p.KS.cuoiXL, NHAN[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) : ""]);
+          p.DG.so, p.DG.cuoiXL, NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) : "",
+          p.KS.so, p.KS.cuoiXL, NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) : ""]);
       });
     });
     const csv = "﻿" + dong.map(function (d) { return d.map(cell).join(","); }).join("\r\n");
