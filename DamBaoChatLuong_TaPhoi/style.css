@@ -147,7 +147,17 @@ form.dang-sua { outline: 2px solid #f59e0b; }
 .han-chi-tiet { padding: 8px 10px; margin: 6px 0 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .han-chi-tiet label.dong { width: 100%; }
 .han-mc { margin-bottom: 4px; }
-.bang-han input[type="date"] { min-width: 140px; } .bang-han input:not([type]) { width: 100%; min-width: 140px; }
+/* Bảng hạn nộp (tab Tổng quan): tiêu đề căn giữa, bảng co theo khung, cột hẹp không bẻ chữ */
+table.bang-han thead th { text-align: center; vertical-align: middle; line-height: 1.35; }
+table.bang-han th:first-child { min-width: 160px; }
+table.bang-han th:nth-child(5) { white-space: nowrap; width: 1%; }
+table.bang-han td { vertical-align: middle; }
+table.bang-han td:nth-child(2), table.bang-han td:nth-child(3) { text-align: center; }
+table.bang-han td:nth-child(3) { min-width: 120px; } table.bang-han td:nth-child(3) .nhan { white-space: normal; }
+table.bang-han td:nth-child(4) { min-width: 130px; } table.bang-han td:nth-child(4) .nhan { margin: 1px 0; }
+table.bang-han td:nth-child(2) .ghichu { white-space: nowrap; }
+.bang-han input[type="date"] { width: 100%; min-width: 128px; max-width: 160px; }
+.bang-han input:not([type]) { width: 100%; min-width: 90px; }
 td.giua { text-align: center; }
 /* Hướng dẫn nhập từng ô */
 details.huong-dan { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; font-size: var(--chu-vua); }
