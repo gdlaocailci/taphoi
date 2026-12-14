@@ -166,7 +166,7 @@ function hienManNhap(ban, d) {
     return;
   }
   // Hiện các môn mà nhóm HS này có điểm lần trước (môn dưới 5: bắt buộc; môn đã đạt: tuỳ chọn, kiểm tra tính bền vững)
-  const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
+  const mon = (state.dm.monKS || state.dm.mon).filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
   $('bangHS').innerHTML = `<table class="entry-tbl">
     <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => '<col class="c-prev"><col class="c-in">').join('')}</colgroup>
     <thead>

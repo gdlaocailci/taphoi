@@ -9,6 +9,7 @@ async function moQuyen(lamMoi) {
   if (QUYEN.d && !lamMoi) { veQuyen(); return; }
   $('quyenKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(4);
   tai(true);
+  moMon();
   try { QUYEN.d = await api.post('dsQuyen', { idToken: AUTH.token }); veQuyen(); }
   catch (e) {
     $('quyenKetQua').innerHTML = `<div class="empty">Không tải được danh sách: ${esc(e.message)}</div>`;
@@ -75,6 +76,56 @@ async function guiQuyen(thaoTac, loai, emails, btn) {
     const ten = loai === 'admin' ? 'quản trị' : 'giáo viên';
     if (!r.thayDoi) bao('Không có thay đổi (email đã có sẵn hoặc không có trong danh sách).', 'warn');
     else bao(thaoTac === 'them' ? `Đã thêm ${r.thayDoi} email ${ten}.` : `Đã xoá quyền ${ten}: ${emails.join(', ')}.`);
+  } catch (e) {
+    bao(e.message, 'err'); xuLyLoiQuyen(e.message);
+    btn.disabled = false; btn.innerHTML = cu;
+  } finally { tai(false); }
+}
+
+/* ---------- Danh mục môn khảo sát ---------- */
+async function moMon() {
+  $('monKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(2);
+  try { QUYEN.mon = await api.post('dsMon', { idToken: AUTH.token }); veMon(); }
+  catch (e) { $('monKetQua').innerHTML = `<div class="empty">Không tải được danh mục môn: ${esc(e.message)}</div>`; }
+}
+function veMon() {
+  const d = QUYEN.mon, ds = d.mon, dang = ds.filter(m => !m.ngung).length;
+  $('monKetQua').innerHTML = `<section class="q-card">
+    <header><h3>Môn khảo sát <span class="q-dem">${dang}/${ds.length} đang khảo sát</span></h3>
+      <p class="muted">Tối đa ${d.toiDa} môn. Thứ tự dưới đây là thứ tự cột điểm trong DaTa.</p></header>
+    <form class="q-them" id="monThem">
+      <input type="text" maxlength="40" placeholder="Tên môn mới, ví dụ: Tin học" autocomplete="off" aria-label="Tên môn mới" ${ds.length >= d.toiDa ? 'disabled' : ''}>
+      <button class="btn primary small" type="submit" ${ds.length >= d.toiDa ? 'disabled' : ''}>＋ Thêm môn</button>
+    </form>
+    <ul class="q-list mon-list">${ds.map((m, i) => `<li class="${m.ngung ? 'ngung' : ''}">
+      <span class="q-av">${i + 1}</span>
+      <span class="q-mail"><b>${esc(m.ten)}</b> <em class="${m.ngung ? 'off' : 'on'}">${m.ngung ? 'Ngừng khảo sát' : 'Đang khảo sát'}</em>
+        <small>${m.soDiem ? m.soDiem.toLocaleString('vi-VN') + ' điểm đã lưu' : 'Chưa có điểm'}${m.coCot ? '' : ' · chưa có cột trong DaTa'}</small></span>
+      <button class="btn ghost small mon-bt" data-tt="${m.ngung ? 'molai' : 'ngung'}" data-ten="${esc(m.ten)}">${m.ngung ? '▶ Mở lại' : 'Ngừng'}</button>
+      ${m.soDiem ? '' : `<button class="q-xoa mon-bt" data-tt="xoa" data-ten="${esc(m.ten)}" title="Xoá hẳn (môn chưa có điểm)">✕</button>`}
+    </li>`).join('')}</ul></section>`;
+  $('monThem').onsubmit = ev => {
+    ev.preventDefault();
+    const inp = ev.target.querySelector('input'), ten = inp.value.trim();
+    if (!ten) { inp.focus(); return; }
+    if (!confirm(`Thêm môn "${ten}"?\nHệ thống sẽ ghi vào Danh_Muc cột F và chèn cột "${ten}" vào DaTa ngay sau môn cuối.`)) return;
+    guiMon('them', ten, ev.target.querySelector('button'));
+  };
+  $('monKetQua').querySelectorAll('.mon-bt').forEach(b => b.onclick = () => {
+    const ten = b.dataset.ten, tt = b.dataset.tt;
+    const hoi = { ngung: `Ngừng khảo sát môn "${ten}"?\nDữ liệu cũ vẫn giữ nguyên để thống kê.`, molai: `Mở lại khảo sát môn "${ten}"?`,
+      xoa: `Xoá hẳn môn "${ten}" (chưa có điểm)?\nCột "${ten}" trong DaTa cũng bị xoá.` }[tt];
+    if (confirm(hoi)) guiMon(tt, ten, b);
+  });
+}
+async function guiMon(thaoTac, ten, btn) {
+  const cu = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
+  try {
+    QUYEN.mon = await api.post('capNhatMon', { idToken: AUTH.token, thaoTac, ten });
+    veMon();
+    const viec = { them: 'Đã thêm môn', ngung: 'Đã ngừng khảo sát môn', molai: 'Đã mở lại khảo sát môn', xoa: 'Đã xoá môn' }[thaoTac];
+    bao(`${viec} "${ten}". Tải lại trang (F5) để các màn hình khác cập nhật.`);
   } catch (e) {
     bao(e.message, 'err'); xuLyLoiQuyen(e.message);
     btn.disabled = false; btn.innerHTML = cu;

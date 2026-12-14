@@ -17,7 +17,7 @@ function napXlsx() {
 
 /** Chuẩn bị dữ liệu một lớp: chỉ các môn có HS dưới 5. */
 function goiDanhSach(d) {
-  const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
+  const mon = (state.dm.monKS || state.dm.mon).filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
   return { lop: d.lop, thang: $('thang').value, namHoc: $('namHoc').value, lan: d.lanTiepTheo, dotTruoc: d.dotTruoc, mon, hs: d.hocSinh };
 }
 
