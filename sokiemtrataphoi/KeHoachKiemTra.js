@@ -88,7 +88,9 @@
       .khkt-ok { background:#dcfce7; border:1px solid #16a34a; color:#166534; border-radius:4px; padding:3px 10px; margin-bottom:6px; font-size:13px; }
       .khkt-table { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:6px; }
       .khkt-table.khkt-ct { width:auto; max-width:none; } .khkt-ct th, .khkt-ct td { white-space:nowrap; }
-      .khkt-table .w1 { width:1%; white-space:nowrap; }
+      .khkt-table .w1 { white-space:nowrap; }
+      .khkt-table.khkt-fix { table-layout:fixed; } .khkt-fix td { white-space:normal; overflow-wrap:anywhere; }
+      .khkt-fix td.w1, .khkt-fix th.w1 { white-space:nowrap; overflow:visible; }
       .khkt-table th { background:#dbeafe; color:#1e3a8a; border:1px solid #94a3b8; padding:2px 6px; text-align:center; }
       .khkt-table td { border:1px solid #cbd5e1; padding:2px 6px; vertical-align:middle; line-height:1.3; }
       .khkt-table td.c { text-align:center; }
@@ -401,7 +403,7 @@
         <div class="khkt-card red"><b>${ktl}</b><span>Cần kiểm tra lại</span></div>
       </div>`;
       if (!r.thangs.length) {
-        h += `<div class="khkt-warn">Năm học này không còn tháng nào để lập lịch (kế hoạch tính đến hết tháng 5).</div>`;
+        h += `<div class="khkt-warn">Năm học này không còn tháng nào để lập lịch (kế hoạch tính từ tháng 9 đến hết tháng 5). Hãy chọn năm học kế tiếp ở ô Năm học.</div>`;
       }
       r.canhBao.forEach(function (c) { h += `<div class="khkt-warn">⚠ ${esc(c)}</div>`; });
       if (r.thangs.length && !r.canhBao.length) {
@@ -410,7 +412,7 @@
 
       // Lịch theo tháng
       if (r.thangs.length) {
-        h += `<div class="khkt-h">Lịch kiểm tra theo tháng</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
+        h += `<div class="khkt-h">Lịch kiểm tra theo tháng</div><div class="khkt-scroll"><table class="khkt-table khkt-fix"><colgroup><col style="width:112px"><col><col></colgroup><thead><tr>
           <th class="w1">Tháng</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
         r.thangs.forEach(function (t, i) {
           const cel = function (loai) {
@@ -428,7 +430,7 @@
       const mIdx = r.thangs.findIndex(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; });
       if (mIdx >= 0) {
         const tChon = r.thangs[mIdx];
-        h += `<div class="khkt-h">Chi tiết ${esc(tenThang(tChon))} - chia ${SO_TUAN} tuần từ thứ Hai đầu tiên của tháng</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
+        h += `<div class="khkt-h">Chi tiết ${esc(tenThang(tChon))} - chia ${SO_TUAN} tuần từ thứ Hai đầu tiên của tháng</div><div class="khkt-scroll"><table class="khkt-table khkt-fix"><colgroup><col style="width:170px"><col><col></colgroup><thead><tr>
           <th class="w1">Tuần</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
         for (let w = 0; w < SO_TUAN; w++) {
           const cel = function (loai) {
