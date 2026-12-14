@@ -666,7 +666,7 @@
     const diaDanh = String(ch.DIA_DANH || "").trim();
     const kyHieu = String(ch.KY_HIEU_KH || "").trim();
     return `<table class="tieude"><tr>
-        <td class="trai">${cqcq ? `<div class="cq">${esc(cqcq)}</div>` : ""}<div class="tt"><span class="gachduoi">${esc(String(tenTruong || "").toUpperCase())}</span></div>
+        <td class="trai">${cqcq ? `<div class="cq">${esc(cqcq)}</div>` : ""}<div class="tt">${esc(String(tenTruong || "").toUpperCase())}</div><div class="gachngan"></div>
           <div class="so">Số: ${CHAM}/${esc(kyHieu || "KH-" + CHAM.slice(0, 4))}</div></td>
         <td class="phai"><div class="qh">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
           <div class="tn"><span class="gachduoi">Độc lập - Tự do - Hạnh phúc</span></div>
@@ -739,9 +739,10 @@
       .trang { page-break-after: always; } .trang:last-child { page-break-after: auto; }
       table { border-collapse: collapse; width: 100%; }
       .tieude td { vertical-align: top; text-align: center; font-size: 12pt; }
-      .tieude .trai { width: 40%; } .tieude .phai { width: 60%; }
+      .tieude .trai { width: 46%; } .tieude .phai { width: 54%; }
       .tieude .cq { text-transform: uppercase; }
-      .tieude .tt { font-weight: bold; margin-top: 2px; }
+      .tieude .tt { font-weight: bold; margin-top: 2px; white-space: nowrap; font-size: 11.5pt; }
+      .tieude .gachngan { width: 50%; margin: 2px auto 0; border-bottom: 1px solid #000; height: 0; }
       .gachduoi { display: inline-block; border-bottom: 1px solid #000; padding-bottom: 1px; }
       .tieude .so { margin-top: 8px; }
       .tieude .qh { font-weight: bold; white-space: nowrap; font-size: 12pt; }
