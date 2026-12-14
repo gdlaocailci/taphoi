@@ -302,7 +302,8 @@
     function sauKhiThayDoi(dl) {
       if (!dl || !dl.ttrg) return;
       // Cập nhật ngay tab Nhiệm vụ (2 ô nghỉ chỉ xem) và bộ nhớ hồ sơ, không cần tải lại trang
-      var ldoMoi = (dl.ds || []).map(function (r) { return r.dong; }).join('\n');
+      // Ô Lý do ở tab Nhiệm vụ không hiện mã người ghi (đảm bảo khách quan), giống máy chủ trả về
+      var ldoMoi = (dl.ds || []).map(function (r) { return r.laCham ? (r.ngay + ' ' + r.buoi + ': ' + r.ldo) : r.dong; }).join('\n');
       var ganNghi = function (kq) { if (kq && kq.tde) { kq.tde.snnghi = dl.sobuoi; kq.tde.ldo = ldoMoi; } };
       try { if (typeof cacheCanb !== 'undefined' && cacheCanb) ganNghi(cacheCanb[dl.ttrg]); } catch (e) {}
       try {
