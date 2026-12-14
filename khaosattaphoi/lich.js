@@ -5,13 +5,15 @@
  * dữ liệu duLieuThongKe đã tải, không cần sửa Apps Script.
  *  - Mỗi lớp khảo sát ít nhất 1 lần trong 4 tuần.
  *  - Lớp có tỷ lệ HS dưới 5 cao được xếp 2 hoặc 3 lần (tối đa 3 lần/tháng).
+ *  - Mỗi tuần không quá L.lcMax lớp (mặc định 10). Lượt còn lại sau khi mọi
+ *    lớp có 1 lần được chia cho lần 2, 3 theo thứ tự lớp yếu nhất trước.
  *  - Số lớp mỗi tuần được dàn đều; lớp yếu hơn được xếp sớm hơn.
  *  - Số HS dự kiến: lần 1 = cả lớp; lần 2, 3 = số HS còn dưới 5.
  * ===================================================================== */
 const LICH = { kq: null };
 const MAU_TUAN = {
   1: [[1], [2], [3], [4]],
-  2: [[1, 3], [2, 4], [1, 4]],
+  2: [[1, 3], [2, 4], [1, 4], [1, 2], [2, 3], [3, 4]],
   3: [[1, 2, 4], [1, 3, 4], [2, 3, 4], [1, 2, 3]]
 };
 
@@ -19,18 +21,20 @@ function boLocLich(L, sel) {
   const thangMoi = TK.thangCoDL[TK.thangCoDL.length - 1] || '';
   L.lcThang ??= thangMoi;
   L.lcMon ??= '__chung';
-  L.lc3 ??= 30; L.lc2 ??= 10;
+  L.lc3 ??= 30; L.lc2 ??= 10; L.lcMax ??= 10;
   const so = (id, ten, v) => `<label class="field sm"><span>${ten}</span><input id="${id}" type="number" min="0" max="100" step="1" value="${v}"></label>`;
   return sel('lcThang', 'Tháng căn cứ', opt(TK.thangCoDL, L.lcThang))
     + sel('lcMon', 'Môn xét yếu', opt(dsMon(), L.lcMon))
     + so('lc3', '3 lần khi % dưới 5 ≥', L.lc3)
-    + so('lc2', '2 lần khi % dưới 5 ≥', L.lc2);
+    + so('lc2', '2 lần khi % dưới 5 ≥', L.lc2)
+    + so('lcMax', 'Tối đa lớp / tuần', L.lcMax);
 }
 function ganSuKienLich(L) {
-  ['lc3', 'lc2'].forEach(id => {
+  ['lc3', 'lc2', 'lcMax'].forEach(id => {
     const o = $(id); if (!o) return;
     o.onchange = () => {
-      const v = Math.max(0, Math.min(100, Number(o.value) || 0));
+      const v = id === 'lcMax' ? Math.max(1, Math.min(100, Math.round(Number(o.value) || 10)))
+        : Math.max(0, Math.min(100, Number(o.value) || 0));
       L[id] = v; o.value = v;
       if (L.lc2 > L.lc3) { L.lc2 = L.lc3; $('lc2').value = L.lc3; }
       veLich();
@@ -68,18 +72,27 @@ function tinhLich() {
     const siSo = ds.length;
     const yeu = ds.filter(h => yeuTheo(h.cuoi, mon)).length;
     const tyLe = siSo ? yeu / siSo * 100 : null;
-    let soLan = 1;
-    if (siSo && yeu) soLan = tyLe >= L.lc3 ? 3 : tyLe >= L.lc2 ? 2 : 1;
-    return { lop: x.lop, khoi: x.khoi, siSo, yeu, tyLe, soLan, coDL: siSo > 0, tuan: [] };
+    let canLan = 1; // số lần cần theo ngưỡng tỷ lệ
+    if (siSo && yeu) canLan = tyLe >= L.lc3 ? 3 : tyLe >= L.lc2 ? 2 : 1;
+    return { lop: x.lop, khoi: x.khoi, siSo, yeu, tyLe, canLan, soLan: 0, coDL: siSo > 0, tuan: [] };
   });
   // Xếp lớp yếu trước; cùng tỷ lệ thì lớp nhiều HS yếu hơn trước; lớp chưa có dữ liệu xếp cuối
   const thuTu = [...lop].sort((a, b) => (b.tyLe ?? -1) - (a.tyLe ?? -1) || b.yeu - a.yeu || TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop]);
+  // Ngân sách lượt: mỗi lớp 1 lượt trước, phần dư chia lần 2, 3 cho lớp yếu nhất trước
+  const max = L.lcMax || 10;
+  let du = Math.max(0, max * 4 - lop.length);
+  thuTu.forEach(l => { const them = Math.min(l.canLan - 1, du); l.muonLan = 1 + them; du -= them; });
   const soLop = [0, 0, 0, 0, 0], soHS = [0, 0, 0, 0, 0];
   const tuan = [[], [], [], []];
   thuTu.forEach(l => {
     const hsLan = k => k === 0 ? l.siSo : l.yeu;
-    let tot = null, khoaTot = null;
-    MAU_TUAN[l.soLan].forEach((mau, idx) => {
+    let tot = null, khoaTot = null, n = l.muonLan;
+    const conCho = mau => mau.every(w => soLop[w] < max);
+    while (n > 0 && !MAU_TUAN[n].some(conCho)) n--;
+    if (!n) { l.ghiChu = `Chưa xếp được: đã đủ ${max} lớp/tuần`; return; }
+    l.soLan = n;
+    if (n < l.canLan) l.ghiChu = `Cần ${l.canLan} lần, xếp được ${n} lần (giới hạn ${max} lớp/tuần)`;
+    MAU_TUAN[n].filter(conCho).forEach((mau, idx) => {
       const sl = [...soLop]; mau.forEach(w => sl[w]++);
       const khoa = [Math.max(...sl.slice(1)), mau.reduce((s, w) => s + soLop[w], 0), mau[0],
         mau.reduce((s, w, k) => s + soHS[w] + hsLan(k), 0), idx];
@@ -91,11 +104,11 @@ function tinhLich() {
       soLop[w]++; soHS[w] += hsLan(k) || 0;
       l.tuan.push(w);
       tuan[w - 1].push({ lop: l.lop, khoi: l.khoi, lanThu: k + 1, soLan: l.soLan, soHS: l.coDL ? hsLan(k) : null,
-        tyLe: l.tyLe, yeu: l.yeu, siSo: l.siSo, coDL: l.coDL });
+        tyLe: l.tyLe, yeu: l.yeu, siSo: l.siSo, coDL: l.coDL, ghiChu: l.ghiChu });
     });
   });
   tuan.forEach(ds => ds.sort((a, b) => TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop]));
-  return { thang: L.lcThang, mon, tk: thangKeTiep(L.lcThang), tuan, lop, nguong: [L.lc3, L.lc2] };
+  return { thang: L.lcThang, mon, tk: thangKeTiep(L.lcThang), tuan, lop, nguong: [L.lc3, L.lc2], max };
 }
 
 const nhoHon = (a, b) => { const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 && a[i] < b[i]; };
@@ -116,10 +129,13 @@ function veLich() {
   const tongHS = kq.tuan.flat().reduce((s, x) => s + (x.soHS || 0), 0);
   const chuaCo = kq.lop.filter(l => !l.coDL).length;
   $('lichMoTa').innerHTML = `Lịch <b>${esc(kq.tk.ten)}</b> căn cứ kết quả cộng dồn sau lần khảo sát cuối của <b>${esc(kq.thang)}</b>; HS yếu = ${esc(tenMon)}. `
-    + `Số lớp mỗi tuần được dàn đều, lớp yếu hơn được xếp sớm hơn.`;
+    + `Mỗi tuần tối đa <b>${kq.max} lớp</b>; lượt khảo sát lại (lần 2, 3) ưu tiên lớp yếu nhất trước; lớp yếu hơn được xếp sớm hơn.`;
   const the = (n, t, cls = '') => `<div class="lc-stat ${cls}"><b>${n}</b><span>${t}</span></div>`;
   let h = `<div class="lc-stats">${the(kq.lop.length, 'lớp được xếp lịch')}${the(dem(3), 'lớp 3 lần', 'red')}${the(dem(2), 'lớp 2 lần', 'amber')}`
     + `${the(dem(1), 'lớp 1 lần', 'green')}${the(tongLuot, 'lượt khảo sát')}${the(tongHS.toLocaleString('vi-VN'), 'lượt HS dự kiến')}</div>`;
+  const thieu = kq.lop.filter(l => l.ghiChu);
+  if (thieu.length) h += `<p class="lc-warn">⚠ Do giới hạn ${kq.max} lớp/tuần, ${thieu.length} lớp chưa được xếp đủ số lần cần: `
+    + thieu.map(l => `<b>${esc(l.lop)}</b> (${l.soLan}/${l.canLan} lần)`).join(', ') + '. Có thể tăng ô "Tối đa lớp / tuần" nếu đủ người khảo sát.</p>';
   if (chuaCo) h += `<p class="muted lc-note">⚠ ${chuaCo} lớp chưa có dữ liệu ${esc(kq.thang)} nên được xếp 1 lần, số HS dự kiến để trống (–).</p>`;
   h += '<div class="lc-board">' + kq.tuan.map((ds, i) => {
     const hsT = ds.reduce((s, x) => s + (x.soHS || 0), 0);
@@ -132,12 +148,12 @@ function veLich() {
 
   const ds = [...kq.lop].sort((a, b) => (b.tyLe ?? -1) - (a.tyLe ?? -1) || b.yeu - a.yeu || TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop]);
   $('lichLop').innerHTML = `<table class="tbl"><thead><tr><th>STT</th><th>Lớp</th><th>Khối</th><th>Sĩ số khảo sát</th><th>HS dưới 5</th><th>Tỷ lệ</th>
-    <th>Số lần</th><th>Tuần 1</th><th>Tuần 2</th><th>Tuần 3</th><th>Tuần 4</th></tr></thead><tbody>`
+    <th>Số lần cần</th><th>Số lần xếp</th><th>Tuần 1</th><th>Tuần 2</th><th>Tuần 3</th><th>Tuần 4</th><th>Ghi chú</th></tr></thead><tbody>`
     + ds.map((l, i) => `<tr><td class="num">${i + 1}</td><td><b>${esc(l.lop)}</b></td><td class="num">${esc(l.khoi)}</td>
       <td class="num">${l.coDL ? l.siSo : '–'}</td><td class="num">${l.coDL ? l.yeu : '–'}</td>
-      <td class="num"><span class="pill ${mauTyLe(l.tyLe)}">${l.coDL ? f1(l.tyLe) + '%' : '–'}</span></td><td class="num"><b>${l.soLan}</b></td>`
+      <td class="num"><span class="pill ${mauTyLe(l.tyLe)}">${l.coDL ? f1(l.tyLe) + '%' : '–'}</span></td><td class="num">${l.canLan}</td><td class="num"><b class="${l.soLan < l.canLan ? 'lo' : ''}">${l.soLan}</b></td>`
       + [1, 2, 3, 4].map(w => { const k = l.tuan.indexOf(w); return `<td class="num">${k < 0 ? '' : `<span class="lc-dot">L${k + 1} · ${(k === 0 ? l.siSo : l.yeu) || (l.coDL ? 0 : '–')}</span>`}</td>`; }).join('')
-      + '</tr>').join('') + '</tbody></table>';
+      + `<td class="lc-gc">${esc(l.ghiChu || '')}</td></tr>`).join('') + '</tbody></table>';
 }
 
 /* ---------- Xuất Excel ---------- */
@@ -167,7 +183,7 @@ async function xuatLichExcel() {
   const khoang = khoangTuan(kq.tk);
   const tenMon = kq.mon === '__chung' ? 'có ít nhất một môn dưới 5' : 'dưới 5 môn ' + kq.mon;
   const moTa = `Căn cứ kết quả cộng dồn sau lần khảo sát cuối ${kq.thang} – Năm học ${TK.nam}. HS yếu: ${tenMon}. `
-    + `Lớp có tỷ lệ dưới 5 ≥ ${kq.nguong[0]}%: 3 lần; ≥ ${kq.nguong[1]}%: 2 lần; còn lại: 1 lần.`;
+    + `Lớp có tỷ lệ dưới 5 ≥ ${kq.nguong[0]}%: 3 lần; ≥ ${kq.nguong[1]}%: 2 lần; còn lại: 1 lần. Mỗi tuần tối đa ${kq.max} lớp, ưu tiên lớp yếu nhất.`;
   const taoTrang = (cot, rongCot, dong, tieuDe) => {
     const ws = {}, merges = [];
     const dat = (r, c, v, s) => { ws[XLSX.utils.encode_cell({ r, c })] = { v: v ?? '', t: typeof v === 'number' ? 'n' : 's', s }; };
@@ -191,7 +207,7 @@ async function xuatLichExcel() {
 
   // Trang 1: Tuần | Lớp khảo sát | Số lượng HS dự kiến khảo sát | Lần trong tháng | Căn cứ
   const ws1 = taoTrang(['Tuần', 'Lớp khảo sát', 'Số lượng học sinh dự kiến khảo sát', 'Lần trong tháng', 'Căn cứ (HS dưới 5 / sĩ số)'],
-    [24, 14, 20, 14, 26], (dat, gop, r) => {
+    [24, 14, 20, 14, 34], (dat, gop, r) => {
       let tong = 0;
       kq.tuan.forEach((ds, i) => {
         const r0 = r;
@@ -199,7 +215,7 @@ async function xuatLichExcel() {
           dat(r, 1, x.lop, S.giua);
           dat(r, 2, x.soHS ?? '–', S.giua);
           dat(r, 3, `Lần ${x.lanThu}/${x.soLan}`, S.giua);
-          dat(r, 4, x.coDL ? `${x.yeu}/${x.siSo} (${f1(x.tyLe)}%)` : 'Chưa có dữ liệu', S[mauTyLe(x.tyLe)]);
+          dat(r, 4, (x.coDL ? `${x.yeu}/${x.siSo} (${f1(x.tyLe)}%)` : 'Chưa có dữ liệu') + (x.ghiChu ? '\n' + x.ghiChu : ''), S[mauTyLe(x.tyLe)]);
           r++;
         });
         if (!ds.length) { [1, 2, 3, 4].forEach(c => dat(r, c, '', S.giua)); r++; }
@@ -218,14 +234,15 @@ async function xuatLichExcel() {
 
   // Trang 2: Tổng hợp theo lớp
   const ds = [...kq.lop].sort((a, b) => (b.tyLe ?? -1) - (a.tyLe ?? -1) || b.yeu - a.yeu || TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop]);
-  const ws2 = taoTrang(['STT', 'Lớp', 'Sĩ số khảo sát', 'HS dưới 5', 'Tỷ lệ dưới 5 (%)', 'Số lần trong tháng', 'Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'],
-    [6, 10, 12, 10, 12, 12, 11, 11, 11, 11], (dat, gop, r) => {
+  const ws2 = taoTrang(['STT', 'Lớp', 'Sĩ số khảo sát', 'HS dưới 5', 'Tỷ lệ dưới 5 (%)', 'Số lần trong tháng', 'Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4', 'Ghi chú'],
+    [6, 10, 12, 10, 12, 12, 11, 11, 11, 11, 34], (dat, gop, r) => {
       ds.forEach((l, i) => {
         dat(r, 0, i + 1, S.giua); dat(r, 1, l.lop, S.giua);
         dat(r, 2, l.coDL ? l.siSo : '–', S.giua); dat(r, 3, l.coDL ? l.yeu : '–', S.giua);
         dat(r, 4, l.coDL ? Math.round(l.tyLe * 10) / 10 : '–', S[mauTyLe(l.tyLe)]);
         dat(r, 5, l.soLan, S.giua);
         [1, 2, 3, 4].forEach(w => { const k = l.tuan.indexOf(w); dat(r, 5 + w, k < 0 ? '' : `Lần ${k + 1}: ${l.coDL ? (k === 0 ? l.siSo : l.yeu) : '–'} HS`, S.giua); });
+        dat(r, 10, l.ghiChu || '', S.o);
         r++;
       });
       return r;
