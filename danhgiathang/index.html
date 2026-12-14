@@ -664,7 +664,16 @@ th.cot-thang-hien-tai-th { background-color: #ffc107 !important; color: #000 !im
         
         /* Tối ưu hiển thị bảng trên điện thoại */
         .table-responsive { max-height: calc(100vh - 180px) !important; }
+        /* Vùng nội dung tự cuộn, không bị cắt đáy (body đang overflow:hidden) */
+        #ungDungChinh { height: 100vh; height: 100dvh; overflow-y: auto; }
     }
+
+    /* ===== KHUNG NỘI DUNG CUỘN ĐƯỢC + THU GỌN CÁC TAB TỔNG HỢP ===== */
+    @media screen and (min-width: 769px) {
+      #bo-cuc-he-thong { height: 100vh; } /* .k-ngoai (overflow-y:auto) tự cuộn khi nội dung dài, không bị lấp đáy */
+    }
+    #khuBaoCao, #khuNghi, #khuYkien, #khuYkienGiamSat { padding-top: 6px !important; padding-bottom: 6px !important; }
+    #khuBaoCao .card-header, #khuNghi .card-header, #khuYkien .card-header { padding-top: 6px !important; padding-bottom: 6px !important; }
   </style>
     <!-- PWA: cài như ứng dụng trên điện thoại/máy tính -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -1761,7 +1770,7 @@ function taiTepDangXem() {
       if (pane && pane.innerHTML.trim() === "") {
           pane.innerHTML = `
               <!-- THANH TIÊU ĐỀ VÀ BỘ LỌC ĐỒNG BỘ -->
-              <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 pb-2 border-bottom">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2 pb-1 border-bottom">
                   <div>
                       <h4 class="text-danger fw-bold text-uppercase m-0" style="font-size: 16px; letter-spacing: 0.5px;">
                           <i class="bi bi-chat-square-quote-fill me-1"></i> Tổng hợp ý kiến tham mưu, đánh giá của Lãnh đạo và ban giám sát
@@ -1800,7 +1809,7 @@ function taiTepDangXem() {
               </div>
 
               <!-- BẢNG HIỂN THỊ DỮ LIỆU -->
-              <div class="table-responsive bg-white rounded shadow-sm border p-0" style="max-height: calc(100vh - 120px); overflow-y: auto;">
+              <div class="table-responsive bg-white rounded shadow-sm border p-0 pgv-vua-man-hinh" style="max-height: calc(100vh - 120px); overflow-y: auto;">
                 <table class="table table-hover table-bordered mb-0" id="bangYkienGiamSat">
                     <thead class="table-light">
                         <tr>
@@ -2791,6 +2800,41 @@ $(document).on('click', '#tabNhacBaoCao', () => {
 </script>
 <script>
   document.write('<script src="PGV_TroLyAI.js?v=' + new Date().getTime() + '"><\/script>');
+</script>
+<script>
+  // Cho bảng (class .pgv-vua-man-hinh) trong tab đang mở giãn vừa tới đáy khung nội dung:
+  // không thừa khoảng trắng phía dưới, không bị lấp/cắt đáy. Dùng chung cho các tab tổng hợp.
+  (function() {
+    var dangCho = false;
+    function canBang() {
+      dangCho = false;
+      var k = document.getElementById('ungDungChinh');
+      if (!k) return;
+      var csK = getComputedStyle(k), rK = k.getBoundingClientRect();
+      var dayK = Math.min(window.innerHeight, rK.bottom) - (parseFloat(csK.paddingBottom) || 0);
+      document.querySelectorAll('#ungDungChinh .tab-pane.active .pgv-vua-man-hinh').forEach(function(el) {
+        if (!el.offsetParent) return;
+        var pane = el.closest('.tab-pane');
+        var dem = pane ? (parseFloat(getComputedStyle(pane).paddingBottom) || 0) : 0;
+        // vị trí của bảng tính như khi khung nội dung ở đầu (không phụ thuộc đang cuộn tới đâu)
+        var tren = el.getBoundingClientRect().top + k.scrollTop;
+        var cao = Math.max(260, Math.floor(dayK - tren - dem - 6));
+        if (el.style.getPropertyValue('max-height') !== cao + 'px') el.style.setProperty('max-height', cao + 'px', 'important');
+      });
+    }
+    window.pgvCanBangVuaManHinh = function() {
+      if (dangCho) return; dangCho = true;
+      (window.requestAnimationFrame || setTimeout)(canBang);
+    };
+    window.addEventListener('resize', window.pgvCanBangVuaManHinh);
+    document.addEventListener('shown.bs.tab', window.pgvCanBangVuaManHinh);
+    if ('ResizeObserver' in window) {
+      var ro = new ResizeObserver(window.pgvCanBangVuaManHinh);
+      ['khuBaoCao', 'khuNghi', 'khuYkien', 'khuYkienGiamSat'].forEach(function(id) {
+        var p = document.getElementById(id); if (p) ro.observe(p);
+      });
+    }
+  })();
 </script>
 </body>
 </html>
