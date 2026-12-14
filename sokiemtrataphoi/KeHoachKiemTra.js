@@ -129,8 +129,10 @@
           <select id="khkt_namhoc" onchange="khkt_lapKeHoach()"></select>
           <label for="khkt_to">Tổ:</label>
           <select id="khkt_to" onchange="khkt_lapKeHoach()"></select>
+          <label for="khkt_thang">Tháng:</label>
+          <select id="khkt_thang" onchange="khkt_veLai()"></select>
           <label for="khkt_quota">Số lượt/tháng mỗi loại:</label>
-          <input type="number" id="khkt_quota" min="1" max="200" placeholder="Tự động" style="width:100px;" onchange="khkt_lapKeHoach()">
+          <input type="number" id="khkt_quota" min="1" max="200" placeholder="15% GV" title="Để trống: khoảng 15% tổng số giáo viên của tổ (làm tròn lên)" style="width:100px;" onchange="khkt_lapKeHoach()">
           <label style="font-weight:normal;"><input type="checkbox" id="khkt_extra" onchange="khkt_lapKeHoach()"> Bổ sung lượt cho người đã có ít/nhiều</label>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu()">🔄 Tải lại dữ liệu</button>
           <button class="khkt-btn khkt-btn-green" id="khkt_btn_csv" onclick="khkt_xuatCSV()" disabled>⬇ Xuất CSV</button>
@@ -263,6 +265,34 @@
     return thangs;
   }
 
+  const TI_LE_MOI_THANG = 0.15; // mỗi tháng kiểm tra khoảng 15% tổng số giáo viên của tổ
+  const SO_TUAN = 4;            // mỗi tháng chia 4 tuần, bắt đầu từ thứ Hai đầu tiên của tháng
+
+  function thuHaiDauThang(thang) {
+    const d = new Date(thang.getFullYear(), thang.getMonth(), 1);
+    while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
+    return d;
+  }
+  function khoangTuan(thang, tuan) { // tuan: 0..3
+    const dau = thuHaiDauThang(thang);
+    dau.setDate(dau.getDate() + 7 * tuan);
+    const cuoi = new Date(dau.getFullYear(), dau.getMonth(), dau.getDate() + 6);
+    const f = function (d) { return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2); };
+    return "Tuần " + (tuan + 1) + " (" + f(dau) + " - " + f(cuoi) + ")";
+  }
+
+  // Các tuần (0..3) còn hiệu lực: bỏ tuần đã kết thúc trước ngày hôm nay (chỉ ảnh hưởng tháng hiện tại)
+  function tuanHopLe(thang, homNay) {
+    const hn = new Date(homNay.getFullYear(), homNay.getMonth(), homNay.getDate());
+    const ds = [];
+    for (let w = 0; w < SO_TUAN; w++) {
+      const dau = thuHaiDauThang(thang);
+      const cuoi = new Date(dau.getFullYear(), dau.getMonth(), dau.getDate() + 7 * w + 6);
+      if (cuoi >= hn) ds.push(w);
+    }
+    return ds.length ? ds : [0, 1, 2, 3];
+  }
+
   function lapChoMotTo(to, nguoiCuaTo, lichSu, y0, homNay, quotaNhap, lapThem) {
     const ngayDau = new Date(y0, 8, 1), ngayCuoi = new Date(y0 + 1, 7, 31, 23, 59, 59);
     const ds = phanTichNguoi(nguoiCuaTo, lichSu, ngayDau, ngayCuoi);
@@ -272,23 +302,33 @@
       const batBuoc = ds.filter(function (p) { return p[loai].nhom === "KTL" || p[loai].nhom === "CHUA"; });
       const them = ds.filter(function (p) { return p[loai].nhom === "IT" || p[loai].nhom === "NHIEU"; });
       const soThang = thangs.length;
-      const quotaTuDong = soThang ? Math.max(1, Math.ceil(batBuoc.length / soThang)) : 0;
+      const quotaTuDong = soThang ? Math.max(1, Math.ceil(ds.length * TI_LE_MOI_THANG)) : 0;
+      const toiThieu = soThang ? Math.max(1, Math.ceil(batBuoc.length / soThang)) : 0;
       const quota = quotaNhap && quotaNhap > 0 ? quotaNhap : quotaTuDong;
-      kq.quota[loai] = { quota: quota, tuDong: quotaTuDong, batBuoc: batBuoc.length };
+      kq.quota[loai] = { quota: quota, tuDong: quotaTuDong, toiThieu: toiThieu, batBuoc: batBuoc.length };
       kq.lich[loai] = thangs.map(function () { return []; });
       if (!soThang) return;
       if (quota * soThang < batBuoc.length) {
         kq.canhBao.push((loai === "DG" ? "Dự giờ" : "Khảo sát") + ": với " + quota + " lượt/tháng chỉ xếp được " + (quota * soThang) +
-          "/" + batBuoc.length + " người cần kiểm tra - cần tối thiểu " + quotaTuDong + " lượt/tháng để bảo đảm 100% trong năm học.");
+          "/" + batBuoc.length + " người cần kiểm tra - cần tối thiểu " + toiThieu + " lượt/tháng để bảo đảm 100% trong năm học.");
       }
       const hangDoi = batBuoc.slice().sort(soSanhUuTien(loai));
       if (lapThem) Array.prototype.push.apply(hangDoi, them.slice().sort(soSanhUuTien(loai)));
       let idx = 0;
       for (let m = 0; m < soThang && idx < hangDoi.length; m++) {
+        const hopLe = tuanHopLe(thangs[m], homNay);
         for (let k = 0; k < quota && idx < hangDoi.length; k++, idx++) {
           kq.lich[loai][m].push(hangDoi[idx]);
           hangDoi[idx][loai].thang = thangs[m];
+          hangDoi[idx][loai].tuan = hopLe[k % hopLe.length]; // rải đều vào các tuần còn hiệu lực, người ưu tiên cao xếp tuần đầu
         }
+      }
+    });
+    // Người vừa dự giờ vừa khảo sát trong cùng tháng: lệch tuần để không trùng
+    ds.forEach(function (p) {
+      if (p.DG.thang && p.KS.thang && p.DG.thang.getTime() === p.KS.thang.getTime() && p.DG.tuan === p.KS.tuan) {
+        const hl = tuanHopLe(p.KS.thang, homNay);
+        p.KS.tuan = hl[(hl.indexOf(p.KS.tuan) + Math.ceil(hl.length / 2)) % hl.length];
       }
     });
     return kq;
@@ -307,9 +347,25 @@
       const nguoiCuaTo = khDuLieu.nguoi.filter(function (n) { return n.to.toLowerCase() === t.ma.toLowerCase(); });
       return lapChoMotTo(t, nguoiCuaTo, khDuLieu.lichSu, y0, homNay, quotaNhap, lapThem);
     });
+    napOChonThang();
     veKetQua(y0);
     const btnCsv = document.getElementById("khkt_btn_csv");
     if (btnCsv) btnCsv.disabled = !khKetQua.length;
+  };
+
+  function napOChonThang() {
+    const sel = document.getElementById("khkt_thang");
+    if (!sel) return;
+    const cu = sel.value;
+    const thangs = khKetQua.length ? khKetQua[0].thangs : [];
+    sel.innerHTML = thangs.map(function (t) {
+      return `<option value="${t.getFullYear()}-${t.getMonth()}">${esc(tenThang(t))}</option>`;
+    }).join("");
+    if (cu && sel.querySelector(`option[value="${cu}"]`)) sel.value = cu;
+  }
+  window.khkt_veLai = function () {
+    if (!khDuLieu) return;
+    veKetQua(Number((document.getElementById("khkt_namhoc") || {}).value));
   };
 
   /* ---------------------------- HIỂN THỊ ---------------------------------- */
@@ -361,6 +417,24 @@
         h += `</tbody></table></div>`;
       }
 
+      // Chi tiết tháng đang chọn: chia 4 tuần từ thứ Hai đầu tiên của tháng
+      const chon = (document.getElementById("khkt_thang") || {}).value;
+      const mIdx = r.thangs.findIndex(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; });
+      if (mIdx >= 0) {
+        const tChon = r.thangs[mIdx];
+        h += `<div class="khkt-h">Chi tiết ${esc(tenThang(tChon))} - chia ${SO_TUAN} tuần từ thứ Hai đầu tiên của tháng</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
+          <th style="width:190px;">Tuần</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
+        for (let w = 0; w < SO_TUAN; w++) {
+          const cel = function (loai) {
+            const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
+            if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
+            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}</span>`; }).join("");
+          };
+          h += `<tr><td class="c"><b>${esc(khoangTuan(tChon, w))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
+        }
+        h += `</tbody></table></div>`;
+      }
+
       // Bảng chi tiết từng người
       const sapXep = r.nguoi.slice().sort(function (a, b) {
         const ra = Math.min(RANK[a.DG.nhom], RANK[a.KS.nhom]), rb = Math.min(RANK[b.DG.nhom], RANK[b.KS.nhom]);
@@ -374,7 +448,7 @@
       sapXep.forEach(function (p, i) {
         const o = function (loai) {
           const x = p[loai];
-          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom, loai)}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) : "—"}</td>`;
+          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom, loai)}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) + "<br><small>Tuần " + (x.tuan + 1) + "</small>" : "—"}</td>`;
         };
         h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
       });
@@ -392,8 +466,8 @@
     khKetQua.forEach(function (r) {
       r.nguoi.forEach(function (p) {
         dong.push([r.to.ten, p.ten,
-          p.DG.so, p.DG.cuoiXL, NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) : "",
-          p.KS.so, p.KS.cuoiXL, NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) : ""]);
+          p.DG.so, p.DG.cuoiXL, NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) + " - Tuần " + (p.DG.tuan + 1) : "",
+          p.KS.so, p.KS.cuoiXL, NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) + " - Tuần " + (p.KS.tuan + 1) : ""]);
       });
     });
     const csv = "﻿" + dong.map(function (d) { return d.map(cell).join(","); }).join("\r\n");
