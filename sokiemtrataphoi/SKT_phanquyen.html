@@ -87,6 +87,9 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h4 class="m-0 fw-bold" style="color: #1e3a8a; font-size: 16px; text-transform: uppercase;">KHAI BÁO LỚP HỌC (dùng chọn lớp chủ nhiệm và liên thông kết quả khảo sát)</h4>
             <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-warning fw-bold" onclick="dongBoLop(false)" title="Lấy danh mục lớp và GVCN từ trang DM_LOP của sổ đầu bài (xem trước, chưa ghi)">
+                    <i class="bi bi-arrow-repeat"></i> Đồng bộ từ sổ đầu bài
+                </button>
                 <button class="btn btn-sm btn-success fw-bold" onclick="addRowLop()">
                     <i class="bi bi-plus-circle"></i> Thêm mới
                 </button>
@@ -95,6 +98,7 @@
                 </button>
             </div>
         </div>
+        <div id="dongbo-lop-ketqua" class="mb-2" style="display:none; font-family: 'Times New Roman', serif; border:1px solid #f59e0b; background:#fffbeb; border-radius:6px; padding:8px 10px; max-height:45vh; overflow-y:auto;"></div>
         <div class="small text-secondary mb-2" style="font-family: 'Times New Roman', serif;">Ghi đúng tên lớp như trong phần mềm khảo sát học sinh (ví dụ: 1A1, 2B1) để hệ thống tự khớp kết quả.</div>
         <div class="table-container flex-grow-1" style="overflow-y: auto; border: 1px solid #9ca3af;">
             <table class="table table-bordered table-hover mb-0" id="tb-dmlop">
@@ -504,5 +508,44 @@ function loadBoPhan() {
                 alert("Lỗi kết nối máy chủ khi lưu danh mục lớp: " + err.message);
             })
             .skt_luu_dm_lop(mangdl);
+    }
+
+    // Đồng bộ danh mục lớp và lớp chủ nhiệm từ trang DM_LOP của sổ đầu bài.
+    // Bước 1 (ghi = false): chỉ xem trước. Bước 2 (ghi = true): chỉ khi người dùng bấm "Xác nhận ghi".
+    function dongBoLop(ghi) {
+        const box = document.getElementById('dongbo-lop-ketqua');
+        const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        document.getElementById('instant-loader').style.display = 'flex';
+        google.script.run
+            .withSuccessHandler(kq => {
+                document.getElementById('instant-loader').style.display = 'none';
+                box.style.display = 'block';
+                if (!kq || !kq.tcon) {
+                    box.innerHTML = '<b style="color:#b91c1c;">' + esc(kq && kq.tbao ? kq.tbao : 'Không đồng bộ được.') + '</b>';
+                    return;
+                }
+                const th = 'style="border:1px solid #cbd5e1; padding:3px 6px; background:#fef3c7;"';
+                const td = 'style="border:1px solid #cbd5e1; padding:3px 6px;"';
+                let h = '<div><b>' + (kq.daGhi ? '✅ Đã ghi: ' : 'Xem trước: ') + '</b>sổ đầu bài có ' + kq.soLop + ' lớp; khớp được giáo viên chủ nhiệm: <b>' + kq.khop.length + '</b>; cần sửa tay: <b>' + kq.khongKhop.length + '</b>.</div>';
+                if (!kq.daGhi) h += '<div class="my-1"><button class="btn btn-sm btn-primary fw-bold" onclick="dongBoLop(true)">Xác nhận ghi (cập nhật danh mục lớp và lớp chủ nhiệm đã khớp)</button> <span class="text-secondary">Giáo viên không khớp giữ nguyên lớp hiện có.</span></div>';
+                if (kq.khop.length) {
+                    h += '<div class="mt-2 fw-bold">Đã khớp</div><table style="border-collapse:collapse; width:100%; font-size:13px;"><tr><th ' + th + '>Lớp</th><th ' + th + '>GVCN (sổ đầu bài)</th><th ' + th + '>Giáo viên trong KHAIBAO</th><th ' + th + '>Lớp hiện tại</th></tr>'
+                        + kq.khop.map(k => '<tr><td ' + td + '>' + esc(k.lop) + '</td><td ' + td + '>' + esc(k.gvcn) + '</td><td ' + td + '>' + esc(k.ten) + '</td><td ' + td + '>' + (esc(k.lopCu) || '--') + (k.lopCu && k.lopCu !== k.lop ? ' → <b>' + esc(k.lop) + '</b>' : '') + '</td></tr>').join('') + '</table>';
+                }
+                if (kq.khongKhop.length) {
+                    h += '<div class="mt-2 fw-bold" style="color:#b91c1c;">Cần sửa tay ở mục 1.1 (cột Lớp chủ nhiệm)</div><table style="border-collapse:collapse; width:100%; font-size:13px;"><tr><th ' + th + '>Lớp</th><th ' + th + '>GVCN (sổ đầu bài)</th><th ' + th + '>Lý do</th></tr>'
+                        + kq.khongKhop.map(k => '<tr><td ' + td + '>' + esc(k.lop) + '</td><td ' + td + '>' + esc(k.gvcn) + '</td><td ' + td + '>' + esc(k.lyDo) + '</td></tr>').join('') + '</table>';
+                }
+                box.innerHTML = h;
+                if (kq.daGhi) {
+                    loadPhanQuyen(true); // nạp lại danh mục lớp và cột Lớp chủ nhiệm ở mục 1.1
+                }
+            })
+            .withFailureHandler(err => {
+                document.getElementById('instant-loader').style.display = 'none';
+                box.style.display = 'block';
+                box.innerHTML = '<b style="color:#b91c1c;">Lỗi kết nối máy chủ: ' + esc(err.message) + '</b>';
+            })
+            .skt_dongbo_dm_lop(ghi === true);
     }
 </script>
