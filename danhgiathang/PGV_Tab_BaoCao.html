@@ -253,10 +253,10 @@ if (typeof window.pgvEsc !== 'function') {
 
   function taidlBcao(batbuoc = false, amtham = false) {
     if (!batbuoc && dataiBcao) return; 
-    if (!amtham) datTaiDl(true, "Đang tải dữ liệu báo cáo...");
+    if (!amtham) window.pgvBaoTaiTab('khuBaoCao', true, "Đang tải dữ liệu báo cáo...");
     
     khachApi.layDlBcao(function(kq) {
-      if (!amtham) datTaiDl(false); 
+      if (!amtham) window.pgvBaoTaiTab('khuBaoCao', false); 
       let dlt = Array.isArray(kq) ? kq : kq.dliu; if (!dlt) return;
       dlBcaoGoc = dlt; dataiBcao = true; 
       const nams = [...new Set(dlt.map(r => r.nam))].filter(y => y);
@@ -268,7 +268,7 @@ if (typeof window.pgvEsc !== 'function') {
       if (nams.length > 0) lchon.val(nams[0]);
       veBangBcao();
       
-    }, typeof khiLoiMayChu !== 'undefined' ? khiLoiMayChu : function(e){ console.error(e); if(!amtham) anTaiDl(); });
+    }, function(e){ if(!amtham) window.pgvBaoTaiTab('khuBaoCao', false); if (typeof khiLoiMayChu !== 'undefined') khiLoiMayChu(e); else console.error(e); });
   }
 
   function veBangBcao() {
