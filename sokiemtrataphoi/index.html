@@ -133,7 +133,7 @@ _call: function(hdong, tso, lan_thu = 1) { // NÂNG CẤP: Thêm tham số đế
             skt_gopgio_thanhbao: function(payload) { this._call('skt_gopgio_thanhbao', payload); },
             skt_lay_phanquyen: function() { this._call('skt_lay_phanquyen', {}); },
             skt_luu_phanquyen: function(phamvi, cai_chau, mangdl) { this._call('skt_luu_phanquyen', { phamvi: phamvi, cai_chau: cai_chau, mangdl: mangdl }); },
-            skt_kh_laydl: function() { this._call('skt_kh_laydl', {}); },
+            skt_kh_laydl: function(lamMoi) { this._call('skt_kh_laydl', { lamMoi: !!lamMoi }); },
             skt_lay_bophan: function() { this._call('skt_lay_bophan', {}); },
             skt_luu_bophan: function(mangdl) { this._call('skt_luu_bophan', { mangdl: mangdl }); },
             skt_xoatep_dd: function(ddan) { this._call('skt_xoatep_dd', { ddan: ddan }); },
