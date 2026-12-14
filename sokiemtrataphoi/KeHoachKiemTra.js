@@ -49,7 +49,7 @@
 
   // Năm học: bắt đầu 01/09, kết thúc 31/05 (các tháng kế hoạch: 9 -> 5)
   function namHocHienTai(homNay) {
-    return homNay.getMonth() >= 5 ? homNay.getFullYear() : homNay.getFullYear() - 1; // từ tháng 6 trở đi coi như năm học mới
+    return homNay.getMonth() >= 8 ? homNay.getFullYear() : homNay.getFullYear() - 1; // từ 01/09 là năm học mới; tháng 6-8 vẫn thuộc năm học cũ
   }
   function layNgayHomNay() {
     const d = parseNgay(khDuLieu && khDuLieu.homNay);
@@ -271,6 +271,16 @@
     return thangs;
   }
 
+  // Ba tháng hè (6, 7, 8): không dự giờ/khảo sát, kiểm tra các nội dung khác (không dựa dữ liệu Sheet)
+  const NOI_DUNG_HE = ["An toàn cơ sở vật chất", "Bồi dưỡng chuyên môn", "Lao động cải tạo cơ sở vật chất"];
+  function layThangHe(y0) { return [5, 6, 7].map(function (m) { return new Date(y0 + 1, m, 1); }); }
+  function laThangHe(chon) { return /^\d+-[567]$/.test(chon || ""); }
+  function khoangThang(thang) {
+    const f = function (d) { return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2); };
+    const dau = thuHaiDauThang(thang), cuoi = new Date(dau.getFullYear(), dau.getMonth(), dau.getDate() + 7 * SO_TUAN - 1);
+    return f(dau) + " - " + f(cuoi);
+  }
+
   const TI_LE_MOI_THANG = 0.15; // mỗi tháng kiểm tra khoảng 15% tổng số giáo viên của tổ
   const SO_TUAN = 4;            // mỗi tháng chia 4 tuần, bắt đầu từ thứ Hai đầu tiên của tháng
 
@@ -365,7 +375,8 @@
     const sel = document.getElementById("khkt_thang");
     if (!sel) return;
     const cu = sel.value;
-    const thangs = khKetQua.length ? khKetQua[0].thangs : [];
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value) || namHocHienTai(layNgayHomNay());
+    const thangs = (khKetQua.length ? khKetQua[0].thangs : []).concat(khKetQua.length ? layThangHe(y0) : []);
     sel.innerHTML = thangs.map(function (t) {
       return `<option value="${t.getFullYear()}-${t.getMonth()}">${esc(tenThang(t))}</option>`;
     }).join("");
@@ -403,7 +414,7 @@
         <div class="khkt-card red"><b>${ktl}</b><span>Cần kiểm tra lại</span></div>
       </div>`;
       if (!r.thangs.length) {
-        h += `<div class="khkt-warn">Năm học này không còn tháng nào để lập lịch (kế hoạch tính từ tháng 9 đến hết tháng 5). Hãy chọn năm học kế tiếp ở ô Năm học.</div>`;
+        h += `<div class="khkt-warn">Năm học này không còn tháng nào để lập lịch (dự giờ, khảo sát lập từ tháng 9 đến hết tháng 5; tháng 6-8 kiểm tra nội dung khác). Hãy chọn năm học kế tiếp ở ô Năm học.</div>`;
       }
       r.canhBao.forEach(function (c) { h += `<div class="khkt-warn">⚠ ${esc(c)}</div>`; });
       if (r.thangs.length && !r.canhBao.length) {
@@ -422,13 +433,22 @@
           };
           h += `<tr><td class="c w1"><b>${esc(tenThang(t))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         });
+        layThangHe(y0).forEach(function (t) {
+          h += `<tr><td class="c w1"><b>${esc(tenThang(t))}</b></td><td colspan="2">Kiểm tra: ${NOI_DUNG_HE.map(esc).join("; ")}</td></tr>`;
+        });
         h += `</tbody></table></div>`;
       }
 
       // Chi tiết tháng đang chọn: chia 4 tuần từ thứ Hai đầu tiên của tháng
       const chon = (document.getElementById("khkt_thang") || {}).value;
       const mIdx = r.thangs.findIndex(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; });
-      if (mIdx >= 0) {
+      if (laThangHe(chon)) {
+        const tHe = layThangHe(y0).filter(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; })[0];
+        h += `<div class="khkt-h">Chi tiết ${esc(tenThang(tHe))} - kiểm tra trong tháng hè (${khoangThang(tHe)})</div><div class="khkt-scroll"><table class="khkt-table khkt-fix"><colgroup><col style="width:60px"><col><col style="width:170px"></colgroup><thead><tr>
+          <th class="w1">STT</th><th>Nội dung kiểm tra</th><th>Thời gian</th></tr></thead><tbody>`;
+        NOI_DUNG_HE.forEach(function (nd, i) { h += `<tr><td class="c">${i + 1}</td><td>${esc(nd)}</td><td class="c">${khoangThang(tHe)}</td></tr>`; });
+        h += `</tbody></table></div>`;
+      } else if (mIdx >= 0) {
         const tChon = r.thangs[mIdx];
         h += `<div class="khkt-h">Chi tiết ${esc(tenThang(tChon))} - chia ${SO_TUAN} tuần từ thứ Hai đầu tiên của tháng</div><div class="khkt-scroll"><table class="khkt-table khkt-fix"><colgroup><col style="width:170px"><col><col></colgroup><thead><tr>
           <th class="w1">Tuần</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
@@ -558,6 +578,20 @@
       [22, 30, 10, 14, 13, 16, 22, 10, 14, 13, 16, 22].forEach(function (w, i) { ws2.getColumn(i + 1).width = w; });
       ws2.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 12 } };
 
+      // Trang 3: Kiểm tra tháng hè (6, 7, 8)
+      const ws3 = wb.addWorksheet("Kiểm tra tháng hè");
+      ws3.mergeCells("A1:E1");
+      ws3.getCell("A1").value = "KẾ HOẠCH KIỂM TRA THÁNG HÈ NĂM HỌC " + y0 + " - " + (y0 + 1);
+      ws3.getCell("A1").font = { name: "Times New Roman", size: 14, bold: true };
+      ws3.getCell("A1").alignment = { horizontal: "center" };
+      ws3.getRow(3).values = ["Tháng", "Thời gian", "STT", "Nội dung kiểm tra", "Người kiểm tra"];
+      tieuDeBang(ws3, 3, 5);
+      layThangHe(y0).forEach(function (t) {
+        NOI_DUNG_HE.forEach(function (nd, i) { ws3.addRow([tenThang(t), khoangThang(t), i + 1, nd, ""]); });
+      });
+      vienOChiTiet(ws3, 4, 5, [1, 2, 3]);
+      [14, 20, 8, 40, 24].forEach(function (w, i) { ws3.getColumn(i + 1).width = w; });
+
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
       const a = document.createElement("a");
@@ -584,7 +618,24 @@
     const trang = [];
     let tChonDauTien = null;
 
-    khKetQua.forEach(function (r) {
+    if (laThangHe(chon)) {
+      const tHe = layThangHe(y0).filter(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; })[0];
+      tChonDauTien = tHe;
+      const hangHe = NOI_DUNG_HE.map(function (nd, i) {
+        return `<tr><td class="c">${i + 1}</td><td>${esc(nd)}</td><td class="c">${khoangThang(tHe)}</td><td></td></tr>`;
+      }).join("");
+      trang.push(`<section class="trang">
+        <table class="tieude"><tr>
+          <td class="trai"><div>${esc(tenTruong)}</div><div class="gach">_______________</div></td>
+          <td class="phai"><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b></div><div><b>Độc lập - Tự do - Hạnh phúc</b></div><div class="gach">_______________________</div></td>
+        </tr><tr><td></td><td class="phai"><i>......................, ngày ..... tháng ..... năm 20.....</i></td></tr></table>
+        <h2>KẾ HOẠCH KIỂM TRA THÁNG ${tHe.getMonth() + 1}/${tHe.getFullYear()}</h2>
+        <p class="c">Năm học ${y0} - ${y0 + 1}</p>
+        <p>Nhà trường lập kế hoạch kiểm tra tháng ${tHe.getMonth() + 1}/${tHe.getFullYear()} (thời gian hè) như sau:</p>
+        <table class="bang"><thead><tr><th style="width:8%">STT</th><th>Nội dung kiểm tra</th><th style="width:20%">Thời gian</th><th style="width:20%">Người kiểm tra</th></tr></thead><tbody>${hangHe}</tbody></table>
+        <table class="ky"><tr><td><b>NGƯỜI LẬP KẾ HOẠCH</b><br><i>(Ký, ghi rõ họ tên)</i></td><td><b>HIỆU TRƯỞNG</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i></td></tr></table>
+      </section>`);
+    } else khKetQua.forEach(function (r) {
       const mIdx = r.thangs.findIndex(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; });
       if (mIdx < 0 || !r.nguoi.length) return;
       const t = r.thangs[mIdx];
