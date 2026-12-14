@@ -1072,9 +1072,9 @@ function kiemtqvata(tk_chuyen_den = null, so_lan_thu = 1) {
 
             const q_c_t = String(window.sktquyenht).trim().toLowerCase();
             const btnPhanQuyen = document.querySelector('button[onclick*="TabPhanQuyen"]');
-            // Tab Kế hoạch kiểm tra: chỉ hiện cho người kiểm tra (x) và quản trị tối cao (xxx); máy chủ vẫn kiểm tra lại quyền
+            // Tab Kế hoạch kiểm tra: hiển thị công khai cho mọi tài khoản đăng nhập (chỉ xem); máy chủ vẫn yêu cầu tài khoản có trong KHAIBAO
             const btnKeHoach = document.querySelector('button[onclick*="khkt_moTab"]');
-            if (btnKeHoach) btnKeHoach.style.display = (q_c_t === 'x' || q_c_t === 'xxx') ? '' : 'none';
+            if (btnKeHoach) btnKeHoach.style.display = '';
             if (q_c_t === 'xx') {
                 document.querySelectorAll('.menu-btn:not([onclick*="TabPhanQuyen"]):not(.menu-logout)').forEach(b => b.style.display = 'none');
                 if (btnPhanQuyen) { btnPhanQuyen.style.display = 'flex'; chuyentth('TabPhanQuyen', btnPhanQuyen); }
