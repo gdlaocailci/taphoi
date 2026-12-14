@@ -79,7 +79,7 @@ async function taiExcel(dsLop, tenTep) {
     });
     L.hs.forEach((h, k) => {
       const r = 6 + k;
-      dat(r, 0, h.stt, S.giua); dat(r, 1, h.hoTen, S.o);
+      dat(r, 0, k + 1, S.giua); dat(r, 1, h.hoTen, S.o);
       L.mon.forEach((m, i) => {
         const c = 2 + i * 2, v = h.diemTruoc[m];
         if (v === null || v === undefined) { dat(r, c, '–', S.giua); dat(r, c + 1, '', S.giua); gop(r, c, r, c + 1); }
@@ -114,7 +114,7 @@ function inDanhSach(dsLop) {
     <table><thead>
       <tr><th rowspan="2" style="width:7%">STT</th><th rowspan="2">Họ và tên</th>${L.mon.map(m => `<th colspan="2">${esc(m)}</th>`).join('')}</tr>
       <tr>${L.mon.map(() => '<th class="nho">Lần trước</th><th class="nho">Lần này</th>').join('')}</tr></thead>
-      <tbody>${L.hs.map(h => `<tr><td class="c">${h.stt}</td><td>${esc(h.hoTen)}</td>
+      <tbody>${L.hs.map((h, k) => `<tr><td class="c">${k + 1}</td><td>${esc(h.hoTen)}</td>
         ${L.mon.map(m => {
           const v = h.diemTruoc[m];
           if (v === null || v === undefined) return '<td class="c" colspan="2">–</td>';

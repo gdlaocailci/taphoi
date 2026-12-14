@@ -178,15 +178,15 @@ function veTraCuu() {
   const soHS = new Set(kq.map(r => r.lop + '|' + r.hoTen)).size;
   $('tcMoTa').textContent = `Tìm thấy ${kq.length} lượt kết quả của ${soHS} học sinh. Bấm vào tên để xem lịch sử điểm qua các đợt.`;
   const GIOI_HAN = 400;
-  const cot = ['Tháng', 'Đợt', 'Lớp', 'STT', 'Họ và tên', ...mon, 'ĐTB'];
-  const dong = kq.map(r => {
+  const cot = ['STT', 'Tháng', 'Đợt', 'Lớp', 'Họ và tên', ...mon, 'ĐTB'];
+  const dong = kq.map((r, i) => {
     const ds = mon.map(m => r.diem[m]).filter(v => v !== null);
-    return [r.thang, r.lan, r.lop, r.stt, r.hoTen, ...mon.map(m => r.diem[m]), ds.length ? tb(ds) : null];
+    return [i + 1, r.thang, r.lan, r.lop, r.hoTen, ...mon.map(m => r.diem[m]), ds.length ? tb(ds) : null];
   });
   TK.xuat.tc = { ten: 'tra-cuu', cot, dong };
   $('tcKetQua').innerHTML = kq.length ? `<table class="tbl"><thead><tr>${cot.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
-    ${dong.slice(0, GIOI_HAN).map(d => `<tr><td>${esc(d[0])}</td><td>${esc(d[1])}</td><td><b>${esc(d[2])}</b></td><td class="num">${d[3]}</td>
-      <td><a href="#" class="hs-link" data-lop="${esc(d[2])}" data-ten="${esc(d[4])}">${esc(d[4])}</a></td>
+    ${dong.slice(0, GIOI_HAN).map(d => `<tr><td class="ctr">${d[0]}</td><td>${esc(d[1])}</td><td>${esc(d[2])}</td><td><b>${esc(d[3])}</b></td>
+      <td><a href="#" class="hs-link" data-lop="${esc(d[3])}" data-ten="${esc(d[4])}">${esc(d[4])}</a></td>
       ${mon.map((m, i) => tdDiem(d[5 + i])).join('')}<td class="num"><b>${f2(d[d.length - 1])}</b></td></tr>`).join('')}
     </tbody></table>${kq.length > GIOI_HAN ? `<div class="note">Đang hiện ${GIOI_HAN}/${kq.length} dòng đầu. Thu hẹp bộ lọc hoặc bấm "Xuất Excel" để lấy đủ.</div>` : ''}`
     : '<div class="empty">Không có kết quả phù hợp bộ lọc.</div>';

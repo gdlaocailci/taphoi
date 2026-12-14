@@ -173,7 +173,7 @@ function hienManNhap(ban, d) {
       <tr>${mon.map(() => '<th class="subh">Lần trước</th><th class="subh">Lần này</th>').join('')}</tr>
     </thead>
     <tbody>${d.hocSinh.map((h, i) => `<tr>
-      <td class="stt">${h.stt}</td>
+      <td class="stt">${i + 1}</td>
       <td class="name">${esc(h.hoTen)}</td>
       ${mon.map(m => {
         const v = h.diemTruoc[m];
