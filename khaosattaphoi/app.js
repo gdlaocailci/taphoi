@@ -166,18 +166,20 @@ function hienManNhap(ban, d) {
   }
   // Chỉ hiện các môn có ít nhất một HS dưới 5
   const mon = state.dm.mon.filter(m => d.hocSinh.some(h => h.monYeu.includes(m)));
-  $('bangHS').style.setProperty('--cols', mon.length);
-  $('bangHS').innerHTML = `
-    <div class="row head"><div>STT</div><div>Họ và tên</div>${mon.map(m => `<div>${esc(m)}</div>`).join('')}</div>
-    ${d.hocSinh.map((h, i) => `<div class="row">
-      <div class="stt">${h.stt}</div>
-      <div class="name">${esc(h.hoTen)}</div>
+  $('bangHS').innerHTML = `<table class="entry-tbl">
+    <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => '<col class="c-prev"><col class="c-in">').join('')}</colgroup>
+    <thead>
+      <tr><th rowspan="2">STT</th><th rowspan="2" class="left">Họ và tên</th>${mon.map(m => `<th colspan="2" class="grp">${esc(m)}</th>`).join('')}</tr>
+      <tr>${mon.map(() => '<th class="subh">Lần trước</th><th class="subh">Lần này</th>').join('')}</tr>
+    </thead>
+    <tbody>${d.hocSinh.map((h, i) => `<tr>
+      <td class="stt">${h.stt}</td>
+      <td class="name">${esc(h.hoTen)}</td>
       ${mon.map(m => h.monYeu.includes(m)
-        ? `<label class="score"><span class="sub">${esc(m)}</span>
-             <span class="prev" title="Điểm lần trước">${fmt(h.diemTruoc[m])}</span><span class="arrow">→</span>
-             <input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}" placeholder="Điểm"></label>`
-        : `<div class="score pass"><span class="sub">${esc(m)}</span><span class="okchip">Đạt ${fmt(h.diemTruoc[m])}</span></div>`).join('')}
-    </div>`).join('')}`;
+        ? `<td class="prev-td" data-mon="${esc(m)}"><span class="prev">${fmt(h.diemTruoc[m])}</span></td>
+           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}" placeholder="Điểm" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`
+        : `<td colspan="2" class="pass-td" data-mon="${esc(m)}"><span class="okchip">Đạt ${fmt(h.diemTruoc[m])} · không khảo sát lại</span></td>`).join('')}
+    </tr>`).join('')}</tbody></table>`;
   const inputs = [...$('bangHS').querySelectorAll('input')];
   inputs.forEach((inp, k) => {
     inp.oninput = () => { danhGiaO(inp); capNhatTienDo(); };

@@ -241,3 +241,54 @@ body.entry .tabs{display:none}
   .filters .field.grow{flex-basis:100%}
   #tkLamMoi{flex:1 1 100%;justify-content:center}
 }
+
+/* ===== Bảng nhập điểm có kẻ khung ===== */
+.students{overflow:auto}
+.entry-tbl{width:100%;border-collapse:collapse;font-size:.95rem;background:#fff}
+.entry-tbl col.c-stt{width:64px}.entry-tbl col.c-prev{width:110px}.entry-tbl col.c-in{width:140px}
+.entry-tbl th,.entry-tbl td{border:1px solid #cbd5e1;padding:8px 10px;text-align:center;vertical-align:middle}
+.entry-tbl thead th{background:var(--navy);color:#fff;font-weight:600;font-size:.88rem;position:sticky;top:0;z-index:2}
+.entry-tbl thead tr:nth-child(2) th{top:38px}
+.entry-tbl thead th.grp{font-size:.95rem;letter-spacing:.02em}
+.entry-tbl thead th.subh{background:#dbeafe;color:var(--navy);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+.entry-tbl th.left,.entry-tbl td.name{text-align:left}
+.entry-tbl tbody tr:nth-child(even) td{background:#f8fafc}
+.entry-tbl tbody tr:hover td{background:#eff6ff}
+.entry-tbl td.stt{color:var(--muted);font-variant-numeric:tabular-nums}
+.entry-tbl td.name{font-weight:500;white-space:nowrap}
+.entry-tbl td.prev-td{background:#fef2f2!important}
+.entry-tbl td.prev-td .prev{background:transparent;padding:0;font-size:1rem}
+.entry-tbl td.in-td{padding:5px 8px}
+.entry-tbl td.in-td input{width:100%;max-width:110px;text-align:center;font-weight:600;padding:7px;border-radius:8px}
+.entry-tbl td.in-td input.up{background:var(--green-bg);border-color:#86efac;color:var(--green)}
+.entry-tbl td.in-td input.down{background:var(--red-bg);border-color:#fca5a5;color:var(--red)}
+.entry-tbl td.in-td input.invalid{border-color:var(--amber);background:var(--amber-bg)}
+.entry-tbl td.pass-td{background:repeating-linear-gradient(135deg,#f0fdf4 0 8px,#e7f8ec 8px 9px)!important}
+.entry-tbl td.pass-td .okchip{background:transparent;padding:0;font-size:.82rem}
+
+/* Thanh công cụ tải */
+.map-toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.map-toolbar .chips{margin-bottom:0}
+.dl-group{display:flex;gap:8px;flex-wrap:wrap}
+.dl-group .btn{padding:8px 14px;font-size:.88rem}
+
+@media (max-width:720px){
+  .students{overflow:visible}
+  .entry-tbl,.entry-tbl tbody{display:block;background:transparent}
+  .entry-tbl colgroup,.entry-tbl thead{display:none}
+  .entry-tbl tr{display:grid;grid-template-columns:1fr auto auto;gap:6px 8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .entry-tbl td{border:0;padding:0;background:transparent!important;text-align:left}
+  .entry-tbl td.stt{grid-column:1/-1;display:none}
+  .entry-tbl td.name{grid-column:1/-1;font-weight:600;padding-bottom:4px;border-bottom:1px dashed var(--line);white-space:normal}
+  .entry-tbl td.prev-td{grid-column:1/3;display:flex;justify-content:space-between;align-items:center}
+  .entry-tbl td.prev-td::before,.entry-tbl td.pass-td::before{content:attr(data-mon);color:var(--muted);font-size:.88rem}
+  .entry-tbl td.prev-td .prev{background:var(--red-bg);padding:5px 10px;border-radius:8px}
+  .entry-tbl td.in-td input{width:96px;font-size:1rem}
+  .entry-tbl td.pass-td{grid-column:1/-1;display:flex;justify-content:space-between}
+  .map-toolbar .dl-group,.entry-head .dl-group{width:100%}
+  .dl-group .btn{flex:1;justify-content:center}
+}
+@media (max-width:720px){
+  .entry-tbl tbody td.prev-td,.entry-tbl tbody td.pass-td{background:transparent!important}
+  .entry-tbl tbody td.pass-td .okchip{background:var(--green-bg);padding:4px 10px;border-radius:999px}
+}
