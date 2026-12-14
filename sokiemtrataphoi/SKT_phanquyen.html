@@ -9,6 +9,9 @@
   <li class="nav-item">
     <a class="nav-link fw-bold text-secondary" id="btn-tab-1-2" href="#" onclick="chuyenTabPQ('tab-1-2', this)" style="cursor:pointer;">1.2 Khai báo bộ phận</a>
   </li>
+  <li class="nav-item">
+    <a class="nav-link fw-bold text-secondary" id="btn-tab-1-3" href="#" onclick="chuyenTabPQ('tab-1-3', this)" style="cursor:pointer;">1.3 Khai báo lớp học</a>
+  </li>
 </ul>
 
 <div class="bg-white p-3 rounded shadow-sm border d-flex flex-column" style="height: calc(100vh - 160px);">
@@ -41,7 +44,8 @@
                         <th style="width: 28%;">Họ và tên</th>
                         <th style="width: 30%;">Định danh (Tài khoản)</th>
                         <th style="width: 15%;">Quyền</th>
-                        <th style="width: 20%;">Tổ chuyên môn</th>
+                        <th style="width: 15%;">Tổ chuyên môn</th>
+                        <th style="width: 10%;">Lớp chủ nhiệm</th>
                     </tr>
                 </thead>
                 <tbody id="tb-phanquyen-body">
@@ -79,6 +83,34 @@
         </div>
     </div>
 
+    <div id="tab-1-3" class="khung-tab-pq d-none flex-column" style="height: 100%;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="m-0 fw-bold" style="color: #1e3a8a; font-size: 16px; text-transform: uppercase;">KHAI BÁO LỚP HỌC (dùng chọn lớp chủ nhiệm và liên thông kết quả khảo sát)</h4>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-success fw-bold" onclick="addRowLop()">
+                    <i class="bi bi-plus-circle"></i> Thêm mới
+                </button>
+                <button class="btn btn-sm btn-primary fw-bold" onclick="saveDmLop()">
+                    <i class="bi bi-save"></i> Cập nhật
+                </button>
+            </div>
+        </div>
+        <div class="small text-secondary mb-2" style="font-family: 'Times New Roman', serif;">Ghi đúng tên lớp như trong phần mềm khảo sát học sinh (ví dụ: 1A1, 2B1) để hệ thống tự khớp kết quả.</div>
+        <div class="table-container flex-grow-1" style="overflow-y: auto; border: 1px solid #9ca3af;">
+            <table class="table table-bordered table-hover mb-0" id="tb-dmlop">
+                <thead class="table-warning sticky-top" style="z-index: 5;">
+                    <tr>
+                        <th style="width: 50px;" class="text-center">Xóa</th>
+                        <th style="width: 60px;" class="text-center">STT</th>
+                        <th>Tên lớp</th>
+                    </tr>
+                </thead>
+                <tbody id="tb-dmlop-body">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
 </div>
 
 <script>
@@ -94,7 +126,7 @@
         document.getElementById(tabId).classList.remove('d-none');
         document.getElementById(tabId).classList.add('d-flex');
         
-        document.querySelectorAll('#btn-tab-1-1, #btn-tab-1-2').forEach(el => {
+        document.querySelectorAll('#btn-tab-1-1, #btn-tab-1-2, #btn-tab-1-3').forEach(el => {
             el.classList.remove('active', 'text-primary');
             el.classList.add('text-secondary');
         });
@@ -118,6 +150,8 @@ function loadPhanQuyen() {
                 
                 document.getElementById('inp-phamvi').value = kq.phamvi;
                 document.getElementById('inp-idtmdoc').value = kq.cai_tui_do || '';
+                window._dsLopPQ = Array.isArray(kq.dslop) ? kq.dslop : [];
+                renderDmLop();
                 
                 const tbody = document.getElementById('tb-phanquyen-body');
                 tbody.innerHTML = '';
@@ -127,7 +161,7 @@ function loadPhanQuyen() {
                     for (let i = 0; i < kq.dlieu.length; i++) {
                         let row = kq.dlieu[i];
                         if (String(row[1]).trim() !== '' || String(row[2]).trim() !== '') { 
-                            addRowPQ(row[1], row[2], row[3], row[4]);
+                            addRowPQ(row[1], row[2], row[3], row[4], row[6]);
                         }
                     }
                 }
@@ -162,7 +196,27 @@ function loadPhanQuyen() {
         });
     }
 
-    function addRowPQ(ten = '', taikhoan = '', quyen = '', to = '') {
+    // Danh sách lớp (KHAIBAO cột M, khai báo ở mục 1.3) dùng cho cột "Lớp chủ nhiệm"
+    window._dsLopPQ = window._dsLopPQ || [];
+    function dungOptionLopPQ(giaTriDangChon) {
+        const gt = String(giaTriDangChon || '').trim();
+        const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        let html = '<option value="">--</option>';
+        let coGiaTri = false;
+        window._dsLopPQ.forEach(l => {
+            if (l === gt) coGiaTri = true;
+            html += '<option value="' + esc(l) + '"' + (l === gt ? ' selected' : '') + '>' + esc(l) + '</option>';
+        });
+        if (gt !== '' && !coGiaTri) html += '<option value="' + esc(gt) + '" selected>' + esc(gt) + '</option>';
+        return html;
+    }
+    function lamMoiOptionLopPQ() {
+        document.querySelectorAll('#tb-phanquyen-body .lop-col').forEach(sel => {
+            sel.innerHTML = dungOptionLopPQ(sel.value);
+        });
+    }
+
+    function addRowPQ(ten = '', taikhoan = '', quyen = '', to = '', lop = '') {
         const tbody = document.getElementById('tb-phanquyen-body');
         const tr = document.createElement('tr');
         
@@ -187,6 +241,9 @@ function loadPhanQuyen() {
             </td>
             <td>
                 <select class="cell-input to-col" style="cursor:pointer;">${dungOptionToPQ(to)}</select>
+            </td>
+            <td>
+                <select class="cell-input lop-col" style="cursor:pointer;">${dungOptionLopPQ(lop)}</select>
             </td>
         `;
         
@@ -223,6 +280,7 @@ function savePhanQuyen() {
         const cai_chau = document.getElementById('inp-idtmdoc').value.trim();
         const rows = document.getElementById('tb-phanquyen-body').querySelectorAll('tr');
         const mangdl = [];
+        const mang_lop = [];
         let tonTaiNguoiXX = false; 
         
         rows.forEach((row, idx) => {
@@ -230,11 +288,13 @@ function savePhanQuyen() {
             const taikhoan = row.querySelector('.tk-col').value.trim();
             const quyen = row.querySelector('.quyen-col').value.trim();
             const to = row.querySelector('.to-col').value.trim();
+            const lopcn = row.querySelector('.lop-col') ? row.querySelector('.lop-col').value.trim() : '';
             
             if (quyen === 'xx') tonTaiNguoiXX = true;
             
             if (ten !== '' || taikhoan !== '') {
                 mangdl.push([idx + 1, ten, taikhoan, quyen, to]);
+                mang_lop.push(lopcn);
             }
         });
         
@@ -262,7 +322,7 @@ function savePhanQuyen() {
                 document.getElementById('instant-loader').style.display = 'none';
                 alert("Lỗi kết nối máy chủ: " + err.message);
             })
-            .skt_luu_phanquyen(phamvi, cai_chau, mangdl);
+            .skt_luu_phanquyen(phamvi, cai_chau, mangdl, mang_lop);
     }
 
     // -----------------------------------------------------
@@ -371,5 +431,72 @@ function loadBoPhan() {
                 alert("Lỗi kết nối máy chủ khi lưu bộ phận: " + err.message);
             })
             .skt_luu_bophan(mangdl);
+    }
+
+    // -----------------------------------------------------
+    // KHỐI 1.3: KHAI BÁO LỚP HỌC (danh mục tên lớp)
+    // -----------------------------------------------------
+    function renderDmLop() {
+        const tbody = document.getElementById('tb-dmlop-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        (window._dsLopPQ || []).forEach(l => addRowLop(l));
+        updateSTTLop();
+    }
+    function addRowLop(ten = '') {
+        const tbody = document.getElementById('tb-dmlop-body');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-center align-middle">
+                <button class="btn-icon-del" onclick="deleteRowLop(this)" title="Xóa dòng"><i class="bi bi-trash"></i></button>
+            </td>
+            <td class="text-center align-middle fw-bold stt-col-lop" style="color: #64748b;"></td>
+            <td><input type="text" class="cell-input ten-lop-col" placeholder="Nhập tên lớp (ví dụ: 1A1)..."></td>
+        `;
+        tr.querySelector('.ten-lop-col').value = ten;
+        tbody.appendChild(tr);
+        updateSTTLop();
+        if (ten === '') {
+            setTimeout(() => {
+                tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                tr.querySelector('.ten-lop-col').focus();
+            }, 50);
+        }
+    }
+    function deleteRowLop(btn) {
+        if (confirm("Thầy/Cô có chắc chắn muốn xóa lớp này khỏi danh mục? (Các giáo viên đang chọn lớp này vẫn giữ giá trị cũ cho đến khi thay đổi.)")) {
+            btn.closest('tr').remove();
+            updateSTTLop();
+        }
+    }
+    function updateSTTLop() {
+        document.querySelectorAll('#tb-dmlop-body tr').forEach((row, idx) => {
+            row.querySelector('.stt-col-lop').innerText = idx + 1;
+        });
+    }
+    function saveDmLop() {
+        const mangdl = [];
+        document.querySelectorAll('#tb-dmlop-body .ten-lop-col').forEach(inp => {
+            const l = inp.value.trim();
+            if (l !== '') mangdl.push([l]);
+        });
+        document.getElementById('instant-loader').style.display = 'flex';
+        google.script.run
+            .withSuccessHandler(kq => {
+                document.getElementById('instant-loader').style.display = 'none';
+                if (kq.tcon) {
+                    alert("✅ " + kq.tbao);
+                    window._dsLopPQ = Array.isArray(kq.dslop) ? kq.dslop : [];
+                    renderDmLop();
+                    lamMoiOptionLopPQ();
+                } else {
+                    alert("⛔ Lỗi cập nhật danh mục lớp: " + kq.tbao);
+                }
+            })
+            .withFailureHandler(err => {
+                document.getElementById('instant-loader').style.display = 'none';
+                alert("Lỗi kết nối máy chủ khi lưu danh mục lớp: " + err.message);
+            })
+            .skt_luu_dm_lop(mangdl);
     }
 </script>

@@ -481,8 +481,20 @@
   <div class="table-footer-bar">
     <div class="add-row-container">
       <button type="button" class="btn-add-row reactbits-btn" onclick="themdongmo()"><span>➕</span> Thêm dòng</button>
+      <button type="button" id="btnKetQuaKS" class="btn-add-row reactbits-btn" onclick="moKetQuaKhaoSat()" title="Xem kết quả khảo sát học sinh lớp chủ nhiệm của giáo viên được kiểm tra"><span>📊</span> Kết quả khảo sát HS</button>
     </div>
     <button id="btnSave" class="btn-save reactbits-btn" onclick="xulylu()">LƯU KẾT QUẢ</button>
+  </div>
+
+  <div id="ks_modal" class="modal-overlay" style="display: none;">
+    <div class="modal-box" style="width:min(960px,96vw); max-width:96vw; max-height:92vh; overflow-y:auto; text-align:left;">
+      <div class="modal-title"><span style="font-size: 20px; margin-right: 2px;">📊</span><span id="ks_tieude">KẾT QUẢ KHẢO SÁT HỌC SINH</span></div>
+      <div id="ks_noidung" style="font-family:'Times New Roman',serif; font-size:14px;"></div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="ks_dong()">Đóng</button>
+        <button class="btn-confirm" id="ks_btn_apdung" onclick="ks_apDung()" style="display:none;">Áp dụng vào dòng đã chọn</button>
+      </div>
+    </div>
   </div>
 
   <div id="customConfirmModal" class="modal-overlay" style="display: none;">
@@ -2204,6 +2216,169 @@ function xulyxo() {
       reader.readAsDataURL(file);
   }
   // --- KẾT THÚC KHỐI KÝ SỐ ---
+
+
+  /* ========================================================================== */
+  /* LIÊN THÔNG KẾT QUẢ KHẢO SÁT HỌC SINH                                       */
+  /* - Chỉ ĐỌC kết quả từ phần mềm khảo sát (qua máy chủ Sổ kiểm tra).          */
+  /* - Hiển thị sự tiến bộ giữa hai đợt khảo sát; KHÔNG tự xếp loại.            */
+  /* - Người kiểm tra chọn xếp loại và bấm "Áp dụng"; dữ liệu chỉ được ghi khi   */
+  /*   bấm LƯU KẾT QUẢ như mọi dòng kiểm tra khác.                             */
+  /* ========================================================================== */
+  var KSKQ = { dot: [], mon: [], lop: '', gv: '', tomTat: '' };
+  function ks_esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function ks_ten(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function ks_f1(v) { return (v == null || isNaN(v)) ? '–' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','); }
+  function ks_pct(v) { return (v == null || isNaN(v)) ? '–' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',') + '%'; }
+  function ks_dong() { document.getElementById('ks_modal').style.display = 'none'; }
+  function ks_hien(html, coNutApDung) {
+    document.getElementById('ks_noidung').innerHTML = html;
+    document.getElementById('ks_btn_apdung').style.display = coNutApDung ? '' : 'none';
+  }
+
+  function moKetQuaKhaoSat() {
+    const ten = ks_ten(document.getElementById('cbGiaoVien').value);
+    if (!ten) { hienhth('Hãy chọn giáo viên được kiểm tra trước.'); return; }
+    const gv = (dlgvi || []).find(x => ks_ten(x.tenn) === ten);
+    if (!gv) { hienhth('Không tìm thấy giáo viên này trong danh sách.'); return; }
+    const lop = String(gv.lop || '').trim();
+    if (!lop) { hienhth('Giáo viên "' + gv.tenn + '" chưa được khai báo lớp chủ nhiệm. Vào mục Phân quyền (1.1) để chọn lớp chủ nhiệm.'); return; }
+    KSKQ.lop = lop; KSKQ.gv = gv.tenn;
+    document.getElementById('ks_modal').style.display = 'flex';
+    document.getElementById('ks_tieude').innerText = 'KẾT QUẢ KHẢO SÁT HỌC SINH – LỚP ' + lop;
+    ks_hien('<div style="padding:16px; text-align:center;">Đang lấy kết quả khảo sát của lớp ' + ks_esc(lop) + '...</div>', false);
+    google.script.run
+      .withSuccessHandler(function (kq) {
+        if (!kq || !kq.tcon) { ks_hien('<div style="padding:16px; color:#b91c1c; font-weight:bold;">' + ks_esc(kq && kq.tbao ? kq.tbao : 'Không lấy được dữ liệu khảo sát.') + '</div>', false); return; }
+        ks_xuLy(kq);
+      })
+      .withFailureHandler(function (err) {
+        ks_hien('<div style="padding:16px; color:#b91c1c; font-weight:bold;">' + ks_esc(err && err.message ? err.message : 'Lỗi kết nối.') + '</div>', false);
+      })
+      .skt_ks_laykq(lop, '');
+  }
+
+  function ks_xuLy(kq) {
+    const mon = kq.mon || [];
+    const map = {};
+    (kq.rows || []).forEach(function (r) {
+      const diem = r.slice(3);
+      if (!diem.some(function (v) { return v !== null; })) return;
+      const k = r[0] + '|' + r[1];
+      if (!map[k]) map[k] = { thang: r[0], lan: r[1], thuTu: (kq.thang || []).indexOf(r[0]) * 100 + (kq.lan || []).indexOf(r[1]), hs: {} };
+      map[k].hs[ks_ten(r[2])] = { ten: r[2], diem: diem };
+    });
+    KSKQ.dot = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.thuTu - b.thuTu; });
+    KSKQ.mon = mon;
+    KSKQ.namHoc = kq.namHoc || '';
+    if (KSKQ.dot.length === 0) {
+      ks_hien('<div style="padding:16px;">Lớp <b>' + ks_esc(KSKQ.lop) + '</b> chưa có điểm khảo sát trong năm học ' + ks_esc(KSKQ.namHoc) + '. Hãy kiểm tra tên lớp ở mục Phân quyền (1.3) có trùng với tên lớp trong phần mềm khảo sát.</div>', false);
+      return;
+    }
+    ks_ve(KSKQ.dot.length > 1 ? KSKQ.dot.length - 2 : -1, KSKQ.dot.length - 1);
+  }
+
+  function ks_diemHS(h, m) { if (m >= 0) return h.diem[m]; const ds = h.diem.filter(function (v) { return v !== null; }); return ds.length ? ds.reduce(function (a, b) { return a + b; }, 0) / ds.length : null; }
+  function ks_yeuHS(h, m) { return m >= 0 ? (h.diem[m] !== null && h.diem[m] < 5) : h.diem.some(function (v) { return v !== null && v < 5; }); }
+  function ks_thongKe(dot, m) {
+    let n = 0, tong = 0, y = 0;
+    Object.keys(dot.hs).forEach(function (k) { const h = dot.hs[k], d = ks_diemHS(h, m); if (d === null) return; n++; tong += d; if (ks_yeuHS(h, m)) y++; });
+    return { n: n, tb: n ? tong / n : null, y: y, tl: n ? y * 100 / n : null };
+  }
+  function ks_tienBo(dt, ds, m) {
+    const r = { chung: 0, tang: 0, giu: 0, giam: 0, vuot: 0, roi: 0 };
+    Object.keys(ds.hs).forEach(function (k) {
+      const a = dt.hs[k], b = ds.hs[k]; if (!a) return;
+      const da = ks_diemHS(a, m), db = ks_diemHS(b, m); if (da === null || db === null) return;
+      r.chung++;
+      if (db > da) r.tang++; else if (db < da) r.giam++; else r.giu++;
+      if (ks_yeuHS(a, m) && !ks_yeuHS(b, m)) r.vuot++;
+      if (!ks_yeuHS(a, m) && ks_yeuHS(b, m)) r.roi++;
+    });
+    return r;
+  }
+  function ks_mui(delta, tot) { // tot = true nếu tăng là tốt
+    if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) return '<span style="color:#475569;">= 0</span>';
+    const tang = delta > 0, tuHao = (tang === tot);
+    return '<span style="color:' + (tuHao ? '#15803d' : '#b91c1c') + '; font-weight:bold;">' + (tang ? '▲ +' : '▼ ') + (Math.round(delta * 10) / 10).toFixed(1).replace('.', ',') + '</span>';
+  }
+  function ks_nhanDot(d) { return d.thang + ' – ' + d.lan; }
+
+  function ks_ve(iT, iS) {
+    const dots = KSKQ.dot, mon = KSKQ.mon;
+    const dS = dots[iS], dT = iT >= 0 ? dots[iT] : null;
+    const opt = function (sel) { return dots.map(function (d, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + ks_esc(ks_nhanDot(d)) + '</option>'; }).join(''); };
+    let h = '<div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:6px 0 10px;">'
+      + '<b>Năm học ' + ks_esc(KSKQ.namHoc) + '</b>'
+      + '<span>Đợt trước:</span><select id="ks_dotT" onchange="ks_doiDot()" style="height:30px;"><option value="-1"' + (iT < 0 ? ' selected' : '') + '>(không so sánh)</option>' + opt(iT) + '</select>'
+      + '<span>Đợt sau:</span><select id="ks_dotS" onchange="ks_doiDot()" style="height:30px;">' + opt(iS) + '</select></div>';
+    if (dT && dT === dS) { h += '<div style="color:#b91c1c; font-weight:bold;">Hai đợt trùng nhau, hãy chọn đợt khác.</div>'; ks_hien(h, false); return; }
+    if (!dT) h += '<div style="color:#475569; margin-bottom:6px;">Chưa chọn đợt trước (hoặc lớp mới có một đợt khảo sát) nên chưa so sánh được tiến bộ.</div>';
+    const cols = dT
+      ? '<th>Môn</th><th>Số HS</th><th>ĐTB trước</th><th>ĐTB sau</th><th>Thay đổi ĐTB</th><th>% dưới 5 trước</th><th>% dưới 5 sau</th><th>Thay đổi % dưới 5</th><th>HS tăng / giữ / giảm điểm</th><th>HS yếu đã từ 5 trở lên</th><th>HS mới dưới 5</th>'
+      : '<th>Môn</th><th>Số HS</th><th>ĐTB</th><th>Số HS dưới 5</th><th>% dưới 5</th>';
+    h += '<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:13px;"><thead><tr style="background:#e2e8f0;">' + cols + '</tr></thead><tbody>';
+    const td = 'style="border:1px solid #94a3b8; padding:4px 6px; text-align:center;"';
+    let tomTat = '';
+    [-1].concat(mon.map(function (_, i) { return i; })).forEach(function (m) {
+      const ten = m < 0 ? 'Chung (mọi môn)' : mon[m];
+      const b = ks_thongKe(dS, m);
+      if (b.n === 0) return;
+      if (dT) {
+        const a = ks_thongKe(dT, m), t = ks_tienBo(dT, dS, m);
+        h += '<tr><td style="border:1px solid #94a3b8; padding:4px 6px; font-weight:bold;">' + ks_esc(ten) + '</td>'
+          + '<td ' + td + '>' + a.n + ' → ' + b.n + '</td><td ' + td + '>' + ks_f1(a.tb) + '</td><td ' + td + '>' + ks_f1(b.tb) + '</td><td ' + td + '>' + ks_mui(b.tb - a.tb, true) + '</td>'
+          + '<td ' + td + '>' + ks_pct(a.tl) + '</td><td ' + td + '>' + ks_pct(b.tl) + '</td><td ' + td + '>' + ks_mui(b.tl - a.tl, false) + '</td>'
+          + '<td ' + td + '>' + t.tang + ' / ' + t.giu + ' / ' + t.giam + ' (trên ' + t.chung + ' HS có điểm ở cả hai đợt)</td><td ' + td + '>' + t.vuot + '</td><td ' + td + '>' + t.roi + '</td></tr>';
+        if (m < 0) tomTat = 'Khảo sát chất lượng học sinh lớp ' + KSKQ.lop + ' (' + ks_nhanDot(dT) + ' so với ' + ks_nhanDot(dS) + '): ĐTB chung ' + ks_f1(a.tb) + ' → ' + ks_f1(b.tb) + '; tỷ lệ HS có điểm dưới 5: ' + ks_pct(a.tl) + ' → ' + ks_pct(b.tl) + '; ' + t.vuot + ' HS yếu đã đạt từ 5 điểm trở lên, ' + t.roi + ' HS mới dưới 5 điểm.';
+      } else {
+        h += '<tr><td style="border:1px solid #94a3b8; padding:4px 6px; font-weight:bold;">' + ks_esc(ten) + '</td><td ' + td + '>' + b.n + '</td><td ' + td + '>' + ks_f1(b.tb) + '</td><td ' + td + '>' + b.y + '</td><td ' + td + '>' + ks_pct(b.tl) + '</td></tr>';
+        if (m < 0) tomTat = 'Khảo sát chất lượng học sinh lớp ' + KSKQ.lop + ' (' + ks_nhanDot(dS) + '): ĐTB chung ' + ks_f1(b.tb) + '; tỷ lệ HS có điểm dưới 5: ' + ks_pct(b.tl) + '.';
+      }
+    });
+    h += '</tbody></table></div>';
+    h += '<div style="font-size:12px; color:#475569; margin-top:4px;">"Chung" lấy điểm trung bình các môn của từng học sinh; học sinh được tính là dưới 5 nếu có bất kỳ môn nào dưới 5 điểm. HS tăng / giữ / giảm chỉ tính học sinh có điểm ở cả hai đợt.</div>';
+    KSKQ.tomTat = tomTat;
+
+    const rows = document.querySelectorAll('#tableContent tr');
+    let optDong = '';
+    rows.forEach(function (tr, i) { optDong += '<option value="' + i + '"' + (i === rows.length - 1 ? ' selected' : '') + '>Dòng ' + (i + 1) + '</option>'; });
+    h += '<div style="margin-top:12px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc;">'
+      + '<b>Người kiểm tra tự quyết định xếp loại khảo sát:</b> '
+      + ['Tốt', 'Khá', 'Đạt', 'Yếu'].map(function (x) { return '<label style="margin:0 10px; cursor:pointer;"><input type="radio" name="ks_xl" value="' + x + '"> ' + x + '</label>'; }).join('')
+      + '<div style="margin-top:6px;">Áp dụng vào: <select id="ks_dong" style="height:30px;">' + optDong + '</select>'
+      + ' <label style="margin-left:12px; cursor:pointer;"><input type="checkbox" id="ks_ghiNoiDung" checked> Ghi thêm số liệu tóm tắt vào ô Nội dung</label></div>'
+      + '<div id="ks_canhbao" style="color:#b91c1c; font-weight:bold; margin-top:4px;"></div></div>';
+    ks_hien(h, true);
+  }
+
+  function ks_doiDot() {
+    const t = Number(document.getElementById('ks_dotT').value), s = Number(document.getElementById('ks_dotS').value);
+    ks_ve(t, s);
+  }
+
+  function ks_apDung() {
+    const canh = function (t) { document.getElementById('ks_canhbao').innerText = t; };
+    const chon = document.querySelector('input[name="ks_xl"]:checked');
+    if (!chon) { canh('Hãy chọn xếp loại khảo sát.'); return; }
+    const rows = document.querySelectorAll('#tableContent tr');
+    const dong = rows[Number(document.getElementById('ks_dong').value)];
+    if (!dong) { canh('Chưa có dòng nào để áp dụng. Hãy thêm dòng kiểm tra trước.'); return; }
+    const cacn = dong.querySelectorAll('.cell-input');
+    const selKS = cacn[7];
+    if (!selKS || selKS.disabled) { canh('Dòng này đang bị khóa (chưa đủ điều kiện nhập hoặc đã ký). Hãy chọn giáo viên, người kiểm tra, bộ phận trước hoặc chọn dòng khác.'); return; }
+    selKS.value = chon.value;
+    if (document.getElementById('ks_ghiNoiDung').checked && KSKQ.tomTat) {
+      const nd = cacn[1];
+      if (nd && !nd.disabled) {
+        const cu = String(nd.value || '').trim();
+        if (cu.indexOf(KSKQ.tomTat) < 0) nd.value = (cu ? cu + '\n' : '') + KSKQ.tomTat;
+        if (typeof tudochk === 'function') tudochk(nd);
+      }
+    }
+    ks_dong();
+    hienhth('Đã áp dụng xếp loại khảo sát "' + chon.value + '" vào dòng ' + (Number(document.getElementById('ks_dong').value) + 1) + '. Bấm LƯU KẾT QUẢ để ghi vào sổ.');
+  }
 
   document.addEventListener('DOMContentLoaded', function() {
    
