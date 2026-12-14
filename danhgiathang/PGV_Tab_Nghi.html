@@ -228,7 +228,12 @@
   (function () {
     var esc = function (v) { return (typeof window.pgvEsc === 'function') ? window.pgvEsc(v) : String(v == null ? '' : v); };
     var bao = function (loai, tb) { if (typeof hienThongb === 'function') hienThongb(loai, tb); else alert(tb); };
-    var dangTai = function (b) { if (typeof datTaiDl === 'function') datTaiDl(b, b ? "Đang xử lý chấm nghỉ..." : null); };
+    // Không dùng màn che "Đang tải" toàn trang: chỉ báo đang xử lý ngay trong khung chấm nghỉ
+    var dangTai = function (b) {
+      $('#cnNutGhi, #bangChamNghi button').prop('disabled', b);
+      $('#cnNutGhi').html(b ? '<span class="spinner-border spinner-border-sm"></span>' : '<i class="bi bi-plus-circle me-1"></i>Ghi');
+    };
+    var lanTai = 0;
     var daTaiDsCanBo = false;
     var dlHienTai = null;
     var dsCanBo = [];
@@ -337,7 +342,17 @@
     window.pgvChamNghiTaiCaNhan = function () {
       var ttrg = $('#cnCanBo').val();
       if (!ttrg) { veDs(null); return; }
-      goi('laydlnghicanhan', { ttrg: ttrg }, function (dl) { veDs(dl); });
+      // Chỉ lấy dữ liệu nghỉ của 1 người, hiện "đang tải" ngay trong bảng (không che cả trang)
+      var lan = ++lanTai;
+      dlHienTai = null;
+      $('#cnThongTin').text('');
+      $('#bangChamNghi tbody').html('<tr><td colspan="6" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm me-1"></span> Đang lấy danh sách nghỉ...</td></tr>');
+      window.khachApi.yeucauApi('laydlnghicanhan', { ttrg: ttrg }, function (dl) {
+        if (lan === lanTai) veDs(dl); // bỏ qua kết quả cũ nếu đã chọn người khác
+      }, function (loi) {
+        if (lan !== lanTai) return;
+        $('#bangChamNghi tbody').html('<tr><td colspan="6" class="text-center text-danger py-3">' + esc((loi && loi.message) ? loi.message : String(loi)) + '</td></tr>');
+      });
     };
 
     window.pgvChamNghiGhi = function () {
