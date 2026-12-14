@@ -418,7 +418,7 @@
 
     function wVien(tren, duoi) {
         const v = (ten, kieu) => kieu ? `<w:${ten} w:val="${kieu.val}" w:sz="${kieu.sz}" w:space="0" w:color="000000"/>` : '';
-        const lien = { val: 'single', sz: 4 };
+        const lien = { val: 'single', sz: 6 };
         return `<w:tcBorders>${v('top', tren)}${v('left', lien)}${v('bottom', duoi)}${v('right', lien)}</w:tcBorders>`;
     }
 
@@ -433,12 +433,13 @@
     function wBang(dl, bc, tu, den) {
         const { co, cot, hs } = bc;
         const grid = cot.map(w => `<w:gridCol w:w="${tw(w)}"/>`).join('');
-        const lien = { val: 'single', sz: 4 }, dam = { val: 'single', sz: 8 }, dut = { val: 'dashed', sz: 4 };
+        // Nét kẻ giống bản Excel: thường 0,75pt, ranh giới ngày 1,5pt, giữa các tiết cùng buổi nét đứt ngắn
+        const lien = { val: 'single', sz: 6 }, dam = { val: 'single', sz: 12 }, dut = { val: 'dashSmallGap', sz: 6 }, khong = { val: 'nil', sz: 0 };
         const o = (rong, noiDung, tcPrThem, vien) =>
             `<w:tc><w:tcPr><w:tcW w:w="${tw(rong)}" w:type="dxa"/>${tcPrThem || ''}${vien || ''}<w:vAlign w:val="center"/></w:tcPr>${noiDung}</w:tc>`;
 
         let xml = `<w:tbl><w:tblPr><w:tblW w:w="${tw(cot.reduce((a, b) => a + b, 0))}" w:type="dxa"/><w:jc w:val="center"/>` +
-            `<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:tblBorders>` +
+            `<w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tblBorders>` +
             `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${tw(hs.demDoc)}" w:type="dxa"/><w:left w:w="${tw(hs.demNgang)}" w:type="dxa"/><w:bottom w:w="${tw(hs.demDoc)}" w:type="dxa"/><w:right w:w="${tw(hs.demNgang)}" w:type="dxa"/></w:tblCellMar>` +
             `<w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>`;
 
@@ -459,9 +460,9 @@
                 // Cột THỨ gộp dọc cả ngày
                 if (iD === 0) {
                     const ndThu = wRun(ngay.thu, co, { dam: true }) + (ngay.ngay ? wRun('\n' + ngay.ngay, co - 1) : '');
-                    xml += o(cot[0], wPara(ndThu, co, { canh: 'center', giuVoiSau: giu }), '<w:vMerge w:val="restart"/>', wVien(dam, dam));
+                    xml += o(cot[0], wPara(ndThu, co, { canh: 'center', giuVoiSau: giu }), '<w:vMerge w:val="restart"/>', wVien(dam, cuoiNgay ? dam : khong));
                 } else {
-                    xml += o(cot[0], wPara('', co, { giuVoiSau: giu }), '<w:vMerge/>', wVien(dam, dam));
+                    xml += o(cot[0], wPara('', co, { giuVoiSau: giu }), '<w:vMerge/>', wVien(khong, cuoiNgay ? dam : khong));
                 }
                 d.o.forEach((chu, i) => {
                     const giua = [0, 1, 2, 3, 6, 7].includes(i);
@@ -504,13 +505,17 @@
         return xml;
     }
 
-    function taoDocumentXml(dl, bc) {
+    // dsCap: [{ dl, bc }] — mỗi phần tử là 1 tuần; tuần sau luôn bắt đầu ở trang mới. Mọi tuần cùng hướng in.
+    function taoDocumentXml(dsCap) {
+        const bc = dsCap[0].bc;
         const kho = KHO_GIAY[bc.huong];
         let than = '';
-        bc.cacTrang.forEach((t, i) => {
-            than += wDauTrang(dl, bc, i > 0);
-            than += wBang(dl, bc, t.tu, t.den);
-            if (t.coChan) than += wChanTrang(dl, bc);
+        dsCap.forEach((cap, iTuan) => {
+            cap.bc.cacTrang.forEach((t, i) => {
+                than += wDauTrang(cap.dl, cap.bc, iTuan > 0 || i > 0);
+                than += wBang(cap.dl, cap.bc, t.tu, t.den);
+                if (t.coChan) than += wChanTrang(cap.dl, cap.bc);
+            });
         });
         const sect = `<w:sectPr><w:pgSz w:w="${tw(kho.rong)}" w:h="${tw(kho.cao)}"${bc.huong === 'ngang' ? ' w:orient="landscape"' : ''}/>` +
             `<w:pgMar w:top="${tw(LE.tren)}" w:right="${tw(LE.phai)}" w:bottom="${tw(LE.duoi)}" w:left="${tw(LE.trai)}" w:header="283" w:footer="283" w:gutter="0"/></w:sectPr>`;
@@ -529,6 +534,11 @@
     }
 
     async function taoDocx(dl, bc) {
+        return taoDocxNhieuTuan([{ dl, bc }]);
+    }
+
+    async function taoDocxNhieuTuan(dsCap) {
+        const bc = dsCap[0].bc;
         await napThuVien(URL_JSZIP, 'JSZip');
         const zip = new window.JSZip();
         zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>`);
@@ -536,7 +546,7 @@
         zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>`);
         zip.file('word/settings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
         zip.file('word/styles.xml', taoStylesXml(bc.co));
-        zip.file('word/document.xml', taoDocumentXml(dl, bc));
+        zip.file('word/document.xml', taoDocumentXml(dsCap));
         return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     }
 
@@ -774,6 +784,8 @@
         thuThapDuLieu,
         lapBoCuc,
         taoDocx,
+        taoDocxNhieuTuan,
+        taiTep,
         dungSheetSoDauBai,
         hoiHuongIn,
         taoDocDefPdf,
