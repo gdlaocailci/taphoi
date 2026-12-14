@@ -39,7 +39,7 @@ $('namHoc').addEventListener('change', () => { if (TK.tab !== 'tabKhaoSat') moTh
 async function moThongKe(lamMoi) {
   const nam = $('namHoc').value;
   if (!TK.d || TK.nam !== nam || lamMoi) {
-    const box = { tabTraCuu: 'tcKetQua', tabThongKe: 'tkKetQua', tabBanDoCL: 'clKetQua' }[TK.tab];
+    const box = { tabTraCuu: 'tcKetQua', tabThongKe: 'tkKetQua', tabBanDoCL: 'clKetQua', tabLich: 'lichKetQua' }[TK.tab];
     $(box).innerHTML = '<div class="row skeleton"></div>'.repeat(8);
     $('tkFilters').innerHTML = '';
     tai(true);
@@ -137,6 +137,8 @@ function veBoLoc() {
       + sel('clThoiDiem', 'Thời điểm', opt([['cuoi', 'Sau khảo sát lại'], ['dau', 'Đầu tháng']], L.clThoiDiem || 'cuoi'))
       + sel('clMon', 'Môn', opt(dsMon(), L.clMon || '__chung'))
       + sel('hqThang', 'Tháng (hiệu quả KS lại)', opt(TK.thangCoDL, L.hqThang));
+  } else if (TK.tab === 'tabLich') {
+    h = boLocLich(L, sel);
   }
   h += '<button class="btn ghost small" id="tkLamMoi" title="Tải lại dữ liệu mới nhất">⟳ Làm mới</button>';
   $('tkFilters').innerHTML = h;
@@ -148,6 +150,7 @@ function veBoLoc() {
     veTab();
   });
   const ten = $('tcTen');
+  if (TK.tab === 'tabLich') ganSuKienLich(L);
   if (ten) { let t; ten.oninput = () => { clearTimeout(t); t = setTimeout(() => { L.tcTen = ten.value; veTab(); }, 200); }; }
   $('tkLamMoi').onclick = () => { TK.cacheThang = {}; moThongKe(true); };
 }
@@ -156,6 +159,7 @@ function veTab() {
   if (TK.tab === 'tabTraCuu') veTraCuu();
   else if (TK.tab === 'tabThongKe') veThongKe();
   else if (TK.tab === 'tabBanDoCL') { veBanDoCL(); veHieuQua(); }
+  else if (TK.tab === 'tabLich') veLich();
 }
 const tdDiem = v => v === null || v === undefined ? '<td class="num muted">–</td>'
   : `<td class="num ${v < 5 ? 'lo' : v >= 9 ? 'hi' : ''}">${f1(v)}</td>`;
