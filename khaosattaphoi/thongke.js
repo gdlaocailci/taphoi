@@ -27,13 +27,15 @@ function chuyenTab(tab) {
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.tabpane').forEach(p => p.hidden = p.id !== tab);
   const ks = tab === 'tabKhaoSat';
+  document.body.classList.toggle('tab-quyen', tab === 'tabQuyen');
   document.querySelectorAll('.ks-only').forEach(e => e.hidden = !ks);
   $('thanhLuu').hidden = !ks || $('nhap').hidden;
   document.body.classList.toggle('entry', ks && !$('nhap').hidden);
   if (ks) { $('tkFilters').innerHTML = ''; return; }
+  if (tab === 'tabQuyen') { $('tkFilters').innerHTML = ''; moQuyen(); return; }
   moThongKe();
 }
-$('namHoc').addEventListener('change', () => { if (TK.tab !== 'tabKhaoSat') moThongKe(); });
+$('namHoc').addEventListener('change', () => { if (!['tabKhaoSat', 'tabQuyen'].includes(TK.tab)) moThongKe(); });
 
 /* ---------- Tải dữ liệu (một lần mỗi năm học) ---------- */
 async function moThongKe(lamMoi) {
