@@ -1,4 +1,4 @@
-# DamBaoChatLuongTaPhoi
+# DamBaoChatLuong_TaPhoi
 
 Phần mềm tự đánh giá chất lượng giáo dục và quản lý hồ sơ công nhận trường đạt chuẩn quốc gia theo **Thông tư số 57/2026/TT-BGDĐT** (cấp tiểu học và THCS).
 
@@ -28,7 +28,7 @@ Máy chủ xác thực từng yêu cầu bằng ID token Google và phân quyề
 
 **Đăng nhập một lần (SSO).** Lần đầu bấm nút Google để đăng nhập; máy chủ cấp một mã phiên của phần mềm (mặc định 30 ngày, đổi bằng dòng `PHIEN_SO_NGAY` | `7` ở trang `CAU_HINH`, từ 1 đến 90) lưu trên máy, nên mở lại trang hay mở trong cửa sổ web của ứng dụng khác đều vào ngay, không cần Google tự đăng nhập. Máy chủ chỉ lưu mã đã băm (Thuộc tính tập lệnh, khóa `ph_...`) và mỗi lần gọi vẫn kiểm tra `PHAN_QUYEN`, `SSO_TEN_MIEN` như cũ: xóa một người khỏi `PHAN_QUYEN` là người đó hết vào được ngay. Bấm "Đăng xuất" thì hủy mã phiên. Cần buộc mọi người đăng nhập lại (ví dụ mất máy): chạy hàm `huyTatCaPhienDangNhap` trong trình soạn thảo Apps Script. Máy chủ cũ chưa có mã phiên thì web dùng phiên Google (khoảng 1 giờ, tự gia hạn) như trước. Tắt tính năng: `TU_DONG_DANG_NHAP: false` trong `ketnoi.js`. Chỉ nhận tài khoản của tổ chức (Google Workspace): thêm dòng `SSO_TEN_MIEN` | `tentruong.edu.vn` vào trang `CAU_HINH` (nhiều tên miền cách nhau dấu phẩy, để trống là như cũ); máy chủ kiểm tra mục tên miền do Google ký, tài khoản `ADMIN_EMAIL` luôn được vào.
 
-**Không mở được cửa sổ đăng nhập Google** (thường gặp khi mở trang trong cửa sổ web của một ứng dụng): bấm dòng "Không mở được cửa sổ đăng nhập?" dưới nút Google, trang sẽ chuyển hẳn sang Google rồi quay về. Cần thêm một lần trong Google Cloud Console, mục OAuth Client ID, phần "Authorized redirect URIs": `https://gdlaocailci.github.io/DamBaoChatLuongTaPhoi/` (đúng như địa chỉ trang, có dấu `/` cuối).
+**Không mở được cửa sổ đăng nhập Google** (thường gặp khi mở trang trong cửa sổ web của một ứng dụng): bấm dòng "Không mở được cửa sổ đăng nhập?" dưới nút Google, trang sẽ chuyển hẳn sang Google rồi quay về. Cần thêm một lần trong Google Cloud Console, mục OAuth Client ID, phần "Authorized redirect URIs": `https://gdlaocailci.github.io/taphoi/DamBaoChatLuong_TaPhoi/` (đúng như địa chỉ trang, có dấu `/` cuối).
 
 ## Danh mục lựa chọn minh chứng theo đặc thù đơn vị
 
