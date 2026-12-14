@@ -1,0 +1,412 @@
+/* ========================================================================== */
+/* MODULE: KẾ HOẠCH KIỂM TRA (KeHoachKiemTra.js)                              */
+/* - Lập lịch kiểm tra hằng tháng (Dự giờ, Khảo sát) theo từng tổ chuyên môn. */
+/* - Ưu tiên: kiểm tra lại (chất lượng thấp) > chưa có > có ít > có nhiều.    */
+/* - Mục tiêu: trong năm học 100% giáo viên được dự giờ và được khảo sát.     */
+/* - CHỈ ĐỌC dữ liệu từ máy chủ (skt_kh_laydl). Không ghi bất kỳ thứ gì lên   */
+/*   Sheet. Kế hoạch được tính lại từ dữ liệu kiểm tra mỗi lần mở tab.        */
+/* Phụ thuộc có sẵn từ index.html: google.script.run, chuyentth, #so_wrapper  */
+/* ========================================================================== */
+(function () {
+  const KH_CONTAINER_ID = "TabKeHoach";
+  let khDuLieu = null;      // dữ liệu thô từ máy chủ
+  let khDangTai = false;
+  let khKetQua = [];        // kết quả tính toán theo từng tổ
+
+  /* ---------------------------- TIỆN ÍCH ---------------------------------- */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function bo_dau(s) {
+    return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+  }
+  function chuanHoaTen(s) {
+    return String(s || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function parseNgay(s) {
+    const m = String(s || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (!m) return null;
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function dinhDangNgay(d) {
+    if (!d) return "";
+    return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear();
+  }
+  function tenThang(d) { return "Tháng " + (d.getMonth() + 1) + "/" + d.getFullYear(); }
+
+  // Xếp loại thấp => cần kiểm tra lại
+  function laXepLoaiThap(xl) {
+    const k = bo_dau(xl);
+    if (!k) return false;
+    return ["tb", "trung binh", "yeu", "kem", "chua dat", "khong dat", "cd", "chua hoan thanh"].indexOf(k) >= 0;
+  }
+  function mucDoThap(xl) { // càng nhỏ càng tệ, dùng để sắp xếp
+    const k = bo_dau(xl);
+    if (["kem", "yeu", "chua dat", "khong dat", "cd"].indexOf(k) >= 0) return 0;
+    return 1;
+  }
+
+  // Năm học: bắt đầu 01/09, kết thúc 31/05 (các tháng kế hoạch: 9 -> 5)
+  function namHocHienTai(homNay) {
+    return homNay.getMonth() >= 5 ? homNay.getFullYear() : homNay.getFullYear() - 1; // từ tháng 6 trở đi coi như năm học mới
+  }
+  function layNgayHomNay() {
+    const d = parseNgay(khDuLieu && khDuLieu.homNay);
+    return d || new Date();
+  }
+
+  /* ---------------------------- CSS --------------------------------------- */
+  function napCSS() {
+    if (document.getElementById("khkt-style")) return;
+    const st = document.createElement("style");
+    st.id = "khkt-style";
+    st.textContent = `
+      .khkt-layout { font-family: "Times New Roman", serif; width: 100%; box-sizing: border-box; }
+      .khkt-header { background:#fff; padding:10px 14px; border-radius:6px; border-top:3px solid #1e3a8a; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:8px; text-align:center; }
+      .khkt-title { font-size:22px; font-weight:900; color:#1e3a8a; text-transform:uppercase; margin:0 0 4px; letter-spacing:.8px; }
+      .khkt-sub { font-size:14px; color:#475569; }
+      .khkt-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#fff; padding:10px 14px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:8px; font-size:15px; }
+      .khkt-bar label { font-weight:bold; color:#1e3a8a; margin:0; }
+      .khkt-bar select, .khkt-bar input[type=number] { height:32px; border:1px solid #64748b; border-radius:4px; padding:0 8px; font-family:inherit; font-size:14px; }
+      .khkt-btn { height:32px; padding:0 14px; border:none; border-radius:4px; color:#fff; font-weight:bold; font-family:inherit; font-size:14px; cursor:pointer; }
+      .khkt-btn-blue { background:#1e40af; } .khkt-btn-green { background:#15803d; }
+      .khkt-btn:disabled { opacity:.6; cursor:not-allowed; }
+      .khkt-msg { background:#fff; border:1px dashed #94a3b8; border-radius:6px; padding:18px; text-align:center; color:#475569; font-size:15px; }
+      .khkt-msg.khkt-err { color:#b91c1c; border-color:#b91c1c; font-weight:bold; }
+      .khkt-cards { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+      .khkt-card { flex:1 1 150px; background:#fff; border:1px solid #cbd5e1; border-left:4px solid #1e3a8a; border-radius:6px; padding:8px 12px; }
+      .khkt-card b { display:block; font-size:22px; color:#1e3a8a; }
+      .khkt-card span { font-size:13px; color:#475569; }
+      .khkt-card.red { border-left-color:#b91c1c; } .khkt-card.red b { color:#b91c1c; }
+      .khkt-card.amber { border-left-color:#d97706; } .khkt-card.amber b { color:#d97706; }
+      .khkt-to { background:#fff; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px; overflow:hidden; }
+      .khkt-to-head { background:#1e3a8a; color:#fff; padding:8px 14px; font-weight:bold; font-size:16px; text-transform:uppercase; }
+      .khkt-to-body { padding:10px 12px; }
+      .khkt-warn { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:4px; padding:6px 10px; margin-bottom:8px; font-size:14px; }
+      .khkt-ok { background:#dcfce7; border:1px solid #16a34a; color:#166534; border-radius:4px; padding:6px 10px; margin-bottom:8px; font-size:14px; }
+      .khkt-table { width:100%; border-collapse:collapse; font-size:14px; margin-bottom:10px; }
+      .khkt-table th { background:#dbeafe; color:#1e3a8a; border:1px solid #94a3b8; padding:6px; text-align:center; }
+      .khkt-table td { border:1px solid #cbd5e1; padding:5px 8px; vertical-align:top; }
+      .khkt-table td.c { text-align:center; }
+      .khkt-h { font-weight:bold; color:#1e3a8a; margin:8px 0 4px; font-size:15px; text-transform:uppercase; }
+      .khkt-tag { display:inline-block; border-radius:10px; padding:1px 8px; font-size:12px; font-weight:bold; color:#fff; margin:1px 2px; white-space:nowrap; }
+      .khkt-tag.ktl { background:#b91c1c; } .khkt-tag.chua { background:#d97706; } .khkt-tag.it { background:#2563eb; } .khkt-tag.nhieu { background:#15803d; }
+      .khkt-name { display:inline-block; margin:2px 6px 2px 0; padding:2px 6px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; }
+      .khkt-scroll { overflow-x:auto; }
+      @media print { .khkt-bar, .khkt-btn { display:none !important; } }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function damBaoKhungTab() {
+    let c = document.getElementById(KH_CONTAINER_ID);
+    if (!c) {
+      const w = document.getElementById("so_wrapper");
+      if (w) {
+        c = document.createElement("div");
+        c.id = KH_CONTAINER_ID;
+        c.className = "tab-content";
+        w.appendChild(c);
+      }
+    }
+    return c;
+  }
+
+  /* ---------------------------- GIAO DIỆN KHUNG --------------------------- */
+  function dungKhung() {
+    const c = damBaoKhungTab();
+    if (!c) return;
+    napCSS();
+    c.innerHTML = `
+      <div class="khkt-layout">
+        <div class="khkt-header">
+          <h2 class="khkt-title">KẾ HOẠCH KIỂM TRA</h2>
+          <div class="khkt-sub">Lịch kiểm tra hằng tháng (Dự giờ, Khảo sát) theo tổ chuyên môn - tự động tính từ dữ liệu đã kiểm tra, không ghi vào Sheet.</div>
+        </div>
+        <div class="khkt-bar">
+          <label for="khkt_namhoc">Năm học:</label>
+          <select id="khkt_namhoc" onchange="khkt_lapKeHoach()"></select>
+          <label for="khkt_to">Tổ:</label>
+          <select id="khkt_to" onchange="khkt_lapKeHoach()"></select>
+          <label for="khkt_quota">Số lượt/tháng mỗi loại:</label>
+          <input type="number" id="khkt_quota" min="1" max="200" placeholder="Tự động" style="width:100px;" onchange="khkt_lapKeHoach()">
+          <label style="font-weight:normal;"><input type="checkbox" id="khkt_extra" onchange="khkt_lapKeHoach()"> Bổ sung lượt cho người đã có ít/nhiều</label>
+          <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu()">🔄 Tải lại dữ liệu</button>
+          <button class="khkt-btn khkt-btn-green" id="khkt_btn_csv" onclick="khkt_xuatCSV()" disabled>⬇ Xuất CSV</button>
+          <button class="khkt-btn khkt-btn-blue" onclick="window.print()">🖨 In</button>
+        </div>
+        <div id="khkt_ketqua"><div class="khkt-msg">Đang tải dữ liệu...</div></div>
+      </div>`;
+  }
+
+  function hienThongBao(html, loi) {
+    const kq = document.getElementById("khkt_ketqua");
+    if (kq) kq.innerHTML = `<div class="khkt-msg${loi ? " khkt-err" : ""}">${html}</div>`;
+  }
+
+  /* ---------------------------- TẢI DỮ LIỆU ------------------------------- */
+  window.khkt_taiDuLieu = function () {
+    if (khDangTai) return;
+    khDangTai = true;
+    const btn = document.getElementById("khkt_btn_tai");
+    if (btn) btn.disabled = true;
+    hienThongBao("⏳ Đang tải dữ liệu kiểm tra và lập kế hoạch...");
+
+    google.script.run
+      .withSuccessHandler(function (kq) {
+        khDangTai = false;
+        if (btn) btn.disabled = false;
+        if (!kq || !kq.tcon) {
+          khDuLieu = null;
+          hienThongBao(esc((kq && kq.tbao) || "Không tải được dữ liệu."), true);
+          return;
+        }
+        khDuLieu = kq;
+        napBoLoc();
+        khkt_lapKeHoach();
+      })
+      .withFailureHandler(function (err) {
+        khDangTai = false;
+        if (btn) btn.disabled = false;
+        hienThongBao("Lỗi kết nối máy chủ: " + esc(err && err.message), true);
+      })
+      .skt_kh_laydl();
+  };
+
+  function napBoLoc() {
+    const homNay = layNgayHomNay();
+    const y0 = namHocHienTai(homNay);
+    const selNam = document.getElementById("khkt_namhoc");
+    if (selNam) {
+      const cu = selNam.value;
+      selNam.innerHTML = [y0 + 1, y0, y0 - 1].map(function (y) {
+        return `<option value="${y}">${y} - ${y + 1}</option>`;
+      }).join("");
+      selNam.value = cu && selNam.querySelector(`option[value="${cu}"]`) ? cu : String(y0);
+    }
+    const selTo = document.getElementById("khkt_to");
+    if (selTo) {
+      const cu = selTo.value;
+      let h = "";
+      if (khDuLieu.dsTo.length > 1) h += `<option value="__all__">Tất cả các tổ</option>`;
+      khDuLieu.dsTo.forEach(function (t) { h += `<option value="${esc(t.ma)}">${esc(t.ten)}</option>`; });
+      selTo.innerHTML = h;
+      if (cu && selTo.querySelector(`option[value="${cu.replace(/"/g, '\\"')}"]`)) selTo.value = cu;
+    }
+  }
+
+  /* ---------------------------- THUẬT TOÁN LẬP KẾ HOẠCH ------------------- */
+  const RANK = { KTL: 0, CHUA: 1, IT: 2, NHIEU: 3 };
+  const NHAN = { KTL: "Kiểm tra lại", CHUA: "Chưa có", IT: "Có ít", NHIEU: "Có nhiều" };
+  const CLASS = { KTL: "ktl", CHUA: "chua", IT: "it", NHIEU: "nhieu" };
+
+  function phanTichNguoi(nguoi, lichSu, ngayDau, ngayCuoi) {
+    const lsTheoTen = {};
+    lichSu.forEach(function (r) {
+      const k = chuanHoaTen(r[0]);
+      (lsTheoTen[k] = lsTheoTen[k] || []).push(r);
+    });
+    return nguoi.map(function (n) {
+      const ds = lsTheoTen[chuanHoaTen(n.ten)] || [];
+      const sk = { DG: [], KS: [] };
+      ds.forEach(function (r) {
+        const ngay = parseNgay(r[1]);
+        if (!ngay || ngay < ngayDau || ngay > ngayCuoi) return;
+        const nd = bo_dau(r[2]);
+        const gd = r[4], ks = r[5], khac = r[6];
+        if (/du\s*gio/.test(nd) || gd !== "") sk.DG.push({ ngay: ngay, xl: gd || khac || "" });
+        if (/khao\s*sat/.test(nd) || ks !== "") sk.KS.push({ ngay: ngay, xl: ks || khac || "" });
+      });
+      const out = { ten: n.ten, to: n.to };
+      ["DG", "KS"].forEach(function (loai) {
+        const e = sk[loai].sort(function (a, b) { return a.ngay - b.ngay; });
+        const cuoi = e.length ? e[e.length - 1] : null;
+        const thap = !!(cuoi && laXepLoaiThap(cuoi.xl));
+        let nhom;
+        if (thap) nhom = "KTL";
+        else if (e.length === 0) nhom = "CHUA";
+        else if (e.length === 1) nhom = "IT";
+        else nhom = "NHIEU";
+        out[loai] = { so: e.length, cuoiNgay: cuoi ? cuoi.ngay : null, cuoiXL: cuoi ? cuoi.xl : "", nhom: nhom, thang: null };
+      });
+      return out;
+    });
+  }
+
+  function soSanhUuTien(loai) {
+    return function (a, b) {
+      const x = a[loai], y = b[loai];
+      if (RANK[x.nhom] !== RANK[y.nhom]) return RANK[x.nhom] - RANK[y.nhom];
+      if (x.nhom === "KTL" && mucDoThap(x.cuoiXL) !== mucDoThap(y.cuoiXL)) return mucDoThap(x.cuoiXL) - mucDoThap(y.cuoiXL);
+      if (x.so !== y.so) return x.so - y.so;
+      const tx = x.cuoiNgay ? x.cuoiNgay.getTime() : 0, ty = y.cuoiNgay ? y.cuoiNgay.getTime() : 0;
+      if (tx !== ty) return tx - ty; // kiểm tra lâu nhất trước
+      return a.ten.localeCompare(b.ten, "vi");
+    };
+  }
+
+  function layDsThang(y0, homNay) {
+    const thangs = [];
+    const batDau = new Date(y0, 8, 1);
+    let cur = new Date(Math.max(batDau.getTime(), new Date(homNay.getFullYear(), homNay.getMonth(), 1).getTime()));
+    // Từ ngày 25 trở đi: lịch bắt đầu từ tháng kế tiếp (nếu vẫn thuộc năm học đang xem)
+    if (cur.getFullYear() === homNay.getFullYear() && cur.getMonth() === homNay.getMonth() && homNay.getDate() >= 25) {
+      cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+    }
+    const ketThuc = new Date(y0 + 1, 4, 1); // tháng 5
+    while (cur <= ketThuc) { thangs.push(new Date(cur)); cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); }
+    return thangs;
+  }
+
+  function lapChoMotTo(to, nguoiCuaTo, lichSu, y0, homNay, quotaNhap, lapThem) {
+    const ngayDau = new Date(y0, 8, 1), ngayCuoi = new Date(y0 + 1, 7, 31, 23, 59, 59);
+    const ds = phanTichNguoi(nguoiCuaTo, lichSu, ngayDau, ngayCuoi);
+    const thangs = layDsThang(y0, homNay);
+    const kq = { to: to, nguoi: ds, thangs: thangs, lich: {}, canhBao: [], quota: {} };
+    ["DG", "KS"].forEach(function (loai) {
+      const batBuoc = ds.filter(function (p) { return p[loai].nhom === "KTL" || p[loai].nhom === "CHUA"; });
+      const them = ds.filter(function (p) { return p[loai].nhom === "IT" || p[loai].nhom === "NHIEU"; });
+      const soThang = thangs.length;
+      const quotaTuDong = soThang ? Math.max(1, Math.ceil(batBuoc.length / soThang)) : 0;
+      const quota = quotaNhap && quotaNhap > 0 ? quotaNhap : quotaTuDong;
+      kq.quota[loai] = { quota: quota, tuDong: quotaTuDong, batBuoc: batBuoc.length };
+      kq.lich[loai] = thangs.map(function () { return []; });
+      if (!soThang) return;
+      if (quota * soThang < batBuoc.length) {
+        kq.canhBao.push((loai === "DG" ? "Dự giờ" : "Khảo sát") + ": với " + quota + " lượt/tháng chỉ xếp được " + (quota * soThang) +
+          "/" + batBuoc.length + " người cần kiểm tra - cần tối thiểu " + quotaTuDong + " lượt/tháng để bảo đảm 100% trong năm học.");
+      }
+      const hangDoi = batBuoc.slice().sort(soSanhUuTien(loai));
+      if (lapThem) Array.prototype.push.apply(hangDoi, them.slice().sort(soSanhUuTien(loai)));
+      let idx = 0;
+      for (let m = 0; m < soThang && idx < hangDoi.length; m++) {
+        for (let k = 0; k < quota && idx < hangDoi.length; k++, idx++) {
+          kq.lich[loai][m].push(hangDoi[idx]);
+          hangDoi[idx][loai].thang = thangs[m];
+        }
+      }
+    });
+    return kq;
+  }
+
+  window.khkt_lapKeHoach = function () {
+    if (!khDuLieu) return;
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value) || namHocHienTai(layNgayHomNay());
+    const toChon = (document.getElementById("khkt_to") || {}).value || "__all__";
+    const quotaNhap = parseInt((document.getElementById("khkt_quota") || {}).value, 10) || 0;
+    const lapThem = !!(document.getElementById("khkt_extra") || {}).checked;
+    const homNay = layNgayHomNay();
+
+    const dsToHienThi = khDuLieu.dsTo.filter(function (t) { return toChon === "__all__" || t.ma === toChon; });
+    khKetQua = dsToHienThi.map(function (t) {
+      const nguoiCuaTo = khDuLieu.nguoi.filter(function (n) { return n.to.toLowerCase() === t.ma.toLowerCase(); });
+      return lapChoMotTo(t, nguoiCuaTo, khDuLieu.lichSu, y0, homNay, quotaNhap, lapThem);
+    });
+    veKetQua(y0);
+    const btnCsv = document.getElementById("khkt_btn_csv");
+    if (btnCsv) btnCsv.disabled = !khKetQua.length;
+  };
+
+  /* ---------------------------- HIỂN THỊ ---------------------------------- */
+  function tag(nhom) { return `<span class="khkt-tag ${CLASS[nhom]}">${NHAN[nhom]}</span>`; }
+
+  function veKetQua(y0) {
+    const kq = document.getElementById("khkt_ketqua");
+    if (!kq) return;
+    if (!khKetQua.length) { hienThongBao("Chưa có tổ chuyên môn nào để lập kế hoạch."); return; }
+
+    let h = "";
+    khKetQua.forEach(function (r) {
+      const n = r.nguoi.length;
+      const chuaDG = r.nguoi.filter(function (p) { return p.DG.so === 0; }).length;
+      const chuaKS = r.nguoi.filter(function (p) { return p.KS.so === 0; }).length;
+      const ktl = r.nguoi.filter(function (p) { return p.DG.nhom === "KTL" || p.KS.nhom === "KTL"; }).length;
+
+      h += `<div class="khkt-to"><div class="khkt-to-head">${esc(r.to.ten)} (${esc(r.to.ma)}) - Năm học ${y0} - ${y0 + 1}</div><div class="khkt-to-body">`;
+      if (!n) {
+        h += `<div class="khkt-msg">Tổ này chưa có người nào được chọn tổ tại tab Cấp quyền truy cập.</div></div></div>`;
+        return;
+      }
+      h += `<div class="khkt-cards">
+        <div class="khkt-card"><b>${n}</b><span>Người được kiểm tra</span></div>
+        <div class="khkt-card amber"><b>${chuaDG}</b><span>Chưa được dự giờ</span></div>
+        <div class="khkt-card amber"><b>${chuaKS}</b><span>Chưa được khảo sát</span></div>
+        <div class="khkt-card red"><b>${ktl}</b><span>Cần kiểm tra lại</span></div>
+      </div>`;
+      if (!r.thangs.length) {
+        h += `<div class="khkt-warn">Năm học này không còn tháng nào để lập lịch (kế hoạch tính đến hết tháng 5).</div>`;
+      }
+      r.canhBao.forEach(function (c) { h += `<div class="khkt-warn">⚠ ${esc(c)}</div>`; });
+      if (r.thangs.length && !r.canhBao.length) {
+        h += `<div class="khkt-ok">✔ Với ${r.quota.DG.quota} lượt dự giờ và ${r.quota.KS.quota} lượt khảo sát mỗi tháng, đến hết tháng 5 toàn bộ ${n} người đều được dự giờ và khảo sát.</div>`;
+      }
+
+      // Lịch theo tháng
+      if (r.thangs.length) {
+        h += `<div class="khkt-h">Lịch kiểm tra theo tháng</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
+          <th style="width:110px;">Tháng</th><th>Dự giờ</th><th>Khảo sát</th></tr></thead><tbody>`;
+        r.thangs.forEach(function (t, i) {
+          const cel = function (loai) {
+            const ds = r.lich[loai][i];
+            if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
+            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom)}</span>`; }).join("");
+          };
+          h += `<tr><td class="c"><b>${esc(tenThang(t))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
+        });
+        h += `</tbody></table></div>`;
+      }
+
+      // Bảng chi tiết từng người
+      const sapXep = r.nguoi.slice().sort(function (a, b) {
+        const ra = Math.min(RANK[a.DG.nhom], RANK[a.KS.nhom]), rb = Math.min(RANK[b.DG.nhom], RANK[b.KS.nhom]);
+        return ra !== rb ? ra - rb : a.ten.localeCompare(b.ten, "vi");
+      });
+      h += `<div class="khkt-h">Chi tiết từng người (đã kiểm tra trong năm học)</div><div class="khkt-scroll"><table class="khkt-table"><thead><tr>
+        <th rowspan="2">STT</th><th rowspan="2">Họ và tên</th>
+        <th colspan="4">Dự giờ</th><th colspan="4">Khảo sát</th></tr><tr>
+        <th>Số lần</th><th>Xếp loại gần nhất</th><th>Mức ưu tiên</th><th>Dự kiến</th>
+        <th>Số lần</th><th>Xếp loại gần nhất</th><th>Mức ưu tiên</th><th>Dự kiến</th></tr></thead><tbody>`;
+      sapXep.forEach(function (p, i) {
+        const o = function (loai) {
+          const x = p[loai];
+          return `<td class="c">${x.so}</td><td class="c">${esc(x.cuoiXL || "")}${x.cuoiNgay ? `<br><small>${dinhDangNgay(x.cuoiNgay)}</small>` : ""}</td><td class="c">${tag(x.nhom)}</td><td class="c">${x.thang ? esc(tenThang(x.thang)) : "—"}</td>`;
+        };
+        h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
+      });
+      h += `</tbody></table></div></div></div>`;
+    });
+    kq.innerHTML = h;
+  }
+
+  /* ---------------------------- XUẤT CSV ---------------------------------- */
+  window.khkt_xuatCSV = function () {
+    if (!khKetQua.length) return;
+    const cell = function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
+    const dong = [["Tổ", "Họ và tên", "Dự giờ - số lần", "Dự giờ - xếp loại gần nhất", "Dự giờ - mức ưu tiên", "Dự giờ - dự kiến",
+      "Khảo sát - số lần", "Khảo sát - xếp loại gần nhất", "Khảo sát - mức ưu tiên", "Khảo sát - dự kiến"]];
+    khKetQua.forEach(function (r) {
+      r.nguoi.forEach(function (p) {
+        dong.push([r.to.ten, p.ten,
+          p.DG.so, p.DG.cuoiXL, NHAN[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) : "",
+          p.KS.so, p.KS.cuoiXL, NHAN[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) : ""]);
+      });
+    });
+    const csv = "﻿" + dong.map(function (d) { return d.map(cell).join(","); }).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = "ke_hoach_kiem_tra.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  /* ---------------------------- MỞ TAB (GỌI TỪ MENU) ---------------------- */
+  window.khkt_moTab = function (nutMenu) {
+    damBaoKhungTab();
+    if (typeof chuyentth === "function") chuyentth(KH_CONTAINER_ID, nutMenu);
+    if (nutMenu) nutMenu.classList.add("active");
+    if (!document.getElementById("khkt_ketqua")) dungKhung();
+    window.khkt_taiDuLieu();
+  };
+})();

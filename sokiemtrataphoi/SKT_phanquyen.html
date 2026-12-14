@@ -38,9 +38,10 @@
                     <tr>
                         <th style="width: 50px;" class="text-center">Xóa</th>
                         <th style="width: 60px;" class="text-center">STT</th>
-                        <th style="width: 35%;">Họ và tên</th>
-                        <th style="width: 35%;">Định danh (Tài khoản)</th>
+                        <th style="width: 28%;">Họ và tên</th>
+                        <th style="width: 30%;">Định danh (Tài khoản)</th>
                         <th style="width: 15%;">Quyền</th>
+                        <th style="width: 20%;">Tổ chuyên môn</th>
                     </tr>
                 </thead>
                 <tbody id="tb-phanquyen-body">
@@ -126,7 +127,7 @@ function loadPhanQuyen() {
                     for (let i = 0; i < kq.dlieu.length; i++) {
                         let row = kq.dlieu[i];
                         if (String(row[1]).trim() !== '' || String(row[2]).trim() !== '') { 
-                            addRowPQ(row[1], row[2], row[3]);
+                            addRowPQ(row[1], row[2], row[3], row[4]);
                         }
                     }
                 }
@@ -141,7 +142,27 @@ function loadPhanQuyen() {
             .skt_lay_phanquyen();
     }
     
-    function addRowPQ(ten = '', taikhoan = '', quyen = '') {
+    // Danh sách tổ chuyên môn (lấy từ khai báo bộ phận 1.2) dùng cho cột "Tổ chuyên môn"
+    window._dsToPQ = window._dsToPQ || [];
+    function dungOptionToPQ(giaTriDangChon) {
+        const gt = String(giaTriDangChon || '').trim();
+        const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        let html = '<option value="">-- Chưa chọn tổ --</option>';
+        let coGiaTri = false;
+        window._dsToPQ.forEach(t => {
+            if (t.ma === gt) coGiaTri = true;
+            html += '<option value="' + esc(t.ma) + '"' + (t.ma === gt ? ' selected' : '') + '>' + esc(t.ten) + ' (' + esc(t.ma) + ')</option>';
+        });
+        if (gt !== '' && !coGiaTri) html += '<option value="' + esc(gt) + '" selected>' + esc(gt) + '</option>';
+        return html;
+    }
+    function lamMoiOptionToPQ() {
+        document.querySelectorAll('#tb-phanquyen-body .to-col').forEach(sel => {
+            sel.innerHTML = dungOptionToPQ(sel.value);
+        });
+    }
+
+    function addRowPQ(ten = '', taikhoan = '', quyen = '', to = '') {
         const tbody = document.getElementById('tb-phanquyen-body');
         const tr = document.createElement('tr');
         
@@ -163,6 +184,9 @@ function loadPhanQuyen() {
                     <option value="x" ${selX}>Người kiểm tra</option>
                     <option value="xx" ${selXX}>Quyền vip</option>
                 </select>
+            </td>
+            <td>
+                <select class="cell-input to-col" style="cursor:pointer;">${dungOptionToPQ(to)}</select>
             </td>
         `;
         
@@ -205,11 +229,12 @@ function savePhanQuyen() {
             const ten = row.querySelector('.ten-col').value.trim();
             const taikhoan = row.querySelector('.tk-col').value.trim();
             const quyen = row.querySelector('.quyen-col').value.trim();
+            const to = row.querySelector('.to-col').value.trim();
             
             if (quyen === 'xx') tonTaiNguoiXX = true;
             
             if (ten !== '' || taikhoan !== '') {
-                mangdl.push([idx + 1, ten, taikhoan, quyen]);
+                mangdl.push([idx + 1, ten, taikhoan, quyen, to]);
             }
         });
         
@@ -264,6 +289,11 @@ function loadBoPhan() {
                     }
                 }
                 updateSTTBP();
+                // Cập nhật danh sách tổ cho cột "Tổ chuyên môn" ở mục 1.1
+                window._dsToPQ = (kq.dlieu || [])
+                    .filter(r => String(r[0]).trim() !== '' && String(r[1]).trim() !== '')
+                    .map(r => ({ ten: String(r[0]).trim(), ma: String(r[1]).trim() }));
+                lamMoiOptionToPQ();
             })
             .withFailureHandler(err => {
                 console.error("Lỗi kết nối tải bộ phận:", err.message);

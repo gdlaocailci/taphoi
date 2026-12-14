@@ -133,6 +133,7 @@ _call: function(hdong, tso, lan_thu = 1) { // NÂNG CẤP: Thêm tham số đế
             skt_gopgio_thanhbao: function(payload) { this._call('skt_gopgio_thanhbao', payload); },
             skt_lay_phanquyen: function() { this._call('skt_lay_phanquyen', {}); },
             skt_luu_phanquyen: function(phamvi, cai_chau, mangdl) { this._call('skt_luu_phanquyen', { phamvi: phamvi, cai_chau: cai_chau, mangdl: mangdl }); },
+            skt_kh_laydl: function() { this._call('skt_kh_laydl', {}); },
             skt_lay_bophan: function() { this._call('skt_lay_bophan', {}); },
             skt_luu_bophan: function(mangdl) { this._call('skt_luu_bophan', { mangdl: mangdl }); },
             skt_xoatep_dd: function(ddan) { this._call('skt_xoatep_dd', { ddan: ddan }); },
@@ -1071,6 +1072,9 @@ function kiemtqvata(tk_chuyen_den = null, so_lan_thu = 1) {
 
             const q_c_t = String(window.sktquyenht).trim().toLowerCase();
             const btnPhanQuyen = document.querySelector('button[onclick*="TabPhanQuyen"]');
+            // Tab Kế hoạch kiểm tra: chỉ hiện cho người kiểm tra (x) và quản trị tối cao (xxx); máy chủ vẫn kiểm tra lại quyền
+            const btnKeHoach = document.querySelector('button[onclick*="khkt_moTab"]');
+            if (btnKeHoach) btnKeHoach.style.display = (q_c_t === 'x' || q_c_t === 'xxx') ? '' : 'none';
             if (q_c_t === 'xx') {
                 document.querySelectorAll('.menu-btn:not([onclick*="TabPhanQuyen"]):not(.menu-logout)').forEach(b => b.style.display = 'none');
                 if (btnPhanQuyen) { btnPhanQuyen.style.display = 'flex'; chuyentth('TabPhanQuyen', btnPhanQuyen); }
@@ -1361,6 +1365,7 @@ document.addEventListener("DOMContentLoaded", function() {
   const vCache = new Date().getTime();
   document.write('<script src="KetQuaKiemTra.js?v=' + vCache + '"><\/script>');
   document.write('<script src="HoSoChuaHoanThanh.js?v=' + vCache + '"><\/script>');
+  document.write('<script src="KeHoachKiemTra.js?v=' + vCache + '"><\/script>');
 </script>
 </body>
 </html>
