@@ -343,3 +343,6 @@ body.entry .tabs{display:none}
 .pill.green{background:var(--green-bg);color:var(--green)}.pill.gray{color:var(--muted)}
 @media (max-width:980px){.lc-board{grid-template-columns:repeat(2,1fr)}.lc-stats{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:720px){.lc-board{grid-template-columns:1fr}.lc-stats{grid-template-columns:repeat(2,1fr)}.field.sm{max-width:none}}
+.lc-warn{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;font-size:.88rem}
+.tbl td.lc-gc{white-space:normal;min-width:200px;font-size:.82rem;color:#92400e}
+.tbl b.lo{color:var(--red)}
