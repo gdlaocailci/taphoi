@@ -651,6 +651,35 @@
     });
   };
 
+  /* ---------------------------- THỂ THỨC VĂN BẢN (NĐ 30/2020/NĐ-CP) -------- */
+  // Cơ quan chủ quản, địa danh, ký hiệu lấy từ cấu hình đơn vị (ketnoi.js) nếu đã khai báo; chưa có thì để trống chỗ điền.
+  function cauHinhDonVi() {
+    try {
+      const ma = sessionStorage.getItem("SKT_MA_DON_VI") || "TRUONG_1";
+      return (typeof MA_TRAN_UI_CLIENT !== "undefined" && MA_TRAN_UI_CLIENT[ma]) || {};
+    } catch (e) { return {}; }
+  }
+  const CHAM = "............";
+  function dauVanBan(tenTruong) {
+    const ch = cauHinhDonVi();
+    const cqcq = String(ch.TEN_CO_QUAN_CHU_QUAN || "").trim().toUpperCase();
+    const diaDanh = String(ch.DIA_DANH || "").trim();
+    const kyHieu = String(ch.KY_HIEU_KH || "").trim();
+    return `<table class="tieude"><tr>
+        <td class="trai">${cqcq ? `<div class="cq">${esc(cqcq)}</div>` : ""}<div class="tt"><span class="gachduoi">${esc(String(tenTruong || "").toUpperCase())}</span></div>
+          <div class="so">Số: ${CHAM}/${esc(kyHieu || "KH-" + CHAM.slice(0, 4))}</div></td>
+        <td class="phai"><div class="qh">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div class="tn"><span class="gachduoi">Độc lập - Tự do - Hạnh phúc</span></div>
+          <div class="ngay"><i>${esc(diaDanh || CHAM)}, ngày ${CHAM.slice(0, 5)} tháng ${CHAM.slice(0, 5)} năm 20${CHAM.slice(0, 5)}</i></div></td>
+      </tr></table>`;
+  }
+  function chanVanBan() {
+    return `<table class="ky"><tr>
+        <td class="noinhan"><b><i>Nơi nhận:</i></b><br>- Các tổ chuyên môn, giáo viên;<br>- Lưu: VT, hồ sơ kiểm tra.</td>
+        <td class="chucvu"><b>HIỆU TRƯỞNG</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i></td>
+      </tr><tr><td class="lap" colspan="2"><b>NGƯỜI LẬP KẾ HOẠCH</b><br><i>(Ký, ghi rõ họ tên)</i></td></tr></table>`;
+  }
+
   /* ---------------------------- IN KẾ HOẠCH THÁNG (A4) -------------------- */
   // Chỉ in nội dung kế hoạch của tháng và tổ đang chọn, không in giao diện phần mềm.
   window.khkt_inKeHoach = function () {
@@ -668,15 +697,12 @@
         return `<tr><td class="c">${i + 1}</td><td>${esc(nd)}</td><td class="c">${khoangThang(tHe)}</td><td></td></tr>`;
       }).join("");
       trang.push(`<section class="trang">
-        <table class="tieude"><tr>
-          <td class="trai"><div>${esc(tenTruong)}</div><div class="gach">_______________</div></td>
-          <td class="phai"><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b></div><div><b>Độc lập - Tự do - Hạnh phúc</b></div><div class="gach">_______________________</div></td>
-        </tr><tr><td></td><td class="phai"><i>......................, ngày ..... tháng ..... năm 20.....</i></td></tr></table>
-        <h2>KẾ HOẠCH KIỂM TRA THÁNG ${tHe.getMonth() + 1}/${tHe.getFullYear()}</h2>
-        <p class="c">Năm học ${y0} - ${y0 + 1}</p>
+        ${dauVanBan(tenTruong)}
+        <h2>KẾ HOẠCH</h2>
+        <p class="trichyeu">Kiểm tra tháng ${tHe.getMonth() + 1}/${tHe.getFullYear()} (thời gian hè) - Năm học ${y0} - ${y0 + 1}</p>
         <p>Nhà trường lập kế hoạch kiểm tra tháng ${tHe.getMonth() + 1}/${tHe.getFullYear()} (thời gian hè) như sau:</p>
         <table class="bang"><thead><tr><th style="width:8%">STT</th><th>Nội dung kiểm tra</th><th style="width:20%">Thời gian</th><th style="width:20%">Người kiểm tra</th></tr></thead><tbody>${hangHe}</tbody></table>
-        <table class="ky"><tr><td><b>NGƯỜI LẬP KẾ HOẠCH</b><br><i>(Ký, ghi rõ họ tên)</i></td><td><b>HIỆU TRƯỞNG</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i></td></tr></table>
+        ${chanVanBan()}
       </section>`);
     } else khKetQua.forEach(function (r) {
       const mIdx = r.thangs.findIndex(function (t) { return t.getFullYear() + "-" + t.getMonth() === chon; });
@@ -697,15 +723,12 @@
       }
       const soDG = r.lich.DG[mIdx].length, soKS = r.lich.KS[mIdx].length;
       trang.push(`<section class="trang">
-        <table class="tieude"><tr>
-          <td class="trai"><div>${esc(tenTruong)}</div><div class="gach">_______________</div></td>
-          <td class="phai"><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b></div><div><b>Độc lập - Tự do - Hạnh phúc</b></div><div class="gach">_______________________</div></td>
-        </tr><tr><td></td><td class="phai"><i>......................, ngày ..... tháng ..... năm 20.....</i></td></tr></table>
-        <h2>KẾ HOẠCH KIỂM TRA THÁNG ${t.getMonth() + 1}/${t.getFullYear()}</h2>
-        <p class="c">${esc(r.to.ten)} - Năm học ${y0} - ${y0 + 1}</p>
+        ${dauVanBan(tenTruong)}
+        <h2>KẾ HOẠCH</h2>
+        <p class="trichyeu">Kiểm tra tháng ${t.getMonth() + 1}/${t.getFullYear()} - ${esc(r.to.ten)} - Năm học ${y0} - ${y0 + 1}</p>
         <p>Căn cứ tình hình kiểm tra nội bộ đã thực hiện, nhà trường lập kế hoạch kiểm tra tháng ${t.getMonth() + 1}/${t.getFullYear()} như sau: dự giờ ${soDG} lượt, khảo sát ${soKS} lượt.</p>
         <table class="bang"><thead><tr><th style="width:11%">Tuần</th><th style="width:17%">Thời gian</th><th>Dự giờ</th><th>Khảo sát</th><th style="width:17%">Người kiểm tra</th></tr></thead><tbody>${hang}</tbody></table>
-        <table class="ky"><tr><td><b>NGƯỜI LẬP KẾ HOẠCH</b><br><i>(Ký, ghi rõ họ tên)</i></td><td><b>HIỆU TRƯỞNG</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i></td></tr></table>
+        ${chanVanBan()}
       </section>`);
     });
 
@@ -715,12 +738,23 @@
       body { font-family: "Times New Roman", serif; font-size: 13pt; color: #000; margin: 0; }
       .trang { page-break-after: always; } .trang:last-child { page-break-after: auto; }
       table { border-collapse: collapse; width: 100%; }
-      .tieude td { vertical-align: top; text-align: center; font-size: 12pt; width: 50%; }
-      .tieude .trai { text-transform: uppercase; font-weight: bold; } .gach { line-height: 6px; }
-      h2 { text-align: center; font-size: 15pt; margin: 18px 0 2px; } .c { text-align: center; } p { margin: 6px 0; text-align: justify; }
+      .tieude td { vertical-align: top; text-align: center; font-size: 12pt; }
+      .tieude .trai { width: 40%; } .tieude .phai { width: 60%; }
+      .tieude .cq { text-transform: uppercase; }
+      .tieude .tt { font-weight: bold; margin-top: 2px; }
+      .gachduoi { display: inline-block; border-bottom: 1px solid #000; padding-bottom: 1px; }
+      .tieude .so { margin-top: 8px; }
+      .tieude .qh { font-weight: bold; white-space: nowrap; font-size: 12pt; }
+      .tieude .tn { font-weight: bold; font-size: 13pt; margin-top: 2px; }
+      .tieude .ngay { text-align: right; margin-top: 10px; font-size: 13pt; }
+      h2 { text-align: center; font-size: 14pt; font-weight: bold; margin: 22px 0 2px; }
+      .trichyeu { text-align: center; font-weight: bold; margin: 0 0 10px; }
+      .c { text-align: center; } p { margin: 6px 0; text-align: justify; }
       .bang { margin-top: 10px; } .bang th, .bang td { border: 1px solid #000; padding: 5px 6px; vertical-align: top; font-size: 12pt; }
       .bang th { text-align: center; background: #f1f1f1; } .bang td.c { text-align: center; } .bang tr { page-break-inside: avoid; }
-      .ky { margin-top: 28px; } .ky td { width: 50%; text-align: center; height: 110px; vertical-align: top; }`;
+      .ky { margin-top: 20px; } .ky td { vertical-align: top; }
+      .ky .noinhan { width: 55%; text-align: left; font-size: 11pt; } .ky .chucvu { width: 45%; text-align: center; height: 110px; }
+      .ky .lap { text-align: center; padding-top: 6px; }`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kế hoạch kiểm tra tháng ${tChonDauTien.getMonth() + 1}-${tChonDauTien.getFullYear()}</title><style>${css}</style></head><body>${trang.join("")}</body></html>`;
 
     const cu = document.getElementById("khkt_khung_in");
