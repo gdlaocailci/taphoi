@@ -11,6 +11,7 @@
   const KH_CONTAINER_ID = "TabKeHoach";
   let khDuLieu = null;      // dữ liệu thô từ máy chủ
   let khDangTai = false;
+  let khLuotTai = 0, khHenGio = null;
   let khKetQua = [];        // kết quả tính toán theo từng tổ
 
   /* ---------------------------- TIỆN ÍCH ---------------------------------- */
@@ -160,20 +161,37 @@
     if (btn) btn.disabled = true;
     hienThongBao("⏳ Đang tải dữ liệu kiểm tra và lập kế hoạch...");
 
+    // Chống treo: sau 40 giây chưa có phản hồi thì báo rõ; nếu máy chủ trả lời muộn vẫn hiển thị bình thường
+    const luot = ++khLuotTai;
+    clearTimeout(khHenGio);
+    khHenGio = setTimeout(function () {
+      if (luot !== khLuotTai || !khDangTai) return;
+      khDangTai = false;
+      if (btn) btn.disabled = false;
+      hienThongBao("Máy chủ Google phản hồi quá chậm (hơn 40 giây). Hãy bấm \"Tải lại dữ liệu\"; nếu vẫn lỗi, kiểm tra kết nối mạng hoặc mở F12 > Console để xem lỗi.", true);
+    }, 40000);
+
     google.script.run
       .withSuccessHandler(function (kq) {
+        clearTimeout(khHenGio);
         khDangTai = false;
         if (btn) btn.disabled = false;
-        if (!kq || !kq.tcon) {
-          khDuLieu = null;
-          hienThongBao(esc((kq && kq.tbao) || "Không tải được dữ liệu."), true);
-          return;
+        try {
+          if (!kq || !kq.tcon) {
+            khDuLieu = null;
+            hienThongBao(esc((kq && kq.tbao) || "Không tải được dữ liệu."), true);
+            return;
+          }
+          khDuLieu = kq;
+          napBoLoc();
+          window.khkt_lapKeHoach();
+        } catch (e) {
+          console.error("[KeHoachKiemTra]", e);
+          hienThongBao("Lỗi xử lý dữ liệu kế hoạch: " + esc(e && e.message) + ". Hãy báo người quản trị.", true);
         }
-        khDuLieu = kq;
-        napBoLoc();
-        khkt_lapKeHoach();
       })
       .withFailureHandler(function (err) {
+        clearTimeout(khHenGio);
         khDangTai = false;
         if (btn) btn.disabled = false;
         hienThongBao("Lỗi kết nối máy chủ: " + esc(err && err.message), true);
