@@ -1,5 +1,5 @@
 // =============================================================================
-// IN SỔ ĐẦU BÀI NHIỀU TUẦN (LỚP ĐANG MỞ) RA 1 TỆP WORD (.docx) HOẶC EXCEL (.xlsx)
+// IN SỔ ĐẦU BÀI NHIỀU TUẦN (LỚP ĐANG MỞ): 1 TỆP WORD (.docx), EXCEL (.xlsx) HOẶC IN TRỰC TIẾP
 // - Hộp chọn: tích từng tuần tuỳ ý, chọn nhanh "Từ tuần … đến tuần …", chọn định dạng và hướng in.
 // - Mỗi tuần dàn trang giống hệt bản xuất 1 tuần (XuatSoDauBaiVuaTrang.js): 1 trang dọc hoặc 2 trang ngang.
 //   Word: mỗi tuần bắt đầu trang mới. Excel: mỗi tuần 1 sheet + 1 sheet chi tiết chuyên cần gộp các tuần.
@@ -39,7 +39,8 @@
             let huongTruoc = 'ngang', dinhDangTruoc = 'word';
             try {
                 huongTruoc = localStorage.getItem('SDB_HUONG_IN') === 'doc' ? 'doc' : 'ngang';
-                dinhDangTruoc = localStorage.getItem('SDB_IN_NHIEU_TUAN_DD') === 'excel' ? 'excel' : 'word';
+                dinhDangTruoc = localStorage.getItem('SDB_IN_NHIEU_TUAN_DD') || 'word';
+                if (!['word', 'excel', 'in'].includes(dinhDangTruoc)) dinhDangTruoc = 'word';
             } catch (e) { /* bỏ qua */ }
             const tuyChonTuan = dsTuan.map(t => `<option value="${escHtml(t.value)}">Tuần ${t.so}</option>`).join('');
             const nen = document.createElement('div');
@@ -61,14 +62,15 @@
                 <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:6px;">
                     <div><div style="font-weight:bold;margin-bottom:4px;">Định dạng</div>
                         <label style="margin-right:10px;cursor:pointer;"><input type="radio" name="sdbNtDinhDang" value="word" ${dinhDangTruoc === 'word' ? 'checked' : ''}> Word</label>
-                        <label style="cursor:pointer;"><input type="radio" name="sdbNtDinhDang" value="excel" ${dinhDangTruoc === 'excel' ? 'checked' : ''}> Excel</label></div>
+                        <label style="margin-right:10px;cursor:pointer;"><input type="radio" name="sdbNtDinhDang" value="excel" ${dinhDangTruoc === 'excel' ? 'checked' : ''}> Excel</label>
+                        <label style="cursor:pointer;" title="Mở hộp thoại in của trình duyệt, không tải tệp về máy"><input type="radio" name="sdbNtDinhDang" value="in" ${dinhDangTruoc === 'in' ? 'checked' : ''}> In trực tiếp</label></div>
                     <div><div style="font-weight:bold;margin-bottom:4px;">Hướng in (khổ A4)</div>
                         <label style="margin-right:10px;cursor:pointer;"><input type="radio" name="sdbNtHuong" value="doc" ${huongTruoc === 'doc' ? 'checked' : ''}> Dọc (1 trang/tuần)</label>
                         <label style="cursor:pointer;"><input type="radio" name="sdbNtHuong" value="ngang" ${huongTruoc === 'ngang' ? 'checked' : ''}> Ngang (2 trang/tuần)</label></div>
                 </div>
                 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
                     <button type="button" data-huy style="border:1px solid #cbd5e1;border-radius:8px;padding:6px 14px;background:#fff;cursor:pointer;">Hủy</button>
-                    <button type="button" data-dongy style="border:0;border-radius:8px;padding:6px 14px;background:#1d4ed8;color:#fff;font-weight:bold;cursor:pointer;">Tải về</button>
+                    <button type="button" data-dongy style="border:0;border-radius:8px;padding:6px 14px;background:#1d4ed8;color:#fff;font-weight:bold;cursor:pointer;">${dinhDangTruoc === 'in' ? 'In' : 'Tải về'}</button>
                 </div>
             </div>`;
             const hop = () => Array.from(nen.querySelectorAll('[data-luoi] input[type=checkbox]'));
@@ -79,7 +81,10 @@
             const selTu = nen.querySelector('[data-tu]'), selDen = nen.querySelector('[data-den]');
             if (dsTuan.length) { selTu.value = dsTuan[0].value; selDen.value = dsTuan[dsTuan.length - 1].value; }
             const dong = kq => { nen.remove(); resolve(kq); };
-            nen.addEventListener('change', capNhatDem);
+            nen.addEventListener('change', e => {
+                if (e.target.name === 'sdbNtDinhDang') nen.querySelector('[data-dongy]').textContent = e.target.value === 'in' ? 'In' : 'Tải về';
+                capNhatDem();
+            });
             nen.addEventListener('click', e => {
                 if (e.target === nen || e.target.closest('[data-huy]')) return dong(null);
                 if (e.target.closest('[data-tatca]')) { hop().forEach(c => { c.checked = true; }); return capNhatDem(); }
@@ -172,6 +177,86 @@
         [7, 10, 13, 10, 7, 18, 12, 10, 14, 16, 28, 28, 20].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     }
 
+
+    // ---------------------------------------------------------------- in trực tiếp (không tải tệp)
+    // Dựng HTML theo đúng bố cục Word (cỡ chữ, bề rộng cột, chiều cao hàng tính sẵn) rồi gọi hộp thoại in của trình duyệt.
+    // Khung kẻ giống Word/Excel: nét 0,75pt, ranh giới ngày 1,5pt, giữa các tiết cùng buổi nét đứt.
+    const ID_VUNG_IN = 'sdbVungInTrucTiep';
+    const KY_CAO = 56; // chỗ ký sống ≈ 2 cm, như bản Word
+    const LE_IN = { tren: 28.35, phai: 28.35, duoi: 28.35, trai: 62 };
+    const TIEU_DE_COT = ['THỨ', 'TIẾT', 'C.CẦN', 'MÔN', 'TIẾT PPCT', 'TÊN BÀI DẠY', 'NHẬN XÉT CỦA GV', 'XẾP LOẠI', 'GIÁO VIÊN DẠY'];
+    const chuHtml = s => escHtml(s).replace(/\n/g, '<br>');
+
+    function htmlTrang(dl, bc, trang) {
+        const { co, cot, hs } = bc;
+        const pt = v => `${+v.toFixed(2)}pt`;
+        const dem = `padding:${pt(hs.demDoc)} ${pt(hs.demNgang)};`;
+        const NET = '0.75pt solid #000', DAM = '1.5pt solid #000', DUT = '0.75pt dashed #000';
+        let h = `<div class="sdbin-trang" style="width:${pt(bc.rongDung)};font-size:${pt(co)};line-height:${pt(co * hs.heSoDong)};">`;
+        h += `<div style="display:flex;align-items:center;justify-content:space-between;height:${pt(bc.dau.tieuDe)};line-height:${pt((co + 1) * hs.heSoDong)};">` +
+            `<b style="font-size:${pt(co + 1)}">${escHtml(dl.lop)}</b><i>${escHtml(dl.khoangNgay)}</i><b style="font-size:${pt(co + 1)}">${escHtml(dl.tuan)}</b></div>`;
+        h += `<table style="width:${pt(cot.reduce((a, b) => a + b, 0))};"><colgroup>${cot.map(w => `<col style="width:${pt(w)}">`).join('')}</colgroup>`;
+        h += `<tr style="height:${pt(bc.dau.cotTieuDe)}">` + TIEU_DE_COT.map(t => `<th style="${dem}border:${NET};">${t}</th>`).join('') + '</tr>';
+        for (let iN = trang.tu; iN < trang.den; iN++) {
+            const ngay = dl.dsNgay[iN];
+            ngay.dong.forEach((d, iD) => {
+                const cuoiNgay = iD === ngay.dong.length - 1;
+                const dauBuoi = iD === 0 || ngay.dong[iD - 1].buoi !== d.buoi;
+                const cuoiBuoi = cuoiNgay || ngay.dong[iD + 1].buoi !== d.buoi;
+                const vien = `border-left:${NET};border-right:${NET};border-top:${iD === 0 ? DAM : (dauBuoi ? NET : DUT)};border-bottom:${cuoiNgay ? DAM : (cuoiBuoi ? NET : DUT)};`;
+                h += `<tr style="height:${pt(bc.caoHang[iN][iD])}">`;
+                if (iD === 0) {
+                    h += `<td rowspan="${ngay.dong.length}" style="${dem}border:${NET};border-top:${DAM};border-bottom:${DAM};text-align:center;">` +
+                        `<b>${escHtml(ngay.thu)}</b>${ngay.ngay ? `<br><span style="font-size:${pt(co - 1)}">${escHtml(ngay.ngay)}</span>` : ''}</td>`;
+                }
+                d.o.forEach((chu, i) => {
+                    const giua = [0, 1, 2, 3, 6, 7].includes(i);
+                    h += `<td style="${dem}${vien}text-align:${giua ? 'center' : 'left'};${i === 2 ? 'font-weight:bold;' : ''}">${chuHtml(chu)}</td>`;
+                });
+                h += '</tr>';
+            });
+        }
+        h += '</table>';
+        if (trang.coChan) {
+            const rongTrai = cot.slice(0, 6).reduce((a, b) => a + b, 0);
+            const khoi = (tieuDe, nx, ky, rong) => `<div style="width:${pt(rong)};padding-right:6pt;box-sizing:border-box;">` +
+                `<b>${tieuDe}</b><div>${chuHtml(nx) || '&nbsp;'}</div><div style="height:${pt(KY_CAO)}"></div><b>Người ký: ${escHtml(ky)}</b></div>`;
+            h += `<div style="display:flex;margin-top:6pt;">${khoi('Ý kiến nhận xét của giáo viên chủ nhiệm lớp:', dl.nxGVCN, dl.kyGVCN, rongTrai)}` +
+                `${khoi('Ý kiến nhận xét của BGH:', dl.nxBGH, dl.kyBGH, cot.slice(6).reduce((a, b) => a + b, 0))}</div><div style="height:4pt"></div>`;
+            dl.thongKe.forEach(t => {
+                const p = t.indexOf(':');
+                h += p > 0 ? `<div><b>${escHtml(t.slice(0, p + 1))}</b><i>${escHtml(t.slice(p + 1))}</i></div>` : `<div><b>${escHtml(t)}</b></div>`;
+            });
+        }
+        return h + '</div>';
+    }
+
+    function inTrucTiep(dsCap, huong) {
+        document.getElementById(ID_VUNG_IN)?.remove();
+        document.getElementById(ID_VUNG_IN + '_css')?.remove();
+        const css = document.createElement('style');
+        css.id = ID_VUNG_IN + '_css';
+        css.textContent = `#${ID_VUNG_IN}{display:none}
+@media print{
+@page{size:A4 ${huong === 'doc' ? 'portrait' : 'landscape'};margin:${LE_IN.tren}pt ${LE_IN.phai}pt ${LE_IN.duoi}pt ${LE_IN.trai}pt}
+html,body{height:auto!important;min-height:0!important;overflow:visible!important;display:block!important;background:#fff!important}
+body>*:not(#${ID_VUNG_IN}){display:none!important}
+#${ID_VUNG_IN}{display:block!important;font-family:"Times New Roman",Times,serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#${ID_VUNG_IN} .sdbin-trang{break-after:page;page-break-after:always;break-inside:avoid}
+#${ID_VUNG_IN} .sdbin-trang:last-child{break-after:auto;page-break-after:auto}
+#${ID_VUNG_IN} table{border-collapse:collapse;table-layout:fixed}
+#${ID_VUNG_IN} td,#${ID_VUNG_IN} th{vertical-align:middle;overflow:hidden;word-wrap:break-word;box-sizing:border-box}
+#${ID_VUNG_IN} th{background:#f2f2f2;text-align:center;font-weight:bold}}`;
+        const vung = document.createElement('div');
+        vung.id = ID_VUNG_IN;
+        vung.innerHTML = dsCap.map(c => c.bc.cacTrang.map(t => htmlTrang(c.dl, c.bc, t)).join('')).join('');
+        document.head.appendChild(css);
+        document.body.appendChild(vung);
+        const donDep = () => { vung.remove(); css.remove(); };
+        window.addEventListener('afterprint', donDep, { once: true });
+        setTimeout(() => window.print(), 50);
+    }
+
     // ---------------------------------------------------------------- luồng chính
     async function inSoDauBaiNhieuTuan() {
         const X = window.XuatSoDauBaiVuaTrang;
@@ -245,6 +330,13 @@
             const hauTo = dsSo.length === 1 ? dsSo[0] : (lienTuc ? `${dsSo[0]}-${dsSo[dsSo.length - 1]}` : dsSo.join('_'));
             const tenGoc = `SoDauBai_Lop${lopChon}_Tuan${hauTo}`;
 
+            if (chon.dinhDang === 'in') {
+                const dsCap = dsDuLieu.map(d => ({ dl: d.dl, bc: X.lapBoCuc(d.dl, 'word', chon.huong) }));
+                tienDo.dong();
+                if (boQua.length) alert(`Sẽ in ${dsDuLieu.length} tuần.\nCác tuần không in:\n- ` + boQua.join('\n- '));
+                inTrucTiep(dsCap, chon.huong);
+                return;
+            }
             tienDo.dat(`Đang tạo tệp ${chon.dinhDang === 'excel' ? 'Excel' : 'Word'} (${dsDuLieu.length} tuần)...`);
             if (chon.dinhDang === 'excel') {
                 await X.napExcelJS();
