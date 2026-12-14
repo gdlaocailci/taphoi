@@ -138,7 +138,9 @@
     // -----------------------------------------------------
     // KHỐI 1.1: QUẢN LÝ QUYỀN TRUY CẬP
     // -----------------------------------------------------
-function loadPhanQuyen() {
+function loadPhanQuyen(force) {
+        // Không tải lại nếu vừa tải dưới 2 phút (mở lại tab nhanh); sau khi lưu luôn gọi loadPhanQuyen(true)
+        if (!force && window._pqLanTai && (Date.now() - window._pqLanTai) < 120000) return;
         document.getElementById('instant-loader').style.display = 'flex';
         google.script.run
             .withSuccessHandler(kq => {
@@ -150,8 +152,11 @@ function loadPhanQuyen() {
                 
                 document.getElementById('inp-phamvi').value = kq.phamvi;
                 document.getElementById('inp-idtmdoc').value = kq.cai_tui_do || '';
+                window._pqLanTai = Date.now();
                 window._dsLopPQ = Array.isArray(kq.dslop) ? kq.dslop : [];
                 renderDmLop();
+                // Danh sách bộ phận/tổ đã trả kèm: nạp trước để cột "Tổ chuyên môn" đủ lựa chọn khi dựng bảng
+                if (Array.isArray(kq.bophan)) veBoPhan(kq.bophan);
                 
                 const tbody = document.getElementById('tb-phanquyen-body');
                 tbody.innerHTML = '';
@@ -166,8 +171,7 @@ function loadPhanQuyen() {
                     }
                 }
                 updateSTTPQ();
-                
-                loadBoPhan();
+                if (!Array.isArray(kq.bophan)) loadBoPhan(); // máy chủ cũ chưa trả kèm bộ phận
             })
             .withFailureHandler(err => {
                 document.getElementById('instant-loader').style.display = 'none';
@@ -313,7 +317,7 @@ function savePhanQuyen() {
                 document.getElementById('instant-loader').style.display = 'none';
                 if (kq.tcon) {
                     alert("✅ " + kq.tbao);
-                    loadPhanQuyen(); 
+                    loadPhanQuyen(true); 
                 } else {
                     alert("⛔ Lỗi cập nhật: " + kq.tbao);
                 }
@@ -328,6 +332,26 @@ function savePhanQuyen() {
     // -----------------------------------------------------
     // KHỐI 1.2: QUẢN LÝ BỘ PHẬN TỔ CHỨC
     // -----------------------------------------------------
+function veBoPhan(dlieu) {
+        const tbody = document.getElementById('tb-bophan-body');
+        tbody.innerHTML = '';
+        if (dlieu && dlieu.length > 0) {
+            // Đổi vòng lặp chạy xuôi để đồng bộ với logic chèn xuống cuối bảng
+            for (let i = 0; i < dlieu.length; i++) {
+                let row = dlieu[i];
+                if (String(row[0]).trim() !== '' || String(row[1]).trim() !== '') { 
+                    addRowBP(row[0], row[1]);
+                }
+            }
+        }
+        updateSTTBP();
+        // Cập nhật danh sách tổ cho cột "Tổ chuyên môn" ở mục 1.1
+        window._dsToPQ = (dlieu || [])
+            .filter(r => String(r[0]).trim() !== '' && String(r[1]).trim() !== '')
+            .map(r => ({ ten: String(r[0]).trim(), ma: String(r[1]).trim() }));
+        lamMoiOptionToPQ();
+    }
+
 function loadBoPhan() {
         google.script.run
             .withSuccessHandler(kq => {
@@ -335,25 +359,7 @@ function loadBoPhan() {
                     console.error("Lỗi tải bộ phận:", kq.tbao);
                     return;
                 }
-                
-                const tbody = document.getElementById('tb-bophan-body');
-                tbody.innerHTML = '';
-                
-                if (kq.dlieu && kq.dlieu.length > 0) {
-                    // Đổi vòng lặp chạy xuôi để đồng bộ với logic chèn xuống cuối bảng
-                    for (let i = 0; i < kq.dlieu.length; i++) {
-                        let row = kq.dlieu[i];
-                        if (String(row[0]).trim() !== '' || String(row[1]).trim() !== '') { 
-                            addRowBP(row[0], row[1]);
-                        }
-                    }
-                }
-                updateSTTBP();
-                // Cập nhật danh sách tổ cho cột "Tổ chuyên môn" ở mục 1.1
-                window._dsToPQ = (kq.dlieu || [])
-                    .filter(r => String(r[0]).trim() !== '' && String(r[1]).trim() !== '')
-                    .map(r => ({ ten: String(r[0]).trim(), ma: String(r[1]).trim() }));
-                lamMoiOptionToPQ();
+                veBoPhan(kq.dlieu);
             })
             .withFailureHandler(err => {
                 console.error("Lỗi kết nối tải bộ phận:", err.message);
