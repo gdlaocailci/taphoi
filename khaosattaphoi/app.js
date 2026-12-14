@@ -180,7 +180,7 @@ function hienManNhap(ban, d) {
         if (v === null || v === undefined) return `<td colspan="2" class="none-td" data-mon="${esc(m)}">–</td>`;
         const yeu = h.monYeu.includes(m);
         return `<td class="prev-td ${yeu ? '' : 'pass'}" data-mon="${esc(m)}"><span class="prev">${fmt(v)}</span></td>
-           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}"
+           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}" data-prev="${v}"
              class="${yeu ? 'req' : 'opt'}" placeholder="${yeu ? 'Điểm' : 'Tùy chọn'}" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
       }).join('')}
     </tr>`).join('')}</tbody></table>`;
@@ -195,10 +195,14 @@ function hienManNhap(ban, d) {
 const docDiem = s => { const v = parseFloat(String(s).replace(',', '.')); return isNaN(v) ? null : v; };
 function danhGiaO(inp) {
   const v = docDiem(inp.value);
-  inp.classList.remove('up', 'down', 'invalid');
+  inp.classList.remove('up', 'down', 'invalid', 'same');
+  inp.title = '';
   if (inp.value.trim() === '') return;
-  if (v === null || v < 0 || v > 10) inp.classList.add('invalid');
-  else inp.classList.add(v >= 5 ? 'up' : 'down');
+  if (v === null || v < 0 || v > 10) { inp.classList.add('invalid'); return; }
+  inp.classList.add(v >= 5 ? 'up' : 'down');
+  if (inp.dataset.prev !== undefined && Math.abs(Number(inp.dataset.prev) - v) < 1e-9) {
+    inp.classList.add('same'); inp.title = 'Trùng điểm lần trước – sẽ không lưu';
+  }
 }
 function capNhatTienDo() {
   const inputs = [...$('bangHS').querySelectorAll('input')];
@@ -208,9 +212,11 @@ function capNhatTienDo() {
   const dat = batBuoc.filter(x => x.classList.contains('up')).length;
   const duoi = batBuoc.filter(x => x.classList.contains('down')).length;
   const tutLai = tuyChon.filter(x => x.classList.contains('down')).length;
+  const seLuu = inputs.filter(x => x.value.trim() !== '' && !x.classList.contains('same') && !x.classList.contains('invalid')).length;
   $('tienDo').innerHTML = `<b>${da}</b>/${batBuoc.length} môn dưới 5 đã nhập`;
   $('tomTatLuu').innerHTML = `Môn dưới 5: <b>${da}/${batBuoc.length}</b> · <span class="ok">${dat} đạt</span> · <span class="bad">${duoi} còn dưới 5</span>`
-    + (tuyChon.length ? ` · Bền vững: <b>${tuyChon.length}</b> ô${tutLai ? ` (<span class="bad">${tutLai} tụt dưới 5</span>)` : ''}` : '');
+    + (tuyChon.length ? ` · Bền vững: <b>${tuyChon.length}</b> ô${tutLai ? ` (<span class="bad">${tutLai} tụt dưới 5</span>)` : ''}` : '')
+    + ` · Sẽ lưu: <b>${seLuu}</b> điểm thay đổi`;
 }
 
 function veBanDo(tuPopstate) {
@@ -224,13 +230,25 @@ async function luu() {
   const inputs = [...$('bangHS').querySelectorAll('input')];
   const sai = inputs.filter(x => x.classList.contains('invalid'));
   if (sai.length) { sai[0].focus(); bao('Có điểm không hợp lệ (phải từ 0 đến 10).', 'err'); return; }
-  const thieu = inputs.filter(x => x.classList.contains('req') && x.value.trim() === '');
-  if (thieu.length && !confirm(`Còn ${thieu.length} ô môn dưới 5 chưa nhập. Vẫn lưu?`)) return;
+  // Chỉ lấy ô có nhập VÀ khác điểm hiện tại; HS không có ô nào thay đổi thì bỏ qua
+  const doi = x => x.value.trim() !== '' && !x.classList.contains('same');
   const ketQua = d.hocSinh.map((h, i) => ({
     stt: h.stt, hoTen: h.hoTen,
-    diem: Object.fromEntries(inputs.filter(x => +x.dataset.i === i && x.value.trim() !== '')
-      .map(x => [x.dataset.mon, String(docDiem(x.value))]))
-  }));
+    diem: Object.fromEntries(inputs.filter(x => +x.dataset.i === i && doi(x)).map(x => [x.dataset.mon, String(docDiem(x.value))]))
+  })).filter(h => Object.keys(h.diem).length);
+  if (!ketQua.length) {
+    bao('Không có điểm nào thay đổi so với lần trước nên không lưu.', 'warn');
+    return;
+  }
+  const soO = ketQua.reduce((s, h) => s + Object.keys(h.diem).length, 0);
+  const khongDoi = inputs.filter(x => x.classList.contains('same')).length;
+  const thieu = inputs.filter(x => x.classList.contains('req') && x.value.trim() === '').length;
+  const boQua = d.hocSinh.length - ketQua.length;
+  if (!confirm(`Sẽ lưu ${ketQua.length} học sinh có thay đổi (${soO} điểm).`
+    + (boQua ? `\nBỏ qua ${boQua} học sinh không nhập hoặc không đổi điểm.` : '')
+    + (khongDoi ? `\n${khongDoi} ô trùng điểm cũ sẽ không ghi.` : '')
+    + (thieu ? `\nCòn ${thieu} ô môn dưới 5 chưa nhập.` : '')
+    + '\n\nĐồng ý lưu?')) return;
   localStorage.setItem('nguoiNhap', $('nguoiNhap').value);
   const btn = $('btnLuu');
   btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = '<span class="spin"></span> Đang lưu…'; tai(true);
@@ -239,7 +257,8 @@ async function luu() {
       namHoc: $('namHoc').value, thang: $('thang').value, lan: d.lanTiepTheo,
       lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua
     });
-    bao(`✅ Đã lưu ${r.soDong} học sinh lớp ${d.lop} lúc ${r.thoiGian}.`);
+    if (r.khongDoi) { bao('Không có điểm nào thay đổi so với lần trước nên không lưu.', 'warn'); return; }
+    bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop} lúc ${r.thoiGian}.`);
     veBanDo(); taiBanDo();
   } catch (e) { bao(e.message, 'err'); }
   finally { btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = '💾 Lưu kết quả'; tai(false); }
