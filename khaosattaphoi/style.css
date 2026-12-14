@@ -26,3 +26,4 @@ input.tien-bo{background:#dcfce7}input.van-yeu{background:#fee2e2}
 #thongBao.ok:not(:empty){background:#16a34a;color:#fff;padding:10px 14px;border-radius:6px}
 #thongBao.err:not(:empty){background:#dc2626;color:#fff;padding:10px 14px;border-radius:6px}
 .uu-tien{background:#dc2626;color:#fff;border-radius:10px;padding:0 7px;font-size:.85rem;margin-right:4px}
+h1 .logo{width:32px;height:32px;vertical-align:middle;margin-right:6px}
