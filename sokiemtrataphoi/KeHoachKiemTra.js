@@ -125,7 +125,7 @@
       <div class="khkt-layout">
         <div class="khkt-header">
           <h2 class="khkt-title">KẾ HOẠCH KIỂM TRA</h2>
-          <div class="khkt-sub">Lịch kiểm tra hằng tháng (Dự giờ, Khảo sát) theo tổ chuyên môn - tự động tính từ dữ liệu đã kiểm tra, không ghi vào Sheet.</div>
+          <div class="khkt-sub">Lịch kiểm tra hằng tháng (Dự giờ, Khảo sát) theo tổ chuyên môn - tự động tính từ dữ liệu đã kiểm tra.</div>
         </div>
         <div class="khkt-bar">
           <label for="khkt_namhoc">Năm học:</label>
