@@ -37,9 +37,9 @@ function veQuyen() {
     </section>`;
   $('quyenKetQua').innerHTML =
     the('admin', 'Quản trị', 'Được nhập điểm và quản lý trang Phân quyền.',
-      d.macDinh.map(e => dong(e, 'admin', 'mặc định', true)).join('')
-      + d.admin.map(e => dong(e, 'admin', e === toi ? 'bạn' : '', e === toi)).join(''),
-      d.macDinh.length + d.admin.length)
+      // Quản trị mặc định (Config.gs) không hiển thị; máy chủ vẫn giữ quyền cho email này
+      d.admin.filter(e => !d.macDinh.includes(e)).map(e => dong(e, 'admin', e === toi ? 'bạn' : '', e === toi)).join(''),
+      d.admin.filter(e => !d.macDinh.includes(e)).length)
     + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.',
       gv.map(e => dong(e, 'gv', '', false)).join(''), d.gv.length);
 
