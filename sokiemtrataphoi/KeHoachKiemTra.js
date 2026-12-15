@@ -100,6 +100,8 @@
       .khkt-tag.ktl { background:#b91c1c; } .khkt-tag.chua { background:#d97706; } .khkt-tag.it { background:#2563eb; } .khkt-tag.nhieu { background:#15803d; }
       .khkt-thay { font-size:11px; color:#7c3aed; font-style:italic; }
       .khkt-nut-thay { border:1px solid #cbd5e1; background:#fff; border-radius:4px; font-size:12px; line-height:14px; padding:0 4px; margin-left:3px; cursor:pointer; color:#1e3a8a; }
+      .khkt-nut-them { border:1px dashed #16a34a; background:#f0fdf4; color:#15803d; border-radius:4px; font-size:12px; line-height:14px; padding:1px 6px; cursor:pointer; font-weight:bold; }
+      .khkt-loc { width:100%; box-sizing:border-box; padding:6px 8px; margin:8px 0 0; border:1px solid #cbd5e1; border-radius:4px; }
       .khkt-nut-xoa { color:#b91c1c; border-color:#fca5a5; }
       .khkt-modal { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:2000; display:flex; align-items:center; justify-content:center; }
       .khkt-modal > div { background:#fff; border-radius:8px; padding:16px 18px; width:min(440px,92vw); box-shadow:0 10px 30px rgba(0,0,0,.25); }
@@ -147,6 +149,7 @@
           <input type="number" id="khkt_quota" min="1" max="200" placeholder="15% GV" title="Để trống: khoảng 15% tổng số giáo viên của tổ (làm tròn lên)" style="width:100px;" onchange="khkt_lapKeHoach()">
           <label style="font-weight:normal;"><input type="checkbox" id="khkt_extra" onchange="khkt_lapKeHoach()"> Bổ sung lượt cho người đã có ít/nhiều</label>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu(true)">🔄 Tải lại dữ liệu</button>
+          <select id="khkt_xl_pham" title="Phạm vi xuất Excel"><option value="all">Excel: cả năm học</option><option value="t">Excel: tháng đang chọn</option><option value="w0">Excel: tuần 1 của tháng</option><option value="w1">Excel: tuần 2 của tháng</option><option value="w2">Excel: tuần 3 của tháng</option><option value="w3">Excel: tuần 4 của tháng</option></select>
           <button class="khkt-btn khkt-btn-green" id="khkt_btn_xlsx" onclick="khkt_xuatExcel()" disabled>⬇ Xuất Excel</button>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_in" onclick="khkt_inKeHoach()" disabled>🖨 In kế hoạch tháng</button>
         </div>
@@ -378,6 +381,17 @@
     kq.choXep = { DG: [], KS: [] };
     kq.thayLoi = 0;
     dsThay.forEach(function (e) {
+      if (e.kieu === "them") { // người kiểm tra tự thêm một đối tượng vào tuần
+        const mt = kq.thangs.findIndex(function (t) { return khoaThang(t) === e.thang; });
+        const P = ds.filter(function (q) { return chuanHoaTen(q.ten) === chuanHoaTen(e.ten); })[0];
+        if (mt < 0 || !P) { kq.thayLoi++; return; }
+        kq.lich[e.loai].forEach(function (a2) { const j = a2.indexOf(P); if (j >= 0) a2.splice(j, 1); });
+        const jc = kq.choXep[e.loai].indexOf(P); if (jc >= 0) kq.choXep[e.loai].splice(jc, 1);
+        kq.lich[e.loai][mt].push(P);
+        P[e.loai].thang = kq.thangs[mt]; P[e.loai].tuan = e.tuan; P[e.loai].themTay = true;
+        P[e.loai].choXep = false; P[e.loai].xepLai = false; P[e.loai].thayCho = null;
+        return;
+      }
       const loai = e.loai, m = kq.thangs.findIndex(function (t) { return khoaThang(t) === e.thang; });
       const tim = function (ten) { return ds.filter(function (p) { return chuanHoaTen(p.ten) === chuanHoaTen(ten); })[0]; };
       const A = tim(e.goc), B = e.thay ? tim(e.thay) : null;
@@ -442,7 +456,7 @@
     apDungThayThe(kq, ds, (dsThay || []).filter(function (e) { return e.to === to.ma; }));
     // Người vừa dự giờ vừa khảo sát trong cùng tháng: lệch tuần để không trùng
     ds.forEach(function (p) {
-      if (p.DG.thang && p.KS.thang && p.DG.thang.getTime() === p.KS.thang.getTime() && p.DG.tuan === p.KS.tuan) {
+      if (p.DG.thang && p.KS.thang && p.DG.thang.getTime() === p.KS.thang.getTime() && p.DG.tuan === p.KS.tuan && !p.KS.themTay) {
         const hl = tuanHopLe(p.KS.thang, homNay);
         p.KS.tuan = hl[(hl.indexOf(p.KS.tuan) + Math.ceil(hl.length / 2)) % hl.length];
       }
@@ -491,7 +505,7 @@
   // Tên hiển thị trong ô lịch (kèm ghi chú thay thế / xếp lại)
   function ghiChuThay(p, loai) {
     const x = p[loai];
-    return x.thayCho ? ` <span class="khkt-thay">(thay ${esc(x.thayCho)})</span>` : (x.xepLai ? ` <span class="khkt-thay">(xếp lại)</span>` : "");
+    return x.themTay ? ` <span class="khkt-thay">(thêm)</span>` : x.thayCho ? ` <span class="khkt-thay">(thay ${esc(x.thayCho)})</span>` : (x.xepLai ? ` <span class="khkt-thay">(xếp lại)</span>` : "");
   }
   // Chỉ người kiểm tra (x) và quản trị (xxx) được thay thế/xóa/đổi đối tượng; tài khoản khác chỉ xem
   function coQuyenSua() {
@@ -501,6 +515,7 @@
   function nutThay(rIdx, loai, mIdx, p) {
     if (!coQuyenSua()) return "";
     const x = p[loai];
+    if (x.themTay) return `<button type="button" class="khkt-nut-thay" title="Bỏ người đã thêm khỏi tuần này" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${khKetQua[rIdx].lich[loai][mIdx].indexOf(p)})">↩</button>`;
     return `<button type="button" class="khkt-nut-thay" title="${x.thayCho || x.xepLai ? "Xóa thay thế" : "Người này nghỉ: chọn người thay"}" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${khKetQua[rIdx].lich[loai][mIdx].indexOf(p)})">${x.thayCho || x.xepLai ? "↩" : "⇄"}</button>` +
       (x.thayCho || x.xepLai ? "" : `<button type="button" class="khkt-nut-thay khkt-nut-xoa" title="Xóa người này khỏi lịch tháng (nghỉ, chưa có người thay)" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${khKetQua[rIdx].lich[loai][mIdx].indexOf(p)},true)">✕</button>`);
   }
@@ -575,8 +590,9 @@
         for (let w = 0; w < SO_TUAN; w++) {
           const cel = function (loai) {
             const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
-            if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
-            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}${ghiChuThay(p, loai)}${nutThay(khKetQua.indexOf(r), loai, mIdx, p)}</span>`; }).join("");
+            const nutThem = coQuyenSua() ? `<button type="button" class="khkt-nut-them" onclick="khkt_moThem(${khKetQua.indexOf(r)},'${loai}',${mIdx},${w})">+ Thêm</button>` : "";
+            if (!ds.length) return `<span style="color:#94a3b8;">—</span> ${nutThem}`;
+            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}${ghiChuThay(p, loai)}${nutThay(khKetQua.indexOf(r), loai, mIdx, p)}</span>`; }).join("") + nutThem;
           };
           h += `<tr><td class="c w1"><b>${esc(khoangTuan(tChon, w))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         }
@@ -597,7 +613,7 @@
         const o = function (loai) {
           const x = p[loai];
           const xl = x.cuoiNgay ? esc(x.cuoiXL || "") + ` <small style="color:#64748b;">${dinhDangNgay(x.cuoiNgay)}</small>` : "";
-          const dk = x.thang ? "T" + (x.thang.getMonth() + 1) + "/" + x.thang.getFullYear() + " - Tuần " + (x.tuan + 1) + (x.thayCho ? " (thay " + esc(x.thayCho) + ")" : x.xepLai ? " (xếp lại)" : "") : (x.choXep ? "Chờ xếp lại" : "—");
+          const dk = x.thang ? "T" + (x.thang.getMonth() + 1) + "/" + x.thang.getFullYear() + " - Tuần " + (x.tuan + 1) + (x.themTay ? " (thêm)" : x.thayCho ? " (thay " + esc(x.thayCho) + ")" : x.xepLai ? " (xếp lại)" : "") : (x.choXep ? "Chờ xếp lại" : "—");
           return `<td class="c">${x.so}</td><td class="c">${xl}</td><td class="c">${tag(x.nhom, loai) || "—"}</td><td class="c">${dk}</td>`;
         };
         h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
@@ -608,6 +624,56 @@
   }
 
   /* ---------------------------- HỘP CHỌN NGƯỜI THAY ----------------------- */
+  // Ô gõ chữ lọc (bỏ dấu, không phân biệt hoa thường) + danh sách chọn
+  function nhanUngVien(q, loai) {
+    return `${esc(q.ten)} - ${q[loai].so} lần${NHAN[loai][q[loai].nhom] ? " - " + NHAN[loai][q[loai].nhom] : ""}${q[loai].thang ? " - đang xếp " + esc(tenThang(q[loai].thang)) + (q[loai].tuan != null ? " T" + (q[loai].tuan + 1) : "") : ""}`;
+  }
+  function hopChon(ung, loai) {
+    window._khktUngVien = ung; window._khktLoai = loai;
+    return `<input type="text" id="khkt_loc" class="khkt-loc" placeholder="Gõ tên để lọc tìm..." oninput="khkt_locChon()" autocomplete="off">
+      <select id="khkt_chon_thay" size="1">${ung.map(function (q, i) { return `<option value="${i}">${nhanUngVien(q, loai)}</option>`; }).join("")}</select>`;
+  }
+  window.khkt_locChon = function () {
+    const k = bo_dau((document.getElementById("khkt_loc") || {}).value);
+    const sel = document.getElementById("khkt_chon_thay"); if (!sel) return;
+    const ung = window._khktUngVien || [], loai = window._khktLoai;
+    sel.innerHTML = ung.map(function (q, i) { return bo_dau(q.ten).indexOf(k) >= 0 ? `<option value="${i}">${nhanUngVien(q, loai)}</option>` : ""; }).join("") || `<option value="-1">(không có kết quả)</option>`;
+    sel.size = 1;
+  };
+  window.khkt_moThem = function (rIdx, loai, mIdx, w) {
+    if (!coQuyenSua()) return;
+    const r = khKetQua[rIdx]; if (!r) return;
+    const t = r.thangs[mIdx], tenLoai = loai === "DG" ? "dự giờ" : "khảo sát";
+    const trongTuan = r.lich[loai][mIdx].filter(function (q) { return q[loai].tuan === w; });
+    const ung = r.nguoi.filter(function (q) { return trongTuan.indexOf(q) < 0; }).sort(soSanhUuTien(loai));
+    const dongCu = document.getElementById("khkt_modal"); if (dongCu) dongCu.remove();
+    const md = document.createElement("div");
+    md.id = "khkt_modal"; md.className = "khkt-modal";
+    md.innerHTML = `<div>Thêm đối tượng ${tenLoai} vào <b>${esc(khoangTuan(t, w))}</b> - ${esc(tenThang(t))}. Gõ tên để lọc, chọn người (cùng tổ):
+      ${hopChon(ung, loai)}
+      <div style="font-size:12px;color:#64748b;margin-top:6px;">Nếu người này đang được xếp ở tuần/tháng khác thì sẽ chuyển về tuần này. Chỉ lưu trên trình duyệt này, không ghi vào Sheet.</div>
+      <div style="margin-top:12px;text-align:right;"><button class="khkt-btn khkt-btn-green" ${ung.length ? "" : "disabled"} onclick="khkt_xacNhanThem(${rIdx},'${loai}',${mIdx},${w})">Thêm vào tuần</button>
+      <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div></div>`;
+    document.body.appendChild(md);
+    const o = document.getElementById("khkt_loc"); if (o) o.focus();
+  };
+  window.khkt_xacNhanThem = function (rIdx, loai, mIdx, w) {
+    if (!coQuyenSua()) return;
+    const r = khKetQua[rIdx]; if (!r) return;
+    const i = Number((document.getElementById("khkt_chon_thay") || {}).value);
+    const q = (window._khktUngVien || [])[i]; if (!q) return;
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value);
+    const tk = khoaThang(r.thangs[mIdx]), ten = chuanHoaTen(q.ten);
+    let ds = docThayThe(y0).filter(function (e) {
+      if (e.to !== r.to.ma || e.loai !== loai) return true;
+      if (e.kieu === "them") return chuanHoaTen(e.ten) !== ten;
+      return !(e.thay === "" && chuanHoaTen(e.goc) === ten); // bỏ mục "đã loại" của chính người này
+    });
+    ds.push({ kieu: "them", to: r.to.ma, loai: loai, thang: tk, tuan: w, ten: q.ten });
+    ghiThayThe(y0, ds);
+    window.khkt_dongThay();
+    window.khkt_lapKeHoach();
+  };
   window.khkt_moThayThe = function (rIdx, loai, mIdx, pIdx, cheDoXoa) {
     if (!coQuyenSua()) return;
     const r = khKetQua[rIdx]; if (!r) return;
@@ -617,7 +683,11 @@
     const md = document.createElement("div");
     md.id = "khkt_modal"; md.className = "khkt-modal";
     let noi = "";
-    if (p[loai].thayCho) {
+    if (p[loai].themTay) {
+      noi = `<b>${esc(p.ten)}</b> được thêm thủ công vào ${tenLoai} ${esc(tenThang(t))}. Bỏ khỏi tuần này?<div style="margin-top:12px;text-align:right;">
+        <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-4)">Bỏ khỏi tuần</button>
+        <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
+    } else if (p[loai].thayCho) {
       noi = `<b>${esc(p.ten)}</b> đang thay cho <b>${esc(p[loai].thayCho)}</b> (${tenLoai} ${esc(tenThang(t))}).<div style="margin-top:12px;text-align:right;">
         <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-1)">Xóa thay thế</button>
         <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
@@ -631,9 +701,8 @@
         <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
     } else {
       const ung = r.nguoi.filter(function (q) { return q !== p && r.lich[loai][mIdx].indexOf(q) < 0; }).sort(soSanhUuTien(loai));
-      window._khktUngVien = ung;
-      noi = `<b>${esc(p.ten)}</b> nghỉ, không ${tenLoai} được trong ${esc(tenThang(t))}. Chọn người thay (cùng tổ, xếp theo thứ tự ưu tiên):
-        <select id="khkt_chon_thay">${ung.map(function (q, i) { return `<option value="${i}">${esc(q.ten)} - ${q[loai].so} lần${NHAN[loai][q[loai].nhom] ? " - " + NHAN[loai][q[loai].nhom] : ""}${q[loai].thang ? " - đã xếp " + esc(tenThang(q[loai].thang)) : ""}</option>`; }).join("")}</select>
+      noi = `<b>${esc(p.ten)}</b> nghỉ, không ${tenLoai} được trong ${esc(tenThang(t))}. Gõ tên để lọc, chọn người thay (cùng tổ, xếp theo thứ tự ưu tiên):
+        ${hopChon(ung, loai)}
         <div style="font-size:12px;color:#64748b;">Người nghỉ sẽ được xếp sang suất của người thay (hoặc vào danh sách "chờ xếp lại" nếu người thay chưa có suất) để vẫn bảo đảm 100%. Chỉ lưu trên trình duyệt này, không ghi vào Sheet.</div>
         <div style="margin-top:12px;text-align:right;"><button class="khkt-btn khkt-btn-blue" ${ung.length ? "" : "disabled"} onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},Number(document.getElementById('khkt_chon_thay').value))">Thay thế</button>
         <button class="khkt-btn khkt-btn-red" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${pIdx},true)" title="Loại người này khỏi lịch tháng, không cần chọn người thay">Xóa khỏi tháng</button>
@@ -663,6 +732,8 @@
       const q = (window._khktUngVien || [])[iThay]; if (!q) return;
       ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && e.thang === tk && chuanHoaTen(e.goc) === chuanHoaTen(p.ten)); });
       ds.push({ to: r.to.ma, loai: loai, thang: tk, goc: p.ten, thay: q.ten });
+    } else if (iThay === -4) { // bỏ người đã thêm thủ công
+      ds = ds.filter(function (e) { return !(e.kieu === "them" && e.to === r.to.ma && e.loai === loai && chuanHoaTen(e.ten) === chuanHoaTen(p.ten)); });
     } else if (iThay === -3) { // xóa người nghỉ khỏi tháng, không có người thay
       ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && e.thang === tk && chuanHoaTen(e.goc) === chuanHoaTen(p.ten)); });
       ds.push({ to: r.to.ma, loai: loai, thang: tk, goc: p.ten, thay: "" });
@@ -722,10 +793,25 @@
       const wb = new ExcelJS.Workbook();
       wb.creator = typeof SKT_TEN_PM !== "undefined" ? SKT_TEN_PM : "Sổ kiểm tra nội bộ";
 
+      // Phạm vi xuất: cả năm, tháng đang chọn, hoặc một tuần của tháng đang chọn
+      const phamVi = (document.getElementById("khkt_xl_pham") || {}).value || "all";
+      const chonT = (document.getElementById("khkt_thang") || {}).value;
+      const tuanLoc = /^w\d$/.test(phamVi) ? Number(phamVi.slice(1)) : -1;
+      const theoThang = phamVi !== "all";
+      const heChon = theoThang && laThangHe(chonT);
+      const trongPham = function (thang, tuan) { // thang: Date, tuan: 0..3
+        if (!theoThang) return true;
+        if (!thang || khoaThang(thang) !== chonT) return false;
+        return tuanLoc < 0 || tuan === tuanLoc;
+      };
+      const hauTo = theoThang ? " - " + (document.getElementById("khkt_thang") && document.getElementById("khkt_thang").selectedOptions[0] ? document.getElementById("khkt_thang").selectedOptions[0].text : "") + (tuanLoc >= 0 ? " - Tuần " + (tuanLoc + 1) : "") : "";
+      const tenTep = theoThang ? "_" + chonT + (tuanLoc >= 0 ? "_tuan" + (tuanLoc + 1) : "") : "";
+      window._khktTenTep = tenTep;
+
       // Trang 1: Kế hoạch theo tháng / tuần (mỗi người một dòng)
       const ws1 = wb.addWorksheet("Kế hoạch theo tháng", { views: [{ state: "frozen", ySplit: 3 }] });
       ws1.mergeCells("A1:H1");
-      ws1.getCell("A1").value = "KẾ HOẠCH KIỂM TRA NĂM HỌC " + y0 + " - " + (y0 + 1);
+      ws1.getCell("A1").value = "KẾ HOẠCH KIỂM TRA NĂM HỌC " + y0 + " - " + (y0 + 1) + hauTo;
       ws1.getCell("A1").font = { name: "Times New Roman", size: 14, bold: true };
       ws1.getCell("A1").alignment = { horizontal: "center" };
       ws1.getRow(3).values = ["Tổ", "Tháng", "Tuần", "Thời gian", "Loại kiểm tra", "STT", "Họ và tên", "Mức ưu tiên"];
@@ -735,9 +821,10 @@
           [["DG", "Dự giờ"], ["KS", "Khảo sát"]].forEach(function (lk) {
             const loai = lk[0];
             for (let w = 0; w < SO_TUAN; w++) {
+              if (!trongPham(t, w)) continue;
               const ds = r.lich[loai][i].filter(function (p) { return p[loai].tuan === w; });
               ds.forEach(function (p, k) {
-                ws1.addRow([r.to.ten, tenThang(t), "Tuần " + (w + 1), khoangTuan(t, w).replace(/^Tuần \d+ \(|\)$/g, ""), lk[1], k + 1, p.ten + (p[loai].thayCho ? " (thay " + p[loai].thayCho + ")" : ""), NHAN[loai][p[loai].nhom]]);
+                ws1.addRow([r.to.ten, tenThang(t), "Tuần " + (w + 1), khoangTuan(t, w).replace(/^Tuần \d+ \(|\)$/g, ""), lk[1], k + 1, p.ten + (p[loai].themTay ? " (thêm)" : p[loai].thayCho ? " (thay " + p[loai].thayCho + ")" : ""), NHAN[loai][p[loai].nhom]]);
               });
             }
           });
@@ -750,7 +837,7 @@
       // Trang 2: Chi tiết từng người
       const ws2 = wb.addWorksheet("Chi tiết từng người", { views: [{ state: "frozen", ySplit: 3, xSplit: 2 }] });
       ws2.mergeCells("A1:L1");
-      ws2.getCell("A1").value = "TÌNH HÌNH KIỂM TRA TRONG NĂM HỌC " + y0 + " - " + (y0 + 1) + " VÀ DỰ KIẾN";
+      ws2.getCell("A1").value = "TÌNH HÌNH KIỂM TRA TRONG NĂM HỌC " + y0 + " - " + (y0 + 1) + " VÀ DỰ KIẾN" + hauTo;
       ws2.getCell("A1").font = { name: "Times New Roman", size: 14, bold: true };
       ws2.getCell("A1").alignment = { horizontal: "center" };
       ws2.getRow(3).values = ["Tổ", "Họ và tên", "Dự giờ: số lần", "Dự giờ: xếp loại gần nhất", "Dự giờ: ngày", "Dự giờ: mức ưu tiên", "Dự giờ: dự kiến",
@@ -758,6 +845,7 @@
       tieuDeBang(ws2, 3, 12);
       khKetQua.forEach(function (r) {
         r.nguoi.forEach(function (p) {
+          if (theoThang && !trongPham(p.DG.thang, p.DG.tuan) && !trongPham(p.KS.thang, p.KS.tuan)) return;
           ws2.addRow([r.to.ten, p.ten,
             p.DG.so, p.DG.cuoiXL, p.DG.cuoiNgay ? dinhDangNgay(p.DG.cuoiNgay) : "", NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) + " - Tuần " + (p.DG.tuan + 1) : (p.DG.choXep ? "Chờ xếp lại" : ""),
             p.KS.so, p.KS.cuoiXL, p.KS.cuoiNgay ? dinhDangNgay(p.KS.cuoiNgay) : "", NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) + " - Tuần " + (p.KS.tuan + 1) : (p.KS.choXep ? "Chờ xếp lại" : "")]);
@@ -776,16 +864,21 @@
       ws3.getRow(3).values = ["Tháng", "Thời gian", "STT", "Nội dung kiểm tra", "Người kiểm tra"];
       tieuDeBang(ws3, 3, 5);
       layThangHe(y0).forEach(function (t) {
+        if (theoThang && khoaThang(t) !== chonT) return;
         NOI_DUNG_HE.forEach(function (nd, i) { ws3.addRow([tenThang(t), khoangThang(t), i + 1, nd, ""]); });
       });
       vienOChiTiet(ws3, 4, 5, [1, 2, 3]);
       [14, 20, 8, 40, 24].forEach(function (w, i) { ws3.getColumn(i + 1).width = w; });
 
+      // Phạm vi một tháng: bỏ trang không liên quan (tháng thường không có trang hè; tháng hè không có dự giờ/khảo sát)
+      if (theoThang && !heChon) wb.removeWorksheet(ws3.id);
+      if (heChon) { wb.removeWorksheet(ws1.id); wb.removeWorksheet(ws2.id); }
+
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      a.download = "ke_hoach_kiem_tra_" + y0 + "-" + (y0 + 1) + ".xlsx";
+      a.download = "ke_hoach_kiem_tra_" + y0 + "-" + (y0 + 1) + (window._khktTenTep || "") + ".xlsx";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -861,7 +954,7 @@
           const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
           if (!ds.length) return "";
           return ds.map(function (p, k) {
-            return (k + 1) + ". " + esc(p.ten) + (p[loai].thayCho ? " <i>(thay " + esc(p[loai].thayCho) + ")</i>" : p[loai].nhom === "KTL" ? " <i>(" + NHAN[loai].KTL.toLowerCase() + ")</i>" : "");
+            return (k + 1) + ". " + esc(p.ten) + (p[loai].themTay ? " <i>(thêm)</i>" : p[loai].thayCho ? " <i>(thay " + esc(p[loai].thayCho) + ")</i>" : p[loai].nhom === "KTL" ? " <i>(" + NHAN[loai].KTL.toLowerCase() + ")</i>" : "");
           }).join("<br>");
         };
         const kt = khoangTuan(t, w).match(/^(Tuần \d+) \((.+)\)$/);
