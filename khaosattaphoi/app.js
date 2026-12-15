@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-15.3';
+const PHIEN_BAN_CAN = '2026-12-15.4';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -177,7 +177,7 @@ async function moLop(lop, card) {
 function hienManNhap(ban, d) {
   state.lop = d;
   $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${$('thang').value} · ${ban.lanTiepTheo}`;
-  $('moTaNhap').textContent = `So với ${ban.dotTruoc.thang} · ${ban.dotTruoc.lan} — ${ban.soYeu} học sinh có môn dưới 5`
+  $('moTaNhap').textContent = `"Lần trước" = lần kiểm tra gần nhất của từng em (ghi dưới điểm) — ${ban.soYeu} học sinh có môn dưới 5`
     + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
   ganNgayNhap(ban);
   if ($('nhap').hidden) history.pushState({ nhap: 1 }, '');
@@ -210,7 +210,7 @@ function hienManNhap(ban, d) {
         const v = h.diemTruoc[m];
         if (v === null || v === undefined) return `<td colspan="2" class="none-td" data-mon="${esc(m)}">–</td>`;
         const yeu = h.monYeu.includes(m);
-        return `<td class="prev-td ${yeu ? '' : 'pass'}" data-mon="${esc(m)}"><span class="prev">${fmt(v)}</span></td>
+        return `<td class="prev-td ${yeu ? '' : 'pass'}" data-mon="${esc(m)}"><span class="prev">${fmt(v)}</span>${nhanNguon(h.nguon && h.nguon[m])}</td>
            <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}" data-prev="${v}"
              class="${yeu ? 'req' : 'opt'}" placeholder="${yeu ? 'Điểm' : 'Tùy chọn'}" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
       }).join('')}
@@ -228,6 +228,15 @@ function hienManNhap(ban, d) {
   $('bangHS').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
   apDungChon();
   if (typeof apDungQuyen === 'function') apDungQuyen();
+}
+
+/** Nhãn lần kiểm tra gần nhất của một môn: "L3" (cùng tháng đang nhập) hoặc "T11·L1" (tháng trước). */
+function nhanNguon(n) {
+  if (!n || !n.lan) return '';
+  const lan = /^Lần\s*(\d+)/i.test(n.lan) ? 'L' + n.lan.match(/\d+/)[0] : /giữa/i.test(n.lan) ? 'GK' : /cuối/i.test(n.lan) ? 'CK' : n.lan;
+  const cungThang = n.thang === $('thang').value;
+  const t = cungThang ? lan : 'T' + (String(n.thang).match(/\d+/) || [n.thang])[0] + '·' + lan;
+  return `<small class="nguon${cungThang ? '' : ' cu'}" title="Kiểm tra gần nhất: ${esc(n.thang)} · ${esc(n.lan)}">${esc(t)}</small>`;
 }
 
 /* ===== Ngày khảo sát của lần đang nhập =====
