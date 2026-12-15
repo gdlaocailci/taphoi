@@ -1,7 +1,7 @@
 /**
  * Hạn nộp minh chứng theo tiêu chí: TỰ ĐỘNG theo thời điểm hình thành minh chứng (mochan.js).
  * Nhãn cảnh báo, khung tổng hợp đầu trang, bảng theo dõi ở tab Tổng quan.
- * Quản trị chỉ cần (nếu muốn) đổi ngày của 3 mốc trong năm; hạn riêng từng tiêu chí là tùy chọn ghi đè.
+ * Quản trị chỉ cần (nếu muốn) đổi ngày của 2 mốc (đầu năm, cuối năm); hạn riêng từng tiêu chí là tùy chọn ghi đè.
  * Dữ liệu lưu ở trang HAN_NOP và CAU_HINH (HanNop.gs).
  */
 const HanNop = (() => {
@@ -36,7 +36,7 @@ const HanNop = (() => {
   function nhan(maTC, gon) {
     if (!Api.coToken() || !TrangThai.danhMuc) return '';
     const tt = trangThai(maTC);
-    const chu = gon && tt.loai === 'con-han' ? `Hạn ${doiNgay(tt.han).slice(0, 5)}` : CHU[tt.loai](tt.soNgay);
+    const chu = CHU[tt.loai](tt.soNgay);   // cùng một chữ ở mọi nơi (danh sách tiêu chí, chi tiết, Tổng quan, khung đầu trang)
     const goiY = tt.han ? `Hạn nộp ${doiNgay(tt.han)} (mốc ${tenMoc(tt.moc)}): tiêu chí còn thiếu minh chứng của mốc này` :
       tt.loai === 'du-moc' ? 'Đã có minh chứng cho mọi mốc của tiêu chí' : '';
     return `<span class="nhan han-${tt.loai}" title="${esc(goiY)}">${esc(chu)}</span>`;
@@ -93,21 +93,23 @@ const HanNop = (() => {
   // ---------- Khung hạn nộp trong chi tiết tiêu chí: hạn từng mốc ----------
   function oChiTiet(maTC) {
     if (!Api.coToken() || !TrangThai.danhMuc) return '';
-    const h = duLieu.han[maTC] || {}, tt = trangThai(maTC), tht = homNay(), dsTT = tenTT(maTC);
+    const h = duLieu.han[maTC] || {}, tt = trangThai(maTC), dsTT = tenTT(maTC);
     const dong = tt.cacMoc.map(x => {
-      const ttMoc = x.soMC ? { loai: 'du-moc' } : trangThaiTheoNgay(x.han, tht, false, duLieu.nguong);
-      const chu = x.soMC ? `✓ Đã có ${x.soMC} MC` : x.can ? CHU[ttMoc.loai](ttMoc.soNgay) : '';
+      // Chỉ mốc đang tính hạn mới mang nhãn hạn (trùng nhãn ở Tổng quan); mốc thiếu khác ghi trung tính để không lệch cảnh báo.
+      const dangTinh = x.moc === tt.moc;
+      const ttMoc = x.soMC ? { loai: 'du-moc' } : dangTinh ? tt : { loai: 'chua-dat' };
+      const chu = x.soMC ? `✓ Đã có ${x.soMC} MC` : !x.can ? '' : dangTinh ? CHU[tt.loai](tt.soNgay) : (tt.moc === 'RIENG' ? 'Chưa có MC' : 'Chưa có MC (xét sau khi xong mốc trước)');
       const loaiTT = dsTT.filter(t => mocHinhThanh(t) === x.moc);
-      return `<tr><td><b>${esc(MOC_HAN[x.moc].ten)}</b></td><td>${doiNgay(x.han)}</td>
+      return `<tr${dangTinh ? ' class="moc-dang-tinh"' : ''}><td><b>${esc(MOC_HAN[x.moc].ten)}</b>${dangTinh ? ' ◀' : ''}</td><td>${doiNgay(x.han)}</td>
         <td>${chu ? `<span class="nhan han-${ttMoc.loai}">${esc(chu)}</span>` : ''}</td>
         <td class="ghichu">${loaiTT.length ? esc(loaiTT.join('; ')) : '(không có trong gợi ý Thông tư)'}</td></tr>`;
     }).join('');
     const sua = duocDanhDauDu(maTC);
-    return `<div class="han-chi-tiet" id="chiTietHan"><div><b>Hạn nộp minh chứng (tự động):</b> ${nhan(maTC)}
+    return `<div class="han-chi-tiet" id="chiTietHan"><div><b>Hạn nộp minh chứng của tiêu chí (giống tab Tổng quan):</b> ${nhan(maTC)}
         ${tt.han ? `<span class="ghichu">mốc ${esc(tenMoc(tt.moc))}, hạn ${doiNgay(tt.han)}</span>` : ''}
         ${h.ghiChu ? `<span class="ghichu">· ${esc(h.ghiChu)}</span>` : ''}</div>
       <table class="bang-moc"><thead><tr><th>Mốc</th><th>Hạn</th><th>Tình trạng</th><th>Minh chứng Thông tư thuộc mốc này</th></tr></thead><tbody>${dong}</tbody></table>
-      <p class="ghichu">Phần mềm đọc tên minh chứng để biết nó được lập vào đầu năm, cuối học kỳ I, cuối năm hay thường xuyên; hạn của tiêu chí là mốc sớm nhất còn thiếu minh chứng.${h.han ? ' Tiêu chí này đang dùng hạn riêng do quản trị đặt.' : ''}</p>
+      <p class="ghichu">Phần mềm đọc tên minh chứng: văn bản (kế hoạch, quyết định, quy chế...) nộp đầu năm học, kết quả (báo cáo, biên bản, sổ, bảng tổng hợp...) nộp cuối năm học; hạn của tiêu chí là mốc sớm nhất còn thiếu minh chứng.${h.han ? ' Tiêu chí này đang dùng hạn riêng do quản trị đặt.' : ''}</p>
       ${sua ? `<label class="dong"><span><input type="checkbox" id="chonDaDu" ${h.daDu ? 'checked' : ''}> Đã đủ minh chứng cho tiêu chí này (tắt cảnh báo và email nhắc)</span></label>` : ''}</div>`;
   }
   function ganChiTiet(maTC) {
@@ -125,7 +127,7 @@ const HanNop = (() => {
   /** Mốc của một tên minh chứng, kèm ngày hạn: dùng ở Kho minh chứng. */
   function moTaMoc(ten) {
     const m = mocHinhThanh(ten), ngay = ngayMoc()[m];
-    return `${MOC_HAN[m].ten}${m === 'TX' ? ' (nộp dần)' : ''}${ngay ? ' – hạn ' + doiNgay(ngay) : ''}`;
+    return `${MOC_HAN[m].ten}${ngay ? ' – hạn ' + doiNgay(ngay) : ''}`;
   }
 
   // ---------- Bảng theo dõi hạn (tab Tổng quan) ----------
@@ -151,7 +153,7 @@ const HanNop = (() => {
       : `<span>${esc(MOC_HAN[m].ten)}: <b>${doiNgay(nm[m])}</b></span>`;
     o.innerHTML = `
       <details class="huong-dan"><summary>📘 Hạn nộp được tính thế nào? (bấm để xem)</summary><ol>
-        <li>Mỗi loại minh chứng được lập vào một thời điểm trong năm học. Phần mềm đọc <b>tên minh chứng</b> để xếp vào 4 nhóm:
+        <li>Phần mềm đọc <b>tên minh chứng</b> để xếp vào 2 nhóm:
           <ul>${THU_TU_MOC.map(m => `<li><b>${esc(MOC_HAN[m].ten)}</b>: ${esc(MOC_HAN[m].moTa)}.</li>`).join('')}</ul></li>
         <li>Mỗi tiêu chí cần các nhóm có trong minh chứng gợi ý của Thông tư 57 cho tiêu chí đó (xem khung "Hạn nộp" khi mở từng tiêu chí).</li>
         <li><b>Hạn của tiêu chí</b> là mốc sớm nhất mà tiêu chí chưa có minh chứng thuộc nhóm đó. Nộp xong nhóm này thì hạn tự chuyển sang mốc kế tiếp.</li>
@@ -159,8 +161,7 @@ const HanNop = (() => {
         <li>Tích <b>Đã đủ</b> khi tiêu chí đã đủ minh chứng để tắt cảnh báo và email nhắc.</li>
         ${qt ? '<li>Email nhắc: bấm <b>Gửi email nhắc ngay</b>, hoặc bật nhắc tự động mỗi sáng trong bảng tính: trình đơn <b>Kiểm định TT57 &gt; Bật email nhắc hạn nộp hằng ngày</b>.</li>' : ''}
       </ol><p class="ghichu">Màu: <span class="nhan han-con-han">Còn hạn</span> <span class="nhan han-sap-han">Sắp đến hạn (còn ${duLieu.nguong} ngày trở xuống)</span> <span class="nhan han-hom-nay">Hôm nay là hạn</span> <span class="nhan han-qua-han">Quá hạn</span> <span class="nhan han-du-moc">Đã có MC các mốc</span>. Ngày các mốc là đề xuất theo lịch năm học thông thường, không phải quy định của Thông tư.</p></details>
-      <div class="loc moc-han"><b>Ngày các mốc năm học ${esc(namHocHan())}:</b> ${THU_TU_MOC.filter(m => m !== 'TX').map(oMoc).join(' ')}
-        <span class="ghichu">(nhóm Thường xuyên dùng mốc Cuối học kỳ I)</span></div>
+      <div class="loc moc-han"><b>Ngày các mốc năm học ${esc(namHocHan())}:</b> ${THU_TU_MOC.map(oMoc).join(' ')}</div>
       <table class="bang-han"><thead><tr><th>Tiêu chí</th><th>Hạn tự động</th><th>Trạng thái</th><th>Số MC theo nhóm</th><th>Đã đủ</th><th>Hạn riêng (không bắt buộc)</th><th>Email nhận nhắc thêm</th><th>Ghi chú</th></tr></thead><tbody>${dong}</tbody></table>
       ${coSua ? `<button type="button" id="nutLuuHan">Lưu</button>` : ''}
       ${qt ? ' <button type="button" class="phu-nut" id="nutGuiNhac">Gửi email nhắc ngay</button>' : ''}
