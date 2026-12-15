@@ -89,6 +89,12 @@ $('namHoc').onchange = $('thang').onchange = taiBanDo;
 $('btnQuayLai').onclick = veBanDo;
 $('btnLuu').onclick = luu;
 window.addEventListener('popstate', () => { if (!$('nhap').hidden) veBanDo(true); });
+// Phím Esc trên màn nhập điểm: quay lại bản đồ (không áp dụng khi đang gõ trong ô điểm hoặc đang mở hộp thoại)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('nhap').hidden || !$('hopThoai').hidden) return;
+  if (e.target.matches && e.target.matches('input,select,textarea')) { e.target.blur(); return; }
+  veBanDo();
+});
 
 /* ===== Màn 1: Bản đồ ===== */
 function khungChoBanDo() {
