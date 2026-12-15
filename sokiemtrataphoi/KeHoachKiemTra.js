@@ -528,7 +528,7 @@
       }
       r.canhBao.forEach(function (c) { h += `<div class="khkt-warn">⚠ ${esc(c)}</div>`; });
       ["DG", "KS"].forEach(function (loai) {
-        if (r.choXep && r.choXep[loai].length) h += `<div class="khkt-warn">⚠ ${loai === "DG" ? "Dự giờ" : "Khảo sát"}: người nghỉ chưa có lịch, cần xếp lại: ${r.choXep[loai].map(function (p) { return esc(p.ten) + ` <button type="button" class="khkt-nut-thay" onclick="khkt_hoanTacNghi(${khKetQua.indexOf(r)},'${loai}',${r.choXep[loai].indexOf(p)})">↩ Hoàn tác</button>`; }).join(" ")}</div>`;
+        if (r.choXep && r.choXep[loai].length) h += `<div class="khkt-warn">⚠ ${loai === "DG" ? "Dự giờ" : "Khảo sát"}: đã loại khỏi lịch tháng, chờ xếp lại: ${r.choXep[loai].map(function (p) { return esc(p.ten) + ` <button type="button" class="khkt-nut-thay" onclick="khkt_hoanTacNghi(${khKetQua.indexOf(r)},'${loai}',${r.choXep[loai].indexOf(p)})">↩ Hoàn tác</button>`; }).join(" ")}</div>`;
       });
       if (r.thayLoi) h += `<div class="khkt-warn">⚠ ${r.thayLoi} mục thay thế đã lưu không còn khớp với kế hoạch hiện tại (dữ liệu hoặc số lượt đã đổi) nên không được áp dụng.</div>`;
       if (r.thangs.length && !r.canhBao.length) {
@@ -619,7 +619,7 @@
         <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-2)">Xóa thay thế</button>
         <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
     } else if (cheDoXoa) {
-      noi = `Xóa <b>${esc(p.ten)}</b> khỏi lịch ${tenLoai} ${esc(tenThang(t))}? Người này sẽ được ghi vào cảnh báo "chờ xếp lại" (có nút hoàn tác).<div style="margin-top:12px;text-align:right;">
+      noi = `Xác nhận loại <b>${esc(p.ten)}</b> khỏi lịch ${tenLoai} ${esc(tenThang(t))}? Người này không còn trong tháng này và được ghi vào mục "chờ xếp lại" phía trên bảng (có nút hoàn tác để đưa lại).<div style="margin-top:12px;text-align:right;">
         <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-3)">Xóa khỏi tháng</button>
         <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
     } else {
@@ -629,9 +629,9 @@
         <select id="khkt_chon_thay">${ung.map(function (q, i) { return `<option value="${i}">${esc(q.ten)} - ${q[loai].so} lần${NHAN[loai][q[loai].nhom] ? " - " + NHAN[loai][q[loai].nhom] : ""}${q[loai].thang ? " - đã xếp " + esc(tenThang(q[loai].thang)) : ""}</option>`; }).join("")}</select>
         <div style="font-size:12px;color:#64748b;">Người nghỉ sẽ được xếp sang suất của người thay (hoặc vào danh sách "chờ xếp lại" nếu người thay chưa có suất) để vẫn bảo đảm 100%. Chỉ lưu trên trình duyệt này, không ghi vào Sheet.</div>
         <div style="margin-top:12px;text-align:right;"><button class="khkt-btn khkt-btn-blue" ${ung.length ? "" : "disabled"} onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},Number(document.getElementById('khkt_chon_thay').value))">Thay thế</button>
-        <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-3)" title="Người nghỉ, chưa có người thay: xóa khỏi lịch tháng này">Xóa khỏi tháng</button>
+        <button class="khkt-btn khkt-btn-red" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${pIdx},true)" title="Loại người này khỏi lịch tháng, không cần chọn người thay">Xóa khỏi tháng</button>
         <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>
-        <div style="font-size:12px;color:#64748b;margin-top:6px;text-align:right;">"Xóa khỏi tháng": bỏ người nghỉ khỏi tháng này, chưa chọn người thay; người đó vào mục "chờ xếp lại". Nút "Xóa thay thế" chỉ dùng được sau khi đã thay.</div>`;
+        <div style="font-size:12px;color:#64748b;margin-top:6px;text-align:right;">"Xóa khỏi tháng": loại người nghỉ khỏi lịch tháng này mà không cần chọn người thay; người đó vào mục "chờ xếp lại" để không bị bỏ sót khi tính 100%. "Xóa thay thế" chỉ dùng cho người đã được thay.</div>`;
     }
     md.innerHTML = `<div>${noi}</div>`;
     document.body.appendChild(md);
