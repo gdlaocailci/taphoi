@@ -12,7 +12,7 @@ const NhapMC = (() => {
     goiY: ['Chọn một dòng để điền sẵn tên minh chứng; vẫn sửa lại được.',
       'Danh sách gồm minh chứng gợi ý nguyên văn của Thông tư 57 (nhóm đầu) và các loại hồ sơ tham khảo thường có ở nhà trường (nhóm sau, không phải quy định). Chọn một dòng: phần mềm điền ô "Tên minh chứng" và ô "Ý đáp ứng". Chưa gõ tiêu chí thì danh sách hiện đủ 15 tiêu chí; chọn dòng nào phần mềm điền luôn mã tiêu chí. Không có loại phù hợp thì gõ tên tự do ở ô "Tên minh chứng".'],
     ten: ['Ví dụ: Kế hoạch năm học 2026-2027 của Trường Tiểu học ...',
-      'Ghi đúng tên văn bản, hồ sơ như trên bản gốc, có năm học nếu có. Tránh ghi chung chung như "Hồ sơ", "Ảnh". Gõ vài chữ đầu để hiện danh sách tên gợi ý. Nên bắt đầu bằng loại văn bản (Kế hoạch, Quyết định, Biên bản, Báo cáo, Sổ...): phần mềm dựa vào đó để biết minh chứng lập vào đầu năm, cuối học kỳ I, cuối năm hay thường xuyên, và tính hạn nộp của tiêu chí.'],
+      'Ghi đúng tên văn bản, hồ sơ như trên bản gốc, có năm học nếu có. Tránh ghi chung chung như "Hồ sơ", "Ảnh". Gõ vài chữ đầu để hiện danh sách tên gợi ý. Nên bắt đầu bằng loại văn bản (Kế hoạch, Quyết định, Biên bản, Báo cáo, Sổ...): phần mềm dựa vào đó để biết minh chứng là văn bản (nộp đầu năm học) hay kết quả (nộp cuối năm học), và tính hạn nộp của tiêu chí.'],
     soKyHieu: ['Ví dụ: 125/KH-TH ngày 05/9/2026. Không có số thì để trống.',
       'Ghi số, ký hiệu và ngày ban hành như trên văn bản. Sổ sách, ảnh, sản phẩm không có số thì để trống hoặc ghi thời gian, ví dụ: Năm học 2026-2027; Tháng 10/2026.'],
     cap: ['TH: tiểu học; THCS; Chung: dùng cho cả hai cấp.',

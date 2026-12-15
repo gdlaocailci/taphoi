@@ -184,3 +184,4 @@ small.moc-ten { color: #075985; font-size: var(--chu-nho); }
 /* Ô nhập không đẩy khung rộng hơn màn hình; điện thoại: biểu mẫu xếp một cột */
 .luoi > *, label > input, label > select, label > textarea { min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { .luoi { grid-template-columns: 1fr; } }
+tr.moc-dang-tinh td { background: #fffbeb; }
