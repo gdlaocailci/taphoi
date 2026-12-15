@@ -83,11 +83,22 @@ function anhThang(thang) {
     rs.sort((a, b) => a.dot - b.dot);
     const dot0 = rs[0].dot;
     const hs = {};
+    // Mốc đầu tháng: đợt đầu của tháng; nếu đợt đầu chỉ có một phần lớp (lưu vài em từ web)
+    // thì các em còn lại mang điểm cuối tháng trước làm mốc (cùng quy tắc với Code.gs).
+    const dau = rs.filter(r => r.dot === dot0);
+    const truoc = mocThangTruoc(thang, lop);
+    if (truoc.length && thieuNhieu(dau.map(r => r.hoTen), truoc.map(h => h.hoTen))) {
+      truoc.forEach(h => { hs[h.hoTen] = { lop, khoi: h.khoi, stt: h.stt, hoTen: h.hoTen, dau: { ...h.cuoi }, cuoi: { ...h.cuoi }, soDot: 1, dots: ['Tháng trước'], mangSang: true }; });
+    }
     rs.forEach(r => {
       const k = r.hoTen;
       if (!hs[k]) {
         if (r.dot !== dot0) return; // HS chỉ có ở đợt sau (không thuộc danh sách đầu tháng) – bỏ qua
         hs[k] = { lop, khoi: r.khoi, stt: r.stt, hoTen: r.hoTen, dau: { ...r.diem }, cuoi: { ...r.diem }, soDot: 1, dots: [r.lan] };
+      } else if (hs[k].mangSang && r.dot === dot0) {
+        // Em mang sang nhưng có điểm ở đợt đầu tháng này: điểm mới thay vào mốc đầu tháng
+        TK.d.mon.forEach(m => { if (r.diem[m] !== null) { hs[k].dau[m] = r.diem[m]; hs[k].cuoi[m] = r.diem[m]; } });
+        hs[k].mangSang = false; hs[k].dots = [r.lan]; hs[k].stt = r.stt || hs[k].stt;
       } else {
         TK.d.mon.forEach(m => { if (r.diem[m] !== null) hs[k].cuoi[m] = r.diem[m]; });
         hs[k].soDot++; hs[k].dots.push(r.lan);
@@ -97,6 +108,18 @@ function anhThang(thang) {
   });
   return (TK.cacheThang[key] = kq);
 }
+/** Ảnh cuối của lớp ở tháng gần nhất TRƯỚC tháng đang xét có dữ liệu (theo thứ tự Danh_Muc). */
+function mocThangTruoc(thang, lop) {
+  const i = TK.d.thang.indexOf(thang);
+  for (let j = i - 1; j >= 0; j--) {
+    const t = TK.d.thang[j];
+    if (TK.rows.some(r => r.thang === t && r.lop === lop)) return anhThang(t).filter(h => h.lop === lop);
+  }
+  return [];
+}
+/** Đợt đầu tháng thiếu hơn 20% số em của tháng trước → coi là chỉ lưu một phần lớp. */
+const TY_LE_DU_LOP = 0.8;
+const thieuNhieu = (tenDau, tenTruoc) => { const co = new Set(tenDau); return tenTruoc.filter(t => co.has(t)).length < TY_LE_DU_LOP * tenTruoc.length; };
 // Điểm của HS theo "môn" đã chọn; "__chung" = yếu nếu có bất kỳ môn dưới 5, điểm = TB các môn
 function diemTheo(diem, mon) {
   if (mon !== '__chung') return diem[mon];
