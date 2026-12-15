@@ -1,21 +1,43 @@
 /* ===== Lớp giao tiếp API ===== */
+/* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
+ * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
+const PHIEN_BAN_CAN = '2026-12-15.2';
+const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
+  + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
   async get(action, params = {}) {
     const q = new URLSearchParams({ action, key: API_KEY, ...params });
-    return unwrap(await fetch(`${API_URL}?${q}`));
+    return unwrap(await goi(`${API_URL}?${q}`));
   },
   async post(action, body) {
     // text/plain để tránh preflight CORS với Apps Script
-    return unwrap(await fetch(API_URL, {
+    return unwrap(await goi(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action, key: API_KEY, ...body })
     }));
   }
 };
+async function goi(url, opt) {
+  try { return await fetch(url, opt); }
+  catch (e) { baoMayChu(LOI_KET_NOI); throw new Error(LOI_KET_NOI); }
+}
 async function unwrap(res) {
-  const j = await res.json();
+  let j;
+  try { j = await res.json(); } catch (e) { baoMayChu(LOI_KET_NOI); throw new Error(LOI_KET_NOI); }
+  kiemPhienBan(j.v);
   if (!j.ok) throw new Error(j.error);
   return j.data;
+}
+/** Máy chủ chưa đồng bộ với web: hiện dải cảnh báo cố định ở đầu trang (một lần). */
+function kiemPhienBan(v) {
+  if (v === PHIEN_BAN_CAN) { const o = document.getElementById('canhBaoMayChu'); if (o && o.dataset.loai === 'pb') o.remove(); return; }
+  baoMayChu(`Máy chủ Apps Script đang chạy ${v ? 'phiên bản ' + v : 'bản cũ'}, bản web này cần phiên bản ${PHIEN_BAN_CAN}. `
+    + 'Quản trị thay toàn bộ Code.gs bằng bản mới rồi Triển khai > Quản lý triển khai > Sửa > Phiên bản mới.', 'pb');
+}
+function baoMayChu(msg, loai = 'kn') {
+  let o = document.getElementById('canhBaoMayChu');
+  if (!o) { o = document.createElement('div'); o.id = 'canhBaoMayChu'; o.className = 'server-warn'; document.body.prepend(o); }
+  o.dataset.loai = loai; o.textContent = '⚠ ' + msg;
 }
 
 /* ===== Tiện ích ===== */
