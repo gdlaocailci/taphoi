@@ -2271,6 +2271,7 @@ function xulyxo() {
     KSKQ.dot = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.thuTu - b.thuTu; });
     KSKQ.mon = mon;
     KSKQ.namHoc = kq.namHoc || '';
+    KSKQ.maySuNgay = kq.ngay !== undefined;
     if (KSKQ.dot.length === 0) {
       ks_hien('<div style="padding:16px;">Lớp <b>' + ks_esc(KSKQ.lop) + '</b> chưa có điểm khảo sát trong năm học ' + ks_esc(KSKQ.namHoc) + '. Hãy kiểm tra tên lớp ở mục Phân quyền (1.3) có trùng với tên lớp trong phần mềm khảo sát.</div>', false);
       return;
@@ -2308,10 +2309,12 @@ function xulyxo() {
     const dots = KSKQ.dot, mon = KSKQ.mon;
     const dS = dots[iS], dT = iT >= 0 ? dots[iT] : null;
     const opt = function (sel) { return dots.map(function (d, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + ks_esc(ks_nhanDot(d)) + '</option>'; }).join(''); };
+    const ngayHien = dS.ngay ? '<b style="color:#0f766e;">' + ks_esc(dS.ngay) + '</b>' : '<span style="color:#b45309;">' + (KSKQ.maySuNgay ? 'chưa có ngày trong phần mềm khảo sát' : 'chưa lấy được (cần dán code.gs mới, thêm KS_ID và triển khai phiên bản mới)') + '</span>';
     let h = '<div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:6px 0 10px;">'
       + '<b>Năm học ' + ks_esc(KSKQ.namHoc) + '</b>'
       + '<span>Đợt trước:</span><select id="ks_dotT" onchange="ks_doiDot()" style="height:30px;"><option value="-1"' + (iT < 0 ? ' selected' : '') + '>(không so sánh)</option>' + opt(iT) + '</select>'
-      + '<span>Đợt sau:</span><select id="ks_dotS" onchange="ks_doiDot()" style="height:30px;">' + opt(iS) + '</select></div>';
+      + '<span>Đợt sau:</span><select id="ks_dotS" onchange="ks_doiDot()" style="height:30px;">' + opt(iS) + '</select>'
+      + '<span>📅 Ngày khảo sát (đợt sau): ' + ngayHien + '</span></div>';
     if (dT && dT === dS) { h += '<div style="color:#b91c1c; font-weight:bold;">Hai đợt trùng nhau, hãy chọn đợt khác.</div>'; ks_hien(h, false); return; }
     if (!dT) h += '<div style="color:#475569; margin-bottom:6px;">Chưa chọn đợt trước (hoặc lớp mới có một đợt khảo sát) nên chưa so sánh được tiến bộ.</div>';
     const cols = dT
