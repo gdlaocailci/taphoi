@@ -149,8 +149,9 @@
           <input type="number" id="khkt_quota" min="1" max="200" placeholder="15% GV" title="Để trống: khoảng 15% tổng số giáo viên của tổ (làm tròn lên)" style="width:100px;" onchange="khkt_lapKeHoach()">
           <label style="font-weight:normal;"><input type="checkbox" id="khkt_extra" onchange="khkt_lapKeHoach()"> Bổ sung lượt cho người đã có ít/nhiều</label>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_tai" onclick="khkt_taiDuLieu(true)">🔄 Tải lại dữ liệu</button>
-          <select id="khkt_xl_pham" title="Phạm vi xuất Excel"><option value="all">Excel: cả năm học</option><option value="t">Excel: tháng đang chọn</option><option value="w0">Excel: tuần 1 của tháng</option><option value="w1">Excel: tuần 2 của tháng</option><option value="w2">Excel: tuần 3 của tháng</option><option value="w3">Excel: tuần 4 của tháng</option></select>
+          <select id="khkt_xl_pham" title="Phạm vi xuất Excel / Word"><option value="all">Phạm vi: cả năm học</option><option value="t">Phạm vi: tháng đang chọn</option><option value="w0">Phạm vi: tuần 1 của tháng</option><option value="w1">Phạm vi: tuần 2 của tháng</option><option value="w2">Phạm vi: tuần 3 của tháng</option><option value="w3">Phạm vi: tuần 4 của tháng</option></select>
           <button class="khkt-btn khkt-btn-green" id="khkt_btn_xlsx" onclick="khkt_xuatExcel()" disabled>⬇ Xuất Excel</button>
+          <button class="khkt-btn khkt-btn-blue" id="khkt_btn_docx" onclick="khkt_xuatWord()" disabled>📄 Xuất Word</button>
           <button class="khkt-btn khkt-btn-blue" id="khkt_btn_in" onclick="khkt_inKeHoach()" disabled>🖨 In kế hoạch tháng</button>
         </div>
         <div id="khkt_ketqua"><div class="khkt-msg">Đang tải dữ liệu...</div></div>
@@ -479,7 +480,7 @@
     });
     napOChonThang();
     veKetQua(y0);
-    ["khkt_btn_xlsx", "khkt_btn_in"].forEach(function (id) {
+    ["khkt_btn_xlsx", "khkt_btn_docx", "khkt_btn_in"].forEach(function (id) {
       const b = document.getElementById(id);
       if (b) b.disabled = !khKetQua.length;
     });
@@ -1009,6 +1010,182 @@
       fr.contentWindow.focus();
       fr.contentWindow.print();
     }, 300);
+  };
+
+  /* ---------------------------- XUẤT WORD (.docx) -------------------------- */
+  // Tạo tệp .docx ngay trên trình duyệt (không dùng thư viện ngoài, không gọi máy chủ).
+  const crcBang = (function () {
+    const b = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; b[n] = c >>> 0; } return b;
+  })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = crcBang[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function taoZip(tep) { // tep: [{ten, noiDung(string)}], lưu không nén
+    const mh = new TextEncoder(), phan = [], trungTam = [];
+    let vt = 0;
+    const u16 = function (v) { return [v & 255, (v >>> 8) & 255]; };
+    const u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+    tep.forEach(function (f) {
+      const ten = mh.encode(f.ten), nd = mh.encode(f.noiDung), crc = crc32(nd);
+      const dau = [0x50, 0x4B, 3, 4].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(nd.length), u32(nd.length), u16(ten.length), u16(0));
+      phan.push(new Uint8Array(dau), ten, nd);
+      trungTam.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(nd.length), u32(nd.length), u16(ten.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(vt))), ten);
+      vt += dau.length + ten.length + nd.length;
+    });
+    let kt = 0; trungTam.forEach(function (p) { kt += p.length; });
+    const cuoi = new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(tep.length), u16(tep.length), u32(kt), u32(vt), u16(0)));
+    return new Blob(phan.concat(trungTam, [cuoi]), { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  }
+  function xm(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function wRun(t, o) {
+    o = o || {};
+    return '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>' + (o.b ? "<w:b/>" : "") + (o.i ? "<w:i/>" : "") + (o.u ? '<w:u w:val="single"/>' : "") +
+      '<w:sz w:val="' + (o.sz || 26) + '"/><w:szCs w:val="' + (o.sz || 26) + '"/></w:rPr><w:t xml:space="preserve">' + xm(t) + "</w:t></w:r>";
+  }
+  function wPara(runs, o) {
+    o = o || {};
+    return "<w:p><w:pPr>" + (o.giu ? "<w:keepNext/>" : "") + (o.ngatTrang ? "<w:pageBreakBefore/>" : "") +
+      (o.vien ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>' : "") +
+      '<w:spacing w:before="' + (o.truoc || 0) + '" w:after="' + (o.sau || 0) + '" w:line="' + (o.dong || 264) + '" w:lineRule="auto"/>' +
+      (o.le ? '<w:ind w:left="' + o.le + '" w:right="' + o.le + '"/>' : "") + '<w:jc w:val="' + (o.can || "left") + '"/></w:pPr>' + (runs || "") + "</w:p>";
+  }
+  function wO(rong, paras, o) {
+    o = o || {};
+    return '<w:tc><w:tcPr><w:tcW w:w="' + rong + '" w:type="dxa"/>' + (o.nen ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.nen + '"/>' : "") + '<w:vAlign w:val="' + (o.doc || "top") + '"/></w:tcPr>' + (paras || wPara("")) + "</w:tc>";
+  }
+  function wBang(cot, hang, coVien) {
+    const v = coVien ? '<w:tblBorders>' + ["top", "left", "bottom", "right", "insideH", "insideV"].map(function (k) { return '<w:' + k + ' w:val="single" w:sz="4" w:space="0" w:color="000000"/>'; }).join("") + "</w:tblBorders>" : "";
+    return '<w:tbl><w:tblPr><w:tblW w:w="' + cot.reduce(function (a, b) { return a + b; }, 0) + '" w:type="dxa"/><w:jc w:val="center"/>' + v +
+      '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' +
+      cot.map(function (c) { return '<w:gridCol w:w="' + c + '"/>'; }).join("") + "</w:tblGrid>" + hang.join("") + "</w:tbl>";
+  }
+  function wHang(cells, coDinh) { return "<w:tr>" + (coDinh ? "<w:trPr><w:cantSplit/></w:trPr>" : "") + cells.join("") + "</w:tr>"; }
+
+  const W_TONG = 9354; // A4, lề trái 30mm, phải 15mm
+  function wDauVanBan(tenTruong, ngatTrang) {
+    const ch = cauHinhDonVi();
+    const cqcq = String(ch.TEN_CO_QUAN_CHU_QUAN || "").trim().toUpperCase();
+    const diaDanh = String(ch.DIA_DANH || "").trim();
+    const kyHieu = String(ch.KY_HIEU_KH || "").trim();
+    const wt = 3900, wp = W_TONG - wt;
+    let trai = "";
+    if (cqcq) trai += wPara(wRun(cqcq, { sz: 24 }), { can: "center" });
+    trai += wPara(wRun(String(tenTruong || "").toUpperCase(), { b: 1, sz: 23 }), { can: "center" });
+    trai += wPara("", { vien: 1, le: 975, dong: 120 });
+    trai += wPara(wRun("Số: " + CHAM + "/" + (kyHieu || "KH-" + CHAM.slice(0, 4)), { sz: 26 }), { can: "center", truoc: 120 });
+    let phai = wPara(wRun("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", { b: 1, sz: 23 }), { can: "center" });
+    phai += wPara(wRun("Độc lập - Tự do - Hạnh phúc", { b: 1, u: 1, sz: 26 }), { can: "center" });
+    phai += wPara(wRun((diaDanh || CHAM) + ", ngày " + CHAM.slice(0, 5) + " tháng " + CHAM.slice(0, 5) + " năm 20" + CHAM.slice(0, 5), { i: 1, sz: 26 }), { can: "right", truoc: 200 });
+    return (ngatTrang ? '<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>' : "") + wBang([wt, wp], [wHang([wO(wt, trai), wO(wp, phai)])], false);
+  }
+  function wChanVanBan() {
+    const a = 5100, b = W_TONG - a;
+    const noiNhan = wPara(wRun("Nơi nhận:", { b: 1, i: 1, sz: 22 })) + wPara(wRun("- Các tổ chuyên môn, giáo viên;", { sz: 22 })) + wPara(wRun("- Lưu: VT, hồ sơ kiểm tra.", { sz: 22 }));
+    const hieuTruong = wPara(wRun("HIỆU TRƯỞNG", { b: 1, sz: 26 }), { can: "center" }) + wPara(wRun("(Ký, ghi rõ họ tên, đóng dấu)", { i: 1, sz: 26 }), { can: "center" }) + wPara("", { truoc: 1400 });
+    const lap = wPara(wRun("NGƯỜI LẬP KẾ HOẠCH", { b: 1, sz: 26 }), { can: "center", giu: 1 }) + wPara(wRun("(Ký, ghi rõ họ tên)", { i: 1, sz: 26 }), { can: "center" });
+    return wPara("", { truoc: 120 }) +
+      wBang([a, b], [wHang([wO(a, noiNhan), wO(b, hieuTruong)], 1)], false) +
+      wBang([W_TONG], [wHang([wO(W_TONG, lap)], 1)], false);
+  }
+  function wOTuan(muc) { // muc: [{ten, ghi}]
+    return muc.length ? muc.map(function (m, k) {
+      return wPara(wRun((k + 1) + ". " + m.ten, { sz: 26 }) + (m.ghi ? wRun(" (" + m.ghi + ")", { i: 1, sz: 26 }) : ""));
+    }).join("") : wPara("");
+  }
+  function wTieuDeBang(cot, nhan) {
+    return wHang(nhan.map(function (t, i) { return wO(cot[i], wPara(wRun(t, { b: 1, sz: 26 }), { can: "center", giu: 1 }), { doc: "center" }); }), 1);
+  }
+
+  // Dựng nội dung một trang kế hoạch (một tổ, một tháng; tuanLoc: -1 = cả tháng, 0..3 = một tuần)
+  function wTrangThang(r, mIdx, tuanLoc, y0, tenTruong, ngatTrang) {
+    const t = r.thangs[mIdx];
+    const cot = [1000, 1600, 2700, 2700, 1354];
+    const tuanDS = tuanLoc >= 0 ? [tuanLoc] : [0, 1, 2, 3];
+    let soDG = 0, soKS = 0;
+    const hang = tuanDS.map(function (w) {
+      const lay = function (loai) {
+        return r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; }).map(function (p) {
+          return { ten: p.ten, ghi: p[loai].themTay ? "thêm" : p[loai].thayCho ? "thay " + p[loai].thayCho : p[loai].nhom === "KTL" ? NHAN[loai].KTL.toLowerCase() : "" };
+        });
+      };
+      const dg = lay("DG"), ks = lay("KS");
+      soDG += dg.length; soKS += ks.length;
+      const kt = khoangTuan(t, w).match(/^(Tuần \d+) \((.+)\)$/);
+      return wHang([
+        wO(cot[0], wPara(wRun(kt[1], { b: 1 }), { can: "center" })),
+        wO(cot[1], wPara(wRun(kt[2]), { can: "center" })),
+        wO(cot[2], wOTuan(dg)), wO(cot[3], wOTuan(ks)), wO(cot[4], wPara(""))
+      ], 1);
+    });
+    const ky = (t.getMonth() + 1) + "/" + t.getFullYear();
+    const pham = tuanLoc >= 0 ? " - Tuần " + (tuanLoc + 1) : "";
+    return wDauVanBan(tenTruong, ngatTrang) +
+      wPara(wRun("KẾ HOẠCH", { b: 1, sz: 28 }), { can: "center", truoc: 360, giu: 1 }) +
+      wPara(wRun("Kiểm tra tháng " + ky + pham + " - " + r.to.ten + " - Năm học " + y0 + " - " + (y0 + 1), { b: 1, sz: 26 }), { can: "center", sau: 160, giu: 1 }) +
+      wPara(wRun("Căn cứ tình hình kiểm tra nội bộ đã thực hiện, nhà trường lập kế hoạch kiểm tra tháng " + ky + pham.toLowerCase().replace(" - ", " ") + " như sau: dự giờ " + soDG + " lượt, khảo sát " + soKS + " lượt."), { can: "both", sau: 120 }) +
+      wBang(cot, [wTieuDeBang(cot, ["Tuần", "Thời gian", "Dự giờ", "Khảo sát", "Người kiểm tra"])].concat(hang), true) +
+      wChanVanBan();
+  }
+  function wTrangHe(tHe, y0, tenTruong, ngatTrang) {
+    const cot = [800, 3900, 2400, 2254];
+    const ky = (tHe.getMonth() + 1) + "/" + tHe.getFullYear();
+    const hang = NOI_DUNG_HE.map(function (nd, i) {
+      return wHang([wO(cot[0], wPara(wRun(String(i + 1)), { can: "center" })), wO(cot[1], wPara(wRun(nd))), wO(cot[2], wPara(wRun(khoangThang(tHe)), { can: "center" })), wO(cot[3], wPara(""))], 1);
+    });
+    return wDauVanBan(tenTruong, ngatTrang) +
+      wPara(wRun("KẾ HOẠCH", { b: 1, sz: 28 }), { can: "center", truoc: 360, giu: 1 }) +
+      wPara(wRun("Kiểm tra tháng " + ky + " (thời gian hè) - Năm học " + y0 + " - " + (y0 + 1), { b: 1, sz: 26 }), { can: "center", sau: 160, giu: 1 }) +
+      wPara(wRun("Nhà trường lập kế hoạch kiểm tra tháng " + ky + " (thời gian hè) như sau:"), { can: "both", sau: 120 }) +
+      wBang(cot, [wTieuDeBang(cot, ["STT", "Nội dung kiểm tra", "Thời gian", "Người kiểm tra"])].concat(hang), true) +
+      wChanVanBan();
+  }
+
+  window.khkt_xuatWord = function () {
+    if (!khKetQua.length) return;
+    const btn = document.getElementById("khkt_btn_docx");
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value);
+    const phamVi = (document.getElementById("khkt_xl_pham") || {}).value || "all";
+    const chonT = (document.getElementById("khkt_thang") || {}).value;
+    const tuanLoc = /^w\d$/.test(phamVi) ? Number(phamVi.slice(1)) : -1;
+    const theoThang = phamVi !== "all";
+    const tenTruong = typeof SKT_TEN_TRUONG_UP !== "undefined" ? String(SKT_TEN_TRUONG_UP).trim() : "";
+    const thanh = [];
+    const them = function (f) { thanh.push(f(thanh.length > 0)); };
+
+    if (!(theoThang && laThangHe(chonT))) {
+      khKetQua.forEach(function (r) {
+        if (!r.nguoi.length) return;
+        r.thangs.forEach(function (t, mIdx) {
+          if (theoThang && khoaThang(t) !== chonT) return;
+          them(function (ngat) { return wTrangThang(r, mIdx, tuanLoc, y0, tenTruong, ngat); });
+        });
+      });
+    }
+    if (!theoThang || laThangHe(chonT)) {
+      layThangHe(y0).forEach(function (t) {
+        if (theoThang && khoaThang(t) !== chonT) return;
+        them(function (ngat) { return wTrangHe(t, y0, tenTruong, ngat); });
+      });
+    }
+    if (!thanh.length) { alert("Chưa có nội dung kế hoạch để xuất cho phạm vi đã chọn."); return; }
+
+    try {
+      const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+      const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + ns + "><w:body>" + thanh.join("") +
+        '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="851" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
+      const blob = taoZip([
+        { ten: "[Content_Types].xml", noiDung: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+        { ten: "_rels/.rels", noiDung: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+        { ten: "word/document.xml", noiDung: doc }
+      ]);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "ke_hoach_kiem_tra_" + y0 + "-" + (y0 + 1) + (theoThang ? "_" + chonT + (tuanLoc >= 0 ? "_tuan" + (tuanLoc + 1) : "") : "") + ".docx";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    } catch (err) {
+      alert("Không xuất được file Word: " + (err && err.message));
+    }
   };
 
   /* ---------------------------- MỞ TAB (GỌI TỪ MENU) ---------------------- */
