@@ -92,6 +92,8 @@ footer { padding: 16px 20px; font-size: var(--chu-rat-nho); color: #6b7280; text
 .dac-thu label { flex-direction: row; }
 ul.lc { margin: 0; padding-left: 18px; } ul.lc li { margin: 3px 0; }
 button.nho { padding: 1px 8px; margin: 0 0 0 4px; font-size: var(--chu-rat-nho); }
+button.phu-nut.nut-xoa { color: #b91c1c; border-color: #fca5a5; }
+button.phu-nut.nut-xoa:hover { background: #fef2f2; }
 td.y { font-size: var(--chu-vua); }
 #xemTruocBC { width: 100%; height: 75vh; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; margin: 8px 0; }
 #formBaoCao h3 { margin: 14px 0 0; font-size: var(--chu-tieu-de-nho); color: #1e3a8a; }

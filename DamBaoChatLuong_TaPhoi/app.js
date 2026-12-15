@@ -408,10 +408,46 @@ function duocSuaMC(r) {
   if (laHoiDong()) return true;
   return t.vaiTro === 'NOP_MC' && String(r['Người nộp']).toLowerCase() === String(t.email).toLowerCase() && r['Trạng thái'] === 'Chờ duyệt';
 }
-function nutSua(r) {
-  return duocSuaMC(r) ? `<button type="button" class="phu-nut nho suaMC" data-ma="${esc(r['Mã minh chứng'])}">Sửa/Thay</button>` : '';
+/** Cùng quy tắc với máy chủ (lyDoKhongXoaMC_): Quản trị xóa mọi minh chứng; Hội đồng, người nộp xóa minh chứng
+ *  do chính mình nộp đang chờ duyệt. Năm học đã chốt thì không xóa. Máy chủ còn chặn khi mã đang trích trong phiếu chấm. */
+function duocXoaMC(r) {
+  const t = TrangThai.toi; if (!t || !Api.coToken()) return false;
+  const daChot = String(TrangThai.tongQuan?.cauHinh?.namHocDaChot || '').split(',').map(s => s.trim()).includes(r['Năm học']);
+  if (daChot) return false;
+  if (laQuanTri()) return true;
+  return ['HOI_DONG', 'NOP_MC'].includes(t.vaiTro) && String(r['Người nộp']).toLowerCase() === String(t.email).toLowerCase() && r['Trạng thái'] === 'Chờ duyệt';
 }
-function ganNutSua(vung) { vung.querySelectorAll('.suaMC').forEach(b => b.onclick = () => moSuaMC(b.dataset.ma)); }
+/** Nút Sửa/Thay và nút Xóa của một minh chứng (hiện theo quyền). */
+function nutSua(r) {
+  const ma = esc(r['Mã minh chứng']);
+  return (duocSuaMC(r) ? `<button type="button" class="phu-nut nho suaMC" data-ma="${ma}">Sửa/Thay</button>` : '') +
+    (duocXoaMC(r) ? `<button type="button" class="phu-nut nho nut-xoa xoaMC" data-ma="${ma}" title="Xóa minh chứng và tệp đã tải lên">Xóa</button>` : '');
+}
+function ganNutSua(vung) {
+  vung.querySelectorAll('.suaMC').forEach(b => b.onclick = () => moSuaMC(b.dataset.ma));
+  vung.querySelectorAll('.xoaMC').forEach(b => b.onclick = () => xoaMC(b.dataset.ma, b));
+}
+async function xoaMC(ma, nut) {
+  const r = TrangThai.minhChung.find(x => x['Mã minh chứng'] === ma);
+  if (!r) return;
+  const coTep = !!r['File ID'];
+  const hoi = `Xóa minh chứng ${ma}?\n"${r['Tên minh chứng']}"\n\n` +
+    (coTep ? 'Tệp đã tải lên sẽ được chuyển vào thùng rác Google Drive (tài khoản chủ thư mục minh chứng khôi phục được trong 30 ngày).'
+      : 'Minh chứng này không có tệp tải lên; chỉ xóa dòng trong danh mục, tệp gốc theo liên kết (nếu có) giữ nguyên.') +
+    (r['Trạng thái'] === 'Đã duyệt' ? '\n\nLưu ý: minh chứng này ĐÃ DUYỆT.' : '');
+  if (!confirm(hoi)) return;
+  if (nut) nut.disabled = true;
+  await chay(async () => {
+    let kq;
+    try { kq = await Api.goi('xoaMinhChung', { ma }, true); }
+    catch (e) { throw /Không có chức năng/.test(e.message) ? new Error('Máy chủ chưa có chức năng xóa minh chứng: cần dán bộ mã Apps Script mới rồi triển khai lại.') : e; }
+    if (TrangThai.maDangSua === ma) huySua();
+    bao('Đã xóa minh chứng ' + ma + ({ thung_rac: ', tệp đã chuyển vào thùng rác Drive.', loi: '. Không xóa được tệp trên Drive, đề nghị Quản trị xóa tay.' })[kq.tep] || '.');
+    await capNhatMinhChung(kq);
+    if (TrangThai.tcDangChon) chonTieuChi(TrangThai.tcDangChon);
+  });
+  if (nut) nut.disabled = false;
+}
 function moSuaMC(ma) {
   const r = TrangThai.minhChung.find(x => x['Mã minh chứng'] === ma), f = $('formMC');
   if (!r) return;
