@@ -98,6 +98,11 @@
       .khkt-h { font-weight:bold; color:#1e3a8a; margin:6px 0 3px; font-size:14px; text-transform:uppercase; }
       .khkt-tag { display:inline-block; border-radius:8px; padding:0 5px; font-size:10px; font-weight:normal; line-height:15px; color:#fff; margin:0 0 0 3px; white-space:nowrap; vertical-align:middle; }
       .khkt-tag.ktl { background:#b91c1c; } .khkt-tag.chua { background:#d97706; } .khkt-tag.it { background:#2563eb; } .khkt-tag.nhieu { background:#15803d; }
+      .khkt-thay { font-size:11px; color:#7c3aed; font-style:italic; }
+      .khkt-nut-thay { border:1px solid #cbd5e1; background:#fff; border-radius:4px; font-size:12px; line-height:14px; padding:0 4px; margin-left:3px; cursor:pointer; color:#1e3a8a; }
+      .khkt-modal { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:2000; display:flex; align-items:center; justify-content:center; }
+      .khkt-modal > div { background:#fff; border-radius:8px; padding:16px 18px; width:min(440px,92vw); box-shadow:0 10px 30px rgba(0,0,0,.25); }
+      .khkt-modal select { width:100%; margin:8px 0 12px; padding:6px; }
       .khkt-name { display:inline-block; margin:1px 4px 1px 0; padding:1px 5px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; font-size:13px; }
       .khkt-scroll { overflow-x:auto; }
       @media print { .khkt-bar, .khkt-btn { display:none !important; } }
@@ -352,7 +357,49 @@
     return ds.length ? ds : [0, 1, 2, 3];
   }
 
-  function lapChoMotTo(to, nguoiCuaTo, lichSu, y0, homNay, quotaNhap, lapThem) {
+  /* ---------------------------- THAY THẾ NGƯỜI NGHỈ ------------------------ */
+  // Danh sách thay thế lưu trên trình duyệt (localStorage), không ghi vào Sheet.
+  // Mỗi mục: { to, loai: "DG"|"KS", thang: "yyyy-m", goc: tên người nghỉ, thay: tên người thay }
+  function khoaThayThe(y0) {
+    try { return "khkt_thay_" + (sessionStorage.getItem("SKT_MA_DON_VI") || "") + "_" + y0; } catch (e) { return "khkt_thay_" + y0; }
+  }
+  function docThayThe(y0) {
+    try { const a = JSON.parse(localStorage.getItem(khoaThayThe(y0)) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function ghiThayThe(y0, ds) {
+    try { localStorage.setItem(khoaThayThe(y0), JSON.stringify(ds)); } catch (e) {}
+  }
+  function khoaThang(t) { return t.getFullYear() + "-" + t.getMonth(); }
+
+  // Áp dụng thay thế: người thay nhận suất của người nghỉ; người nghỉ đổi sang suất cũ của người thay
+  // (nếu người thay chưa có suất thì người nghỉ vào danh sách "chờ xếp lại" để bảo đảm 100%).
+  function apDungThayThe(kq, ds, dsThay) {
+    kq.choXep = { DG: [], KS: [] };
+    kq.thayLoi = 0;
+    dsThay.forEach(function (e) {
+      const loai = e.loai, m = kq.thangs.findIndex(function (t) { return khoaThang(t) === e.thang; });
+      const tim = function (ten) { return ds.filter(function (p) { return chuanHoaTen(p.ten) === chuanHoaTen(ten); })[0]; };
+      const A = tim(e.goc), B = tim(e.thay);
+      if (m < 0 || !A || !B || A === B) { kq.thayLoi++; return; }
+      const arr = kq.lich[loai][m], iA = arr.indexOf(A);
+      if (iA < 0 || arr.indexOf(B) >= 0) { kq.thayLoi++; return; }
+      const slotA = { thang: A[loai].thang, tuan: A[loai].tuan };
+      let mB = -1, jB = -1;
+      kq.lich[loai].forEach(function (a2, mm) { const j = a2.indexOf(B); if (j >= 0) { mB = mm; jB = j; } });
+      const slotB = { thang: B[loai].thang, tuan: B[loai].tuan };
+      arr[iA] = B;
+      B[loai].thang = slotA.thang; B[loai].tuan = slotA.tuan; B[loai].thayCho = A.ten;
+      if (mB >= 0) {
+        kq.lich[loai][mB][jB] = A;
+        A[loai].thang = slotB.thang; A[loai].tuan = slotB.tuan; A[loai].xepLai = true;
+      } else {
+        A[loai].thang = null; A[loai].tuan = null; A[loai].choXep = true;
+        kq.choXep[loai].push(A);
+      }
+    });
+  }
+
+  function lapChoMotTo(to, nguoiCuaTo, lichSu, y0, homNay, quotaNhap, lapThem, dsThay) {
     const ngayDau = new Date(y0, 8, 1), ngayCuoi = new Date(y0 + 1, 7, 31, 23, 59, 59);
     const ds = phanTichNguoi(nguoiCuaTo, lichSu, ngayDau, ngayCuoi);
     const thangs = layDsThang(y0, homNay);
@@ -383,6 +430,7 @@
         }
       }
     });
+    apDungThayThe(kq, ds, (dsThay || []).filter(function (e) { return e.to === to.ma; }));
     // Người vừa dự giờ vừa khảo sát trong cùng tháng: lệch tuần để không trùng
     ds.forEach(function (p) {
       if (p.DG.thang && p.KS.thang && p.DG.thang.getTime() === p.KS.thang.getTime() && p.DG.tuan === p.KS.tuan) {
@@ -404,7 +452,7 @@
     const dsToHienThi = khDuLieu.dsTo.filter(function (t) { return toChon === "__all__" || t.ma === toChon; });
     khKetQua = dsToHienThi.map(function (t) {
       const nguoiCuaTo = khDuLieu.nguoi.filter(function (n) { return n.to.toLowerCase() === t.ma.toLowerCase(); });
-      return lapChoMotTo(t, nguoiCuaTo, khDuLieu.lichSu, y0, homNay, quotaNhap, lapThem);
+      return lapChoMotTo(t, nguoiCuaTo, khDuLieu.lichSu, y0, homNay, quotaNhap, lapThem, docThayThe(y0));
     });
     napOChonThang();
     veKetQua(y0);
@@ -431,6 +479,15 @@
   };
 
   /* ---------------------------- HIỂN THỊ ---------------------------------- */
+  // Tên hiển thị trong ô lịch (kèm ghi chú thay thế / xếp lại)
+  function ghiChuThay(p, loai) {
+    const x = p[loai];
+    return x.thayCho ? ` <span class="khkt-thay">(thay ${esc(x.thayCho)})</span>` : (x.xepLai ? ` <span class="khkt-thay">(xếp lại)</span>` : "");
+  }
+  function nutThay(rIdx, loai, mIdx, p) {
+    const x = p[loai];
+    return `<button type="button" class="khkt-nut-thay" title="${x.thayCho ? "Hoàn tác thay thế" : "Người này nghỉ: chọn người thay"}" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${khKetQua[rIdx].lich[loai][mIdx].indexOf(p)})">${x.thayCho ? "↩" : "⇄"}</button>`;
+  }
   function tag(nhom, loai) { const t = NHAN[loai][nhom]; return t ? `<span class="khkt-tag ${CLASS[nhom]}">${t}</span>` : ""; }
 
   function veKetQua(y0) {
@@ -460,6 +517,10 @@
         h += `<div class="khkt-warn">Năm học này không còn tháng nào để lập lịch (dự giờ, khảo sát lập từ tháng 9 đến hết tháng 5; tháng 6-8 kiểm tra nội dung khác). Hãy chọn năm học kế tiếp ở ô Năm học.</div>`;
       }
       r.canhBao.forEach(function (c) { h += `<div class="khkt-warn">⚠ ${esc(c)}</div>`; });
+      ["DG", "KS"].forEach(function (loai) {
+        if (r.choXep && r.choXep[loai].length) h += `<div class="khkt-warn">⚠ ${loai === "DG" ? "Dự giờ" : "Khảo sát"}: người nghỉ chưa có lịch, cần xếp lại: ${r.choXep[loai].map(function (p) { return esc(p.ten); }).join(", ")}.</div>`;
+      });
+      if (r.thayLoi) h += `<div class="khkt-warn">⚠ ${r.thayLoi} mục thay thế đã lưu không còn khớp với kế hoạch hiện tại (dữ liệu hoặc số lượt đã đổi) nên không được áp dụng.</div>`;
       if (r.thangs.length && !r.canhBao.length) {
         h += `<div class="khkt-ok">✔ Với ${r.quota.DG.quota} lượt dự giờ và ${r.quota.KS.quota} lượt khảo sát mỗi tháng, đến hết tháng 5 toàn bộ ${n} người đều được dự giờ và khảo sát.</div>`;
       }
@@ -472,7 +533,7 @@
           const cel = function (loai) {
             const ds = r.lich[loai][i];
             if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
-            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}</span>`; }).join("");
+            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}${ghiChuThay(p, loai)}</span>`; }).join("");
           };
           h += `<tr><td class="c w1"><b>${esc(tenThang(t))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         });
@@ -499,7 +560,7 @@
           const cel = function (loai) {
             const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
             if (!ds.length) return `<span style="color:#94a3b8;">—</span>`;
-            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}</span>`; }).join("");
+            return ds.map(function (p) { return `<span class="khkt-name">${esc(p.ten)} ${tag(p[loai].nhom, loai)}${ghiChuThay(p, loai)}${nutThay(khKetQua.indexOf(r), loai, mIdx, p)}</span>`; }).join("");
           };
           h += `<tr><td class="c w1"><b>${esc(khoangTuan(tChon, w))}</b></td><td>${cel("DG")}</td><td>${cel("KS")}</td></tr>`;
         }
@@ -520,7 +581,7 @@
         const o = function (loai) {
           const x = p[loai];
           const xl = x.cuoiNgay ? esc(x.cuoiXL || "") + ` <small style="color:#64748b;">${dinhDangNgay(x.cuoiNgay)}</small>` : "";
-          const dk = x.thang ? "T" + (x.thang.getMonth() + 1) + "/" + x.thang.getFullYear() + " - Tuần " + (x.tuan + 1) : "—";
+          const dk = x.thang ? "T" + (x.thang.getMonth() + 1) + "/" + x.thang.getFullYear() + " - Tuần " + (x.tuan + 1) + (x.thayCho ? " (thay " + esc(x.thayCho) + ")" : x.xepLai ? " (xếp lại)" : "") : (x.choXep ? "Chờ xếp lại" : "—");
           return `<td class="c">${x.so}</td><td class="c">${xl}</td><td class="c">${tag(x.nhom, loai) || "—"}</td><td class="c">${dk}</td>`;
         };
         h += `<tr><td class="c">${i + 1}</td><td><b>${esc(p.ten)}</b></td>${o("DG")}${o("KS")}</tr>`;
@@ -529,6 +590,50 @@
     });
     kq.innerHTML = h;
   }
+
+  /* ---------------------------- HỘP CHỌN NGƯỜI THAY ----------------------- */
+  window.khkt_moThayThe = function (rIdx, loai, mIdx, pIdx) {
+    const r = khKetQua[rIdx]; if (!r) return;
+    const p = r.lich[loai][mIdx][pIdx]; if (!p) return;
+    const t = r.thangs[mIdx], tenLoai = loai === "DG" ? "dự giờ" : "khảo sát";
+    const dongCu = document.getElementById("khkt_modal"); if (dongCu) dongCu.remove();
+    const md = document.createElement("div");
+    md.id = "khkt_modal"; md.className = "khkt-modal";
+    let noi = "";
+    if (p[loai].thayCho) {
+      noi = `<b>${esc(p.ten)}</b> đang thay cho <b>${esc(p[loai].thayCho)}</b> (${tenLoai} ${esc(tenThang(t))}).<div style="margin-top:12px;text-align:right;">
+        <button class="khkt-btn khkt-btn-blue" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-1)">↩ Hoàn tác thay thế</button>
+        <button class="khkt-btn" onclick="khkt_dongThay()">Đóng</button></div>`;
+    } else {
+      const ung = r.nguoi.filter(function (q) { return q !== p && r.lich[loai][mIdx].indexOf(q) < 0; }).sort(soSanhUuTien(loai));
+      window._khktUngVien = ung;
+      noi = `<b>${esc(p.ten)}</b> nghỉ, không ${tenLoai} được trong ${esc(tenThang(t))}. Chọn người thay (cùng tổ, xếp theo thứ tự ưu tiên):
+        <select id="khkt_chon_thay">${ung.map(function (q, i) { return `<option value="${i}">${esc(q.ten)} - ${q[loai].so} lần${NHAN[loai][q[loai].nhom] ? " - " + NHAN[loai][q[loai].nhom] : ""}${q[loai].thang ? " - đã xếp " + esc(tenThang(q[loai].thang)) : ""}</option>`; }).join("")}</select>
+        <div style="font-size:12px;color:#64748b;">Người nghỉ sẽ được xếp sang suất của người thay (hoặc vào danh sách "chờ xếp lại" nếu người thay chưa có suất) để vẫn bảo đảm 100%. Chỉ lưu trên trình duyệt này, không ghi vào Sheet.</div>
+        <div style="margin-top:12px;text-align:right;"><button class="khkt-btn khkt-btn-blue" ${ung.length ? "" : "disabled"} onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},Number(document.getElementById('khkt_chon_thay').value))">Thay thế</button>
+        <button class="khkt-btn" onclick="khkt_dongThay()">Hủy</button></div>`;
+    }
+    md.innerHTML = `<div>${noi}</div>`;
+    document.body.appendChild(md);
+  };
+  window.khkt_dongThay = function () { const m = document.getElementById("khkt_modal"); if (m) m.remove(); };
+  window.khkt_xacNhanThay = function (rIdx, loai, mIdx, pIdx, iThay) {
+    const r = khKetQua[rIdx]; if (!r) return;
+    const p = r.lich[loai][mIdx][pIdx]; if (!p) return;
+    const y0 = Number((document.getElementById("khkt_namhoc") || {}).value);
+    const tk = khoaThang(r.thangs[mIdx]);
+    let ds = docThayThe(y0);
+    if (iThay >= 0) {
+      const q = (window._khktUngVien || [])[iThay]; if (!q) return;
+      ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && e.thang === tk && chuanHoaTen(e.goc) === chuanHoaTen(p.ten)); });
+      ds.push({ to: r.to.ma, loai: loai, thang: tk, goc: p.ten, thay: q.ten });
+    } else {
+      ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && e.thang === tk && chuanHoaTen(e.thay) === chuanHoaTen(p.ten)); });
+    }
+    ghiThayThe(y0, ds);
+    window.khkt_dongThay();
+    window.khkt_lapKeHoach();
+  };
 
   /* ---------------------------- XUẤT EXCEL (.xlsx) ------------------------ */
   const EXCELJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
@@ -591,7 +696,7 @@
             for (let w = 0; w < SO_TUAN; w++) {
               const ds = r.lich[loai][i].filter(function (p) { return p[loai].tuan === w; });
               ds.forEach(function (p, k) {
-                ws1.addRow([r.to.ten, tenThang(t), "Tuần " + (w + 1), khoangTuan(t, w).replace(/^Tuần \d+ \(|\)$/g, ""), lk[1], k + 1, p.ten, NHAN[loai][p[loai].nhom]]);
+                ws1.addRow([r.to.ten, tenThang(t), "Tuần " + (w + 1), khoangTuan(t, w).replace(/^Tuần \d+ \(|\)$/g, ""), lk[1], k + 1, p.ten + (p[loai].thayCho ? " (thay " + p[loai].thayCho + ")" : ""), NHAN[loai][p[loai].nhom]]);
               });
             }
           });
@@ -613,8 +718,8 @@
       khKetQua.forEach(function (r) {
         r.nguoi.forEach(function (p) {
           ws2.addRow([r.to.ten, p.ten,
-            p.DG.so, p.DG.cuoiXL, p.DG.cuoiNgay ? dinhDangNgay(p.DG.cuoiNgay) : "", NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) + " - Tuần " + (p.DG.tuan + 1) : "",
-            p.KS.so, p.KS.cuoiXL, p.KS.cuoiNgay ? dinhDangNgay(p.KS.cuoiNgay) : "", NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) + " - Tuần " + (p.KS.tuan + 1) : ""]);
+            p.DG.so, p.DG.cuoiXL, p.DG.cuoiNgay ? dinhDangNgay(p.DG.cuoiNgay) : "", NHAN.DG[p.DG.nhom], p.DG.thang ? tenThang(p.DG.thang) + " - Tuần " + (p.DG.tuan + 1) : (p.DG.choXep ? "Chờ xếp lại" : ""),
+            p.KS.so, p.KS.cuoiXL, p.KS.cuoiNgay ? dinhDangNgay(p.KS.cuoiNgay) : "", NHAN.KS[p.KS.nhom], p.KS.thang ? tenThang(p.KS.thang) + " - Tuần " + (p.KS.tuan + 1) : (p.KS.choXep ? "Chờ xếp lại" : "")]);
         });
       });
       vienOChiTiet(ws2, 4, 12, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -715,7 +820,7 @@
           const ds = r.lich[loai][mIdx].filter(function (p) { return p[loai].tuan === w; });
           if (!ds.length) return "";
           return ds.map(function (p, k) {
-            return (k + 1) + ". " + esc(p.ten) + (p[loai].nhom === "KTL" ? " <i>(" + NHAN[loai].KTL.toLowerCase() + ")</i>" : "");
+            return (k + 1) + ". " + esc(p.ten) + (p[loai].thayCho ? " <i>(thay " + esc(p[loai].thayCho) + ")</i>" : p[loai].nhom === "KTL" ? " <i>(" + NHAN[loai].KTL.toLowerCase() + ")</i>" : "");
           }).join("<br>");
         };
         const kt = khoangTuan(t, w).match(/^(Tuần \d+) \((.+)\)$/);
