@@ -2265,7 +2265,7 @@ function xulyxo() {
       const diem = r.slice(3);
       if (!diem.some(function (v) { return v !== null; })) return;
       const k = r[0] + '|' + r[1];
-      if (!map[k]) map[k] = { thang: r[0], lan: r[1], thuTu: (kq.thang || []).indexOf(r[0]) * 100 + (kq.lan || []).indexOf(r[1]), hs: {} };
+      if (!map[k]) map[k] = { thang: r[0], lan: r[1], ngay: (kq.ngay && kq.ngay[k]) || '', thuTu: (kq.thang || []).indexOf(r[0]) * 100 + (kq.lan || []).indexOf(r[1]), hs: {} };
       map[k].hs[ks_ten(r[2])] = { ten: r[2], diem: diem };
     });
     KSKQ.dot = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.thuTu - b.thuTu; });
@@ -2347,7 +2347,8 @@ function xulyxo() {
       + '<b>Người kiểm tra tự quyết định xếp loại khảo sát:</b> '
       + ['Tốt', 'Khá', 'Đạt', 'Yếu'].map(function (x) { return '<label style="margin:0 10px; cursor:pointer;"><input type="radio" name="ks_xl" value="' + x + '"> ' + x + '</label>'; }).join('')
       + '<div style="margin-top:6px;">Áp dụng vào: <select id="ks_dong" style="height:30px;">' + optDong + '</select>'
-      + ' <label style="margin-left:12px; cursor:pointer;"><input type="checkbox" id="ks_ghiNoiDung" checked> Ghi thêm số liệu tóm tắt vào ô Nội dung</label></div>'
+      + ' <label style="margin-left:12px; cursor:pointer;"><input type="checkbox" id="ks_ghiNoiDung" checked> Ghi thêm số liệu tóm tắt vào ô Nội dung</label>'
+      + (dS.ngay ? ' <label style="margin-left:12px; cursor:pointer;"><input type="checkbox" id="ks_ghiNgay" checked> Gán ngày khảo sát <b>' + ks_esc(dS.ngay) + '</b> (' + ks_esc(ks_nhanDot(dS)) + ') vào cột Ngày kiểm tra</label>' : ' <span style="margin-left:12px; color:#64748b;">(Đợt này chưa có ngày cập nhật điểm nên giữ nguyên ngày kiểm tra.)</span>') + '</div>'
       + '<div id="ks_canhbao" style="color:#b91c1c; font-weight:bold; margin-top:4px;"></div></div>';
     ks_hien(h, true);
   }
@@ -2368,6 +2369,8 @@ function xulyxo() {
     const selKS = cacn[7];
     if (!selKS || selKS.disabled) { canh('Dòng này đang bị khóa (chưa đủ điều kiện nhập hoặc đã ký). Hãy chọn giáo viên, người kiểm tra, bộ phận trước hoặc chọn dòng khác.'); return; }
     selKS.value = chon.value;
+    const ckNgay = document.getElementById('ks_ghiNgay'), dSau = KSKQ.dot[Number(document.getElementById('ks_dotS').value)];
+    if (ckNgay && ckNgay.checked && dSau && dSau.ngay && cacn[0] && !cacn[0].disabled) cacn[0].value = dSau.ngay;
     if (document.getElementById('ks_ghiNoiDung').checked && KSKQ.tomTat) {
       const nd = cacn[1];
       if (nd && !nd.disabled) {
@@ -2377,7 +2380,7 @@ function xulyxo() {
       }
     }
     ks_dong();
-    hienhth('Đã áp dụng xếp loại khảo sát "' + chon.value + '" vào dòng ' + (Number(document.getElementById('ks_dong').value) + 1) + '. Bấm LƯU KẾT QUẢ để ghi vào sổ.');
+    hienhth('Đã áp dụng xếp loại khảo sát "' + chon.value + '"' + (ckNgay && ckNgay.checked && dSau && dSau.ngay ? ' và ngày khảo sát ' + dSau.ngay : '') + ' vào dòng ' + (Number(document.getElementById('ks_dong').value) + 1) + '. Bấm LƯU KẾT QUẢ để ghi vào sổ.');
   }
 
   document.addEventListener('DOMContentLoaded', function() {
