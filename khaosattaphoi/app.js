@@ -157,6 +157,7 @@ function hienManNhap(ban, d) {
   $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${$('thang').value} · ${ban.lanTiepTheo}`;
   $('moTaNhap').textContent = `So với ${ban.dotTruoc.thang} · ${ban.dotTruoc.lan} — ${ban.soYeu} học sinh có môn dưới 5`
     + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
+  ganNgayNhap(ban);
   if ($('nhap').hidden) history.pushState({ nhap: 1 }, '');
   $('banDo').hidden = true; $('nhap').hidden = false; $('thanhLuu').hidden = !d;
   document.body.classList.add('entry');
@@ -205,6 +206,28 @@ function hienManNhap(ban, d) {
   $('bangHS').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
   apDungChon();
   if (typeof apDungQuyen === 'function') apDungQuyen();
+}
+
+/* ===== Ngày khảo sát của lần đang nhập =====
+ * Tự điền: ngày đã lưu (Lich_KS) → ngày dự kiến theo lịch tuần → hôm nay. Giáo viên sửa được trước khi lưu. */
+const homNay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function ganNgayNhap(ban) {
+  const n = ban.ngayKS || {}, o = $('ngayKS');
+  let v = n.khaoSat, nguon = 'đã lưu trước đó';
+  if (!v && n.duKien && n.duKien <= homNay()) { v = n.duKien; nguon = 'theo lịch dự kiến'; }
+  if (!v) { v = homNay(); nguon = n.duKien ? `hôm nay (lịch dự kiến ${n.duKien.split('-').reverse().join('/')} chưa đến)` : 'hôm nay'; }
+  o.value = v; o.max = homNay(); o.dataset.goc = v;
+  o.title = n.ma ? 'Mã lần khảo sát: ' + n.ma : '';
+  o.oninput = () => kiemNgayNhap(nguon);
+  kiemNgayNhap(nguon);
+}
+function kiemNgayNhap(nguon) {
+  const o = $('ngayKS'), g = $('ngayKSNguon');
+  const m = Number(($('thang').value.match(/\d+/) || [])[0]);
+  const lech = o.value && m && Number(o.value.slice(5, 7)) !== m;
+  g.className = !o.value || o.value > homNay() || lech ? 'warn' : '';
+  g.textContent = !o.value ? 'Chưa chọn ngày' : o.value > homNay() ? 'Không được sau hôm nay'
+    : (o.value === o.dataset.goc ? nguon : 'đã chỉnh') + (lech ? ' · khác tháng đang nhập' : '');
 }
 
 /* ===== Chọn đối tượng khảo sát lại =====
@@ -282,6 +305,8 @@ async function luu() {
   // Chỉ lấy ô có nhập VÀ khác điểm hiện tại; HS không có ô nào thay đổi thì bỏ qua
   const doi = x => x.value.trim() !== '' && !x.classList.contains('same');
   if (!boChon(d).size) { bao('Chưa chọn học sinh nào để khảo sát lại.', 'warn'); return; }
+  const ngayKS = $('ngayKS').value;
+  if (!ngayKS || ngayKS > homNay()) { $('ngayKS').focus(); bao('Chọn ngày khảo sát hợp lệ (không sau hôm nay).', 'err'); return; }
   const ketQua = d.hocSinh.map((h, i) => ({
     stt: h.stt, hoTen: h.hoTen,
     diem: Object.fromEntries(inputs.filter(x => +x.dataset.i === i && doi(x)).map(x => [x.dataset.mon, String(docDiem(x.value))]))
@@ -294,7 +319,7 @@ async function luu() {
   const khongDoi = inputs.filter(x => x.classList.contains('same')).length;
   const thieu = inputs.filter(x => x.classList.contains('req') && x.value.trim() === '').length;
   const boQua = boChon(d).size - ketQua.length;
-  if (!confirm(`Sẽ lưu ${ketQua.length} học sinh có thay đổi (${soO} điểm).`
+  if (!confirm(`Sẽ lưu ${ketQua.length} học sinh có thay đổi (${soO} điểm), ngày khảo sát ${ngayKS.split('-').reverse().join('/')}.`
     + (boQua ? `\nBỏ qua ${boQua} học sinh không nhập hoặc không đổi điểm.` : '')
     + (khongDoi ? `\n${khongDoi} ô trùng điểm cũ sẽ không ghi.` : '')
     + (thieu ? `\nCòn ${thieu} ô môn dưới 5 chưa nhập.` : '')
@@ -305,11 +330,12 @@ async function luu() {
   try {
     const r = await api.post('luuKetQua', {
       namHoc: $('namHoc').value, thang: $('thang').value, lan: d.lanTiepTheo,
-      lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua,
+      lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua, ngayKS,
       idToken: typeof AUTH === 'object' ? AUTH.token : ''
     });
     if (r.khongDoi) { bao('Không có điểm nào thay đổi so với lần trước nên không lưu.', 'warn'); return; }
-    bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop} lúc ${r.thoiGian}.`);
+    bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop}, ngày khảo sát ${(r.ngayKS || ngayKS).split('-').reverse().join('/')}.`);
+    if (typeof NK === 'object') NK.khoa = '';
     veBanDo(); taiBanDo();
   } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
   finally {

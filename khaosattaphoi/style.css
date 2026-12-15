@@ -412,3 +412,14 @@ body.tab-quyen .filters{display:none}
 .entry-tbl tr.bo td.name{opacity:1;color:var(--muted)}
 .entry-tbl tr.bo input[data-mon]{background:#f1f5f9;border-style:dashed}
 @media (max-width:720px){.chon-tt{margin-left:0;width:100%}}
+
+/* ===== Ngày khảo sát ===== */
+.ngay-ks{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:.88rem}
+.ngay-ks label{font-weight:600;color:var(--ink,#0f172a)}
+.ngay-ks input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.ngay-ks input:focus{outline:2px solid #93c5fd;border-color:#3b82f6}
+.ngay-ks small{color:var(--muted)}
+.ngay-ks small.warn{color:#b45309;font-weight:600}
+.lc-ngay{display:block;margin-top:2px;color:#fde68a;font-weight:600}
+.nk-tbl code{font-size:.8rem;background:#f1f5f9;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.nk-tbl input[type=date]{padding:4px 6px;border:1px solid var(--line);border-radius:8px;font:inherit}
