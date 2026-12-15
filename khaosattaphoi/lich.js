@@ -21,13 +21,14 @@ function boLocLich(L, sel) {
   const thangMoi = TK.thangCoDL[TK.thangCoDL.length - 1] || '';
   L.lcThang ??= thangMoi;
   L.lcMon ??= '__chung';
-  L.lc3 ??= 30; L.lc2 ??= 10; L.lcMax ??= 10;
+  L.lc3 ??= 30; L.lc2 ??= 10; L.lcMax ??= 10; L.lcThu ??= '1';
   const so = (id, ten, v) => `<label class="field sm"><span>${ten}</span><input id="${id}" type="number" min="0" max="100" step="1" value="${v}"></label>`;
   return sel('lcThang', 'Tháng căn cứ', opt(TK.thangCoDL, L.lcThang))
     + sel('lcMon', 'Môn xét yếu', opt(dsMon(), L.lcMon))
     + so('lc3', '3 lần khi % dưới 5 ≥', L.lc3)
     + so('lc2', '2 lần khi % dưới 5 ≥', L.lc2)
-    + so('lcMax', 'Tối đa lớp / tuần', L.lcMax);
+    + so('lcMax', 'Tối đa lớp / tuần', L.lcMax)
+    + sel('lcThu', 'Ngày dự kiến', opt(THU.map((t, i) => [String(i + 1), t + ' của tuần']), L.lcThu));
 }
 function ganSuKienLich(L) {
   ['lc3', 'lc2', 'lcMax'].forEach(id => {
@@ -53,6 +54,18 @@ function thangKeTiep(thang) {
   if (m && nam.length) y = m >= 8 ? nam[0] : (nam[1] || nam[0] + 1);
   return { ten, m, y };
 }
+const THU = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu'];
+/** Ngày dự kiến của tuần w (1–4): thứ đã chọn đầu tiên trong khoảng ngày của tuần (yyyy-mm-dd). */
+function ngayDuKienTuan(tk, w, thu) {
+  if (!tk.m || !tk.y) return '';
+  const cuoi = new Date(tk.y, tk.m, 0).getDate();
+  const [a, b] = [[1, 7], [8, 14], [15, 21], [22, cuoi]][w - 1];
+  for (let d = a; d <= b; d++) {
+    if (new Date(tk.y, tk.m - 1, d).getDay() === Number(thu || 1)) return `${tk.y}-${String(tk.m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  return '';
+}
+const dmy = iso => iso ? iso.split('-').reverse().join('/') : '';
 function khoangTuan(tk) {
   const cuoi = tk.m && tk.y ? new Date(tk.y, tk.m, 0).getDate() : null;
   const p = n => String(n).padStart(2, '0');
@@ -111,7 +124,9 @@ function tinhLich() {
     });
   });
   tuan.forEach(ds => ds.sort((a, b) => TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop]));
-  return { thang: L.lcThang, mon, tk: thangKeTiep(L.lcThang), tuan, lop, nguong: [L.lc3, L.lc2], max };
+  const tk = thangKeTiep(L.lcThang);
+  const ngay = [1, 2, 3, 4].map(w => ngayDuKienTuan(tk, w, L.lcThu));
+  return { thang: L.lcThang, mon, tk, tuan, lop, nguong: [L.lc3, L.lc2], max, ngay, thu: THU[Number(L.lcThu || 1) - 1] };
 }
 
 const nhoHon = (a, b) => { const i = a.findIndex((v, k) => v !== b[k]); return i >= 0 && a[i] < b[i]; };
@@ -124,6 +139,7 @@ function veLich() {
     $('lichMoTa').textContent = '';
     $('lichKetQua').innerHTML = `<div class="empty">${esc(kq.thang)} là tháng cuối trong danh mục của năm học nên không có tháng tiếp theo để lập lịch. Hãy chọn tháng căn cứ khác.</div>`;
     $('lichLop').innerHTML = '';
+    if (typeof veNgayKS === 'function') veNgayKS();
     return;
   }
   const khoang = khoangTuan(kq.tk);
@@ -143,11 +159,13 @@ function veLich() {
   h += '<div class="lc-board">' + kq.tuan.map((ds, i) => {
     const hsT = ds.reduce((s, x) => s + (x.soHS || 0), 0);
     return `<section class="lc-week"><header><h3>Tuần ${i + 1}</h3><small>${esc(khoang[i])}</small>
+      ${kq.ngay[i] ? `<small class="lc-ngay">📅 Dự kiến ${esc(kq.thu)} ${dmy(kq.ngay[i])}</small>` : ''}
       <div class="lc-sum"><span>${ds.length} lớp</span><span>${hsT.toLocaleString('vi-VN')} HS</span></div></header>
       <div class="lc-items">${ds.map(x => `<div class="lc-item ${mauTyLe(x.tyLe)}" title="${esc(x.lop)}: ${x.coDL ? `${x.yeu}/${x.siSo} HS dưới 5 (${f1(x.tyLe)}%)` : 'chưa có dữ liệu'}">
         <b>${esc(x.lop)}</b><span class="lc-lan">Lần ${x.lanThu}/${x.soLan}</span><span class="lc-hs">${x.soHS ?? '–'} HS</span></div>`).join('') || '<div class="muted">Không có lớp</div>'}</div></section>`;
   }).join('') + '</div>';
   $('lichKetQua').innerHTML = h;
+  if (typeof veNgayKS === 'function') veNgayKS();
 
   const ds = [...kq.lop].sort((a, b) => (b.tyLe ?? -1) - (a.tyLe ?? -1) || b.yeu - a.yeu || TK.thuTuLop[a.lop] - TK.thuTuLop[b.lop]);
   $('lichLop').innerHTML = `<table class="tbl"><thead><tr><th>STT</th><th>Lớp</th><th>Khối</th><th>Sĩ số khảo sát</th><th>HS dưới 5</th><th>Tỷ lệ</th>
@@ -222,7 +240,7 @@ async function xuatLichExcel() {
           r++;
         });
         if (!ds.length) { [1, 2, 3, 4].forEach(c => dat(r, c, '', S.giua)); r++; }
-        dat(r0, 0, `Tuần ${i + 1}\n(${khoang[i]})`, S.tuan);
+        dat(r0, 0, `Tuần ${i + 1}\n(${khoang[i]})` + (kq.ngay[i] ? `\nDự kiến: ${kq.thu} ${dmy(kq.ngay[i])}` : ''), S.tuan);
         for (let k = r0 + 1; k < r; k++) dat(k, 0, '', S.tuan);
         if (r - 1 > r0) gop(r0, 0, r - 1, 0);
         const hsT = ds.reduce((s, x) => s + (x.soHS || 0), 0); tong += hsT;

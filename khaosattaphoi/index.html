@@ -67,6 +67,7 @@
       <div class="entry-title">
         <h2 id="tieuDeNhap"></h2>
         <p id="moTaNhap"></p>
+        <div class="ngay-ks"><label for="ngayKS">📅 Ngày khảo sát</label><input type="date" id="ngayKS"><small id="ngayKSNguon"></small></div>
       </div>
       <div class="dl-group">
         <button id="btnTaiLop" class="btn ghost">⬇ Tải Excel</button>
@@ -107,10 +108,15 @@
  <!-- Lịch khảo sát theo tuần của tháng tiếp theo -->
  <div id="tabLich" class="tabpane" hidden>
    <div class="panel-head"><div><h2>Lịch khảo sát theo tuần – tháng tiếp theo</h2><p id="lichMoTa" class="muted"></p></div>
-     <button class="btn primary" id="btnLichExcel">⬇ Tải Excel lịch khảo sát</button></div>
+     <div class="dl-group"><button class="btn ghost" id="btnGhiLich" hidden title="Ghi ngày dự kiến của từng lượt vào trang Lich_KS (chỉ quản trị)">📌 Ghi ngày dự kiến vào Lich_KS</button>
+     <button class="btn primary" id="btnLichExcel">⬇ Tải Excel lịch khảo sát</button></div></div>
    <div id="lichKetQua"></div>
    <div class="panel-head" style="margin-top:22px"><div><h2>Căn cứ xếp lịch theo lớp</h2><p class="muted">Xếp theo tỷ lệ học sinh dưới 5 từ cao đến thấp. L1 · 32 = lần 1, dự kiến 32 học sinh.</p></div></div>
    <div id="lichLop" class="tablebox"></div>
+   <div class="panel-head" style="margin-top:22px"><div><h2>Ngày khảo sát từng lần</h2><p id="nkMoTa" class="muted"></p></div>
+     <div class="dl-group"><label class="field sm"><span>Tháng</span><select id="nkThang"></select></label>
+     <button class="btn ghost" id="btnNkTai">⟳ Tải lại</button></div></div>
+   <div id="nkKetQua" class="tablebox"></div>
  </div>
 
  <!-- Phân quyền nhập điểm (chỉ quản trị) -->
@@ -141,5 +147,6 @@
 <script src="thongke.js"></script>
 <script src="taids.js"></script>
 <script src="lich.js"></script>
+<script src="ngayks.js"></script>
 </body>
 </html>
