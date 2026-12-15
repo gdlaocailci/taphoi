@@ -71,7 +71,7 @@
       .khkt-bar label { font-weight:bold; color:#1e3a8a; margin:0; }
       .khkt-bar select, .khkt-bar input[type=number] { height:32px; border:1px solid #64748b; border-radius:4px; padding:0 8px; font-family:inherit; font-size:14px; }
       .khkt-btn { height:32px; padding:0 14px; border:none; border-radius:4px; color:#fff; font-weight:bold; font-family:inherit; font-size:14px; cursor:pointer; }
-      .khkt-btn-blue { background:#1e40af; } .khkt-btn-green { background:#15803d; }
+      .khkt-btn-blue { background:#1e40af; } .khkt-btn-green { background:#15803d; } .khkt-btn-gray { background:#475569; } .khkt-btn-red { background:#b91c1c; }
       .khkt-btn:disabled { opacity:.6; cursor:not-allowed; }
       .khkt-msg { background:#fff; border:1px dashed #94a3b8; border-radius:6px; padding:18px; text-align:center; color:#475569; font-size:15px; }
       .khkt-msg.khkt-err { color:#b91c1c; border-color:#b91c1c; font-weight:bold; }
@@ -486,7 +486,7 @@
   }
   function nutThay(rIdx, loai, mIdx, p) {
     const x = p[loai];
-    return `<button type="button" class="khkt-nut-thay" title="${x.thayCho ? "Hoàn tác thay thế" : "Người này nghỉ: chọn người thay"}" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${khKetQua[rIdx].lich[loai][mIdx].indexOf(p)})">${x.thayCho ? "↩" : "⇄"}</button>`;
+    return `<button type="button" class="khkt-nut-thay" title="${x.thayCho || x.xepLai ? "Xóa thay thế" : "Người này nghỉ: chọn người thay"}" onclick="khkt_moThayThe(${rIdx},'${loai}',${mIdx},${khKetQua[rIdx].lich[loai][mIdx].indexOf(p)})">${x.thayCho || x.xepLai ? "↩" : "⇄"}</button>`;
   }
   function tag(nhom, loai) { const t = NHAN[loai][nhom]; return t ? `<span class="khkt-tag ${CLASS[nhom]}">${t}</span>` : ""; }
 
@@ -602,8 +602,12 @@
     let noi = "";
     if (p[loai].thayCho) {
       noi = `<b>${esc(p.ten)}</b> đang thay cho <b>${esc(p[loai].thayCho)}</b> (${tenLoai} ${esc(tenThang(t))}).<div style="margin-top:12px;text-align:right;">
-        <button class="khkt-btn khkt-btn-blue" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-1)">↩ Hoàn tác thay thế</button>
-        <button class="khkt-btn" onclick="khkt_dongThay()">Đóng</button></div>`;
+        <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-1)">Xóa thay thế</button>
+        <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
+    } else if (p[loai].xepLai) {
+      noi = `<b>${esc(p.ten)}</b> đã được xếp lại do nghỉ (${tenLoai}).<div style="margin-top:12px;text-align:right;">
+        <button class="khkt-btn khkt-btn-red" onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},-2)">Xóa thay thế</button>
+        <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
     } else {
       const ung = r.nguoi.filter(function (q) { return q !== p && r.lich[loai][mIdx].indexOf(q) < 0; }).sort(soSanhUuTien(loai));
       window._khktUngVien = ung;
@@ -611,7 +615,7 @@
         <select id="khkt_chon_thay">${ung.map(function (q, i) { return `<option value="${i}">${esc(q.ten)} - ${q[loai].so} lần${NHAN[loai][q[loai].nhom] ? " - " + NHAN[loai][q[loai].nhom] : ""}${q[loai].thang ? " - đã xếp " + esc(tenThang(q[loai].thang)) : ""}</option>`; }).join("")}</select>
         <div style="font-size:12px;color:#64748b;">Người nghỉ sẽ được xếp sang suất của người thay (hoặc vào danh sách "chờ xếp lại" nếu người thay chưa có suất) để vẫn bảo đảm 100%. Chỉ lưu trên trình duyệt này, không ghi vào Sheet.</div>
         <div style="margin-top:12px;text-align:right;"><button class="khkt-btn khkt-btn-blue" ${ung.length ? "" : "disabled"} onclick="khkt_xacNhanThay(${rIdx},'${loai}',${mIdx},${pIdx},Number(document.getElementById('khkt_chon_thay').value))">Thay thế</button>
-        <button class="khkt-btn" onclick="khkt_dongThay()">Hủy</button></div>`;
+        <button class="khkt-btn khkt-btn-gray" onclick="khkt_dongThay()">Hủy</button></div>`;
     }
     md.innerHTML = `<div>${noi}</div>`;
     document.body.appendChild(md);
@@ -627,6 +631,8 @@
       const q = (window._khktUngVien || [])[iThay]; if (!q) return;
       ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && e.thang === tk && chuanHoaTen(e.goc) === chuanHoaTen(p.ten)); });
       ds.push({ to: r.to.ma, loai: loai, thang: tk, goc: p.ten, thay: q.ten });
+    } else if (iThay === -2) { // người nghỉ đã được xếp lại: xóa thay thế của chính người này
+      ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && chuanHoaTen(e.goc) === chuanHoaTen(p.ten)); });
     } else {
       ds = ds.filter(function (e) { return !(e.to === r.to.ma && e.loai === loai && e.thang === tk && chuanHoaTen(e.thay) === chuanHoaTen(p.ten)); });
     }
