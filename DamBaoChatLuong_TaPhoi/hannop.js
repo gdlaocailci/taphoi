@@ -96,7 +96,7 @@ const HanNop = (() => {
     const h = duLieu.han[maTC] || {}, tt = trangThai(maTC), dsTT = tenTT(maTC);
     const dong = tt.cacMoc.map(x => {
       // Chỉ mốc đang tính hạn mới mang nhãn hạn (trùng nhãn ở Tổng quan); mốc thiếu khác ghi trung tính để không lệch cảnh báo.
-      const dangTinh = x.moc === tt.moc;
+      const dangTinh = x.can && !x.soMC && x.mocHan === tt.moc;
       const ttMoc = x.soMC ? { loai: 'du-moc' } : dangTinh ? tt : { loai: 'chua-dat' };
       const chu = x.soMC ? `✓ Đã có ${x.soMC} MC` : !x.can ? '' : dangTinh ? CHU[tt.loai](tt.soNgay) : (tt.moc === 'RIENG' ? 'Chưa có MC' : 'Chưa có MC (xét sau khi xong mốc trước)');
       const loaiTT = dsTT.filter(t => mocHinhThanh(t) === x.moc);
@@ -107,9 +107,10 @@ const HanNop = (() => {
     const sua = duocDanhDauDu(maTC);
     return `<div class="han-chi-tiet" id="chiTietHan"><div><b>Hạn nộp minh chứng của tiêu chí (giống tab Tổng quan):</b> ${nhan(maTC)}
         ${tt.han ? `<span class="ghichu">mốc ${esc(tenMoc(tt.moc))}, hạn ${doiNgay(tt.han)}</span>` : ''}
+        <span class="ghichu">· Tiêu chí ${esc(MOC_HAN[tt.mocTC].ten.toLowerCase())}</span>
         ${h.ghiChu ? `<span class="ghichu">· ${esc(h.ghiChu)}</span>` : ''}</div>
       <table class="bang-moc"><thead><tr><th>Mốc</th><th>Hạn</th><th>Tình trạng</th><th>Minh chứng Thông tư thuộc mốc này</th></tr></thead><tbody>${dong}</tbody></table>
-      <p class="ghichu">Phần mềm đọc tên minh chứng: văn bản (kế hoạch, quyết định, quy chế...) nộp đầu năm học, kết quả (báo cáo, biên bản, sổ, bảng tổng hợp...) nộp cuối năm học; hạn của tiêu chí là mốc sớm nhất còn thiếu minh chứng.${h.han ? ' Tiêu chí này đang dùng hạn riêng do quản trị đặt.' : ''}</p>
+      <p class="ghichu">Phần mềm đọc tên minh chứng: văn bản (kế hoạch, quyết định, quy chế...) nộp đầu năm học, kết quả (báo cáo, biên bản, sổ, bảng tổng hợp...) nộp cuối năm học. Tiêu chí chủ yếu là văn bản (kế hoạch, tổ chức, đội ngũ) là tiêu chí đầu năm; tiêu chí về tổ chức hoạt động, kết quả là tiêu chí cuối năm, khi đó văn bản cũng nộp chậm nhất ở mốc cuối năm. Hạn của tiêu chí là mốc sớm nhất còn thiếu minh chứng.${h.han ? ' Tiêu chí này đang dùng hạn riêng do quản trị đặt.' : ''}</p>
       ${sua ? `<label class="dong"><span><input type="checkbox" id="chonDaDu" ${h.daDu ? 'checked' : ''}> Đã đủ minh chứng cho tiêu chí này (tắt cảnh báo và email nhắc)</span></label>` : ''}</div>`;
   }
   function ganChiTiet(maTC) {
@@ -156,6 +157,7 @@ const HanNop = (() => {
         <li>Phần mềm đọc <b>tên minh chứng</b> để xếp vào 2 nhóm:
           <ul>${THU_TU_MOC.map(m => `<li><b>${esc(MOC_HAN[m].ten)}</b>: ${esc(MOC_HAN[m].moTa)}.</li>`).join('')}</ul></li>
         <li>Mỗi tiêu chí cần các nhóm có trong minh chứng gợi ý của Thông tư 57 cho tiêu chí đó (xem khung "Hạn nộp" khi mở từng tiêu chí).</li>
+        <li><b>Tính chất tiêu chí</b>: tiêu chí có minh chứng gợi ý chủ yếu là văn bản (kế hoạch, tổ chức bộ máy, đội ngũ) là tiêu chí <b>đầu năm</b>; tiêu chí về tổ chức hoạt động, kết quả (ví dụ các tiêu chí 3.x, 4.x) là tiêu chí <b>cuối năm</b>, khi đó cả văn bản của tiêu chí cũng nộp chậm nhất ở mốc cuối năm.</li>
         <li><b>Hạn của tiêu chí</b> là mốc sớm nhất mà tiêu chí chưa có minh chứng thuộc nhóm đó. Nộp xong nhóm này thì hạn tự chuyển sang mốc kế tiếp.</li>
         <li>Không cần nhập hạn từng tiêu chí. ${qt ? 'Quản trị chỉ đổi ngày các mốc (nếu lịch của trường khác) rồi bấm Lưu.' : 'Quản trị có thể đổi ngày các mốc.'} Cột "Hạn riêng" chỉ dùng khi một tiêu chí cần hạn khác hẳn.</li>
         <li>Tích <b>Đã đủ</b> khi tiêu chí đã đủ minh chứng để tắt cảnh báo và email nhắc.</li>
