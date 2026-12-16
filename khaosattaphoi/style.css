@@ -479,3 +479,5 @@ body.tab-quyen .filters{display:none}
 
 /* Cố định khu vực tiêu đề, tab và bộ lọc khi cuộn */
 .topbar{position:sticky;top:0;z-index:30}
+.de-gio{display:flex;align-items:center;gap:6px}
+.de-gio select{flex:1;min-width:0}

@@ -65,6 +65,10 @@ function veDe() {
   ganSuKienDe();
 }
 
+/** Ô chọn giờ/phút dạng danh sách: chọn xong là tự đóng (ô nhập giờ của trình duyệt giữ hộp chọn mở) */
+const optSo = (n, chon) => '<option value="">--</option>' + Array.from({ length: n }, (_, i) => String(i).padStart(2, '0'))
+  .map(v => `<option ${v === chon ? 'selected' : ''}>${v}</option>`).join('');
+
 function formDe(x) {
   const d = DE.d, sua = !!x;
   x = x || { namHoc: $('namHoc').value, dot: d.dot[0], khoi: 'Tất cả', phut: 40 };
@@ -77,7 +81,9 @@ function formDe(x) {
       <label class="field"><span>Môn kiểm tra</span><input name="mon" list="deMonGoiY" maxlength="40" required value="${esc(x.mon || '')}" placeholder="Chọn hoặc gõ tên môn"></label>
       <label class="field"><span>Khối</span><select name="khoi">${opt(d.khoi, x.khoi, khoiTen)}</select></label>
       <label class="field"><span>Ngày kiểm tra</span><input type="date" name="ngay" required value="${esc(x.ngay || '')}"></label>
-      <label class="field"><span>Giờ làm bài</span><input type="time" name="gio" required value="${esc(x.gio || '')}"></label>
+      <div class="field"><span>Giờ làm bài</span><div class="de-gio">
+        <select name="gioH" required aria-label="Giờ">${optSo(24, (x.gio || '').slice(0, 2))}</select><b>:</b>
+        <select name="gioM" required aria-label="Phút">${optSo(60, (x.gio || '').slice(3, 5))}</select></div></div>
       <label class="field"><span>Thời gian làm bài (phút)</span><input type="number" name="phut" min="5" max="240" required value="${esc(x.phut)}"></label>
       <label class="field"><span>Đợt kiểm tra</span><select name="dot">${opt(d.dot, x.dot)}</select></label>
       <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(Object.keys(TEN_CHE_DO), x.cheDo || d.cheDoMacDinh || 'chidinh', v => TEN_CHE_DO[v])}</select></label>
@@ -145,7 +151,7 @@ async function guiDe(f, action) {
   const btn = f.querySelector('button[type=submit]'), cu = btn.innerHTML;
   const g = n => f.elements[n];
   const body = { idToken: AUTH.token, ma: f.dataset.ma, namHoc: g('namHoc').value, mon: g('mon').value.trim(), khoi: g('khoi').value,
-    ngay: g('ngay').value, gio: g('gio').value, phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
+    ngay: g('ngay').value, gio: g('gioH').value + ':' + g('gioM').value, phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
     xoaDapAn: !!(g('xoaDapAn') && g('xoaDapAn').checked) };
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Đang tải lên…'; f.dataset.dangGui = '1'; tai(true);
   try {
