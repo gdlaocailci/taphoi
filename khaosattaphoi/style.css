@@ -460,9 +460,11 @@ body.tab-quyen .filters{display:none}
 .de-luu-y{font-size:.85rem;margin:12px 0 0}
 .de-act{margin-top:12px;text-align:right}
 .de-chk{display:inline-flex;gap:6px;align-items:center;margin-left:6px;cursor:pointer}
-.de-tbl .de-gc{white-space:normal;max-width:220px}
+.de-tbl{font-size:.84rem}
+.de-tbl th,.de-tbl td{white-space:normal;padding:8px 8px;vertical-align:middle}
+.de-tbl .de-gc{max-width:160px}
 .de-tbl .de-mo{display:block;font-size:.74rem;margin-top:3px}
-.de-tbl .de-nut{white-space:nowrap}
+.de-tbl .de-nut{min-width:130px}
 .de-nut .btn{margin:2px}
 .de-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 .de-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;border-top:4px solid var(--green)}
