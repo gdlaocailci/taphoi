@@ -5,6 +5,27 @@
  * ===================================================================== */
 const QUYEN = { d: null, loc: '' };
 
+/* Giữ nội dung đang nhập (chưa lưu) khi giao diện được vẽ lại, ví dụ khi đổi tab. Xoá khi lưu xong. */
+const NHAP_KEY = 'ks_nhap_';
+function luuNhap(form, khoa) {
+  const d = {};
+  form.querySelectorAll('input[name],select[name],textarea[name]').forEach(i => {
+    if (i.type !== 'file') d[i.name] = i.type === 'checkbox' ? i.checked : i.value;
+  });
+  try { sessionStorage.setItem(NHAP_KEY + khoa, JSON.stringify(d)); } catch (e) { /* hết bộ nhớ tạm: bỏ qua */ }
+}
+function khoiPhucNhap(form, khoa) {
+  if (!form) return;
+  let d = {};
+  try { d = JSON.parse(sessionStorage.getItem(NHAP_KEY + khoa) || '{}'); } catch (e) { d = {}; }
+  form.querySelectorAll('input[name],select[name],textarea[name]').forEach(i => {
+    if (i.type === 'file' || d[i.name] === undefined) return;
+    if (i.type === 'checkbox') i.checked = !!d[i.name]; else i.value = d[i.name];
+  });
+  form.oninput = form.onchange = () => luuNhap(form, khoa);
+}
+function xoaNhap(khoa) { try { sessionStorage.removeItem(NHAP_KEY + khoa); } catch (e) { /* bỏ qua */ } }
+
 async function moQuyen(lamMoi) {
   if (QUYEN.d && !lamMoi) { veQuyen(); return; }
   $('quyenKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(4);
@@ -30,8 +51,8 @@ function veQuyen() {
   const the = (loai, tieuDe, moTa, ds, sl) => `<section class="q-card">
       <header><h3>${tieuDe} <span class="q-dem">${sl}</span></h3><p class="muted">${moTa}</p></header>
       <form class="q-them" data-loai="${loai}">
-        <input type="text" placeholder="Nhập email, nhiều email cách nhau bằng dấu phẩy" autocomplete="off" aria-label="Email ${tieuDe}">
-        <button class="btn primary small" type="submit">＋ Thêm</button>
+        <input type="text" name="email" placeholder="Nhập email, nhiều email cách nhau bằng dấu phẩy" autocomplete="off" aria-label="Email ${tieuDe}">
+        <button class="btn primary small" type="submit">💾 Lưu</button>
       </form>
       ${loai === 'gv' ? `<input class="q-tim" id="qTim" type="search" placeholder="🔎 Tìm email giáo viên" value="${esc(QUYEN.loc)}">` : ''}
       <ul class="q-list">${ds || '<li class="muted q-trong">Chưa có email nào.</li>'}</ul>
@@ -58,6 +79,7 @@ function veQuyen() {
     if (!confirm(`Xoá quyền ${ten} của ${b.dataset.email}?`)) return;
     guiQuyen('xoa', b.dataset.loai, [b.dataset.email], b);
   });
+  $('quyenKetQua').querySelectorAll('.q-them').forEach(f => khoiPhucNhap(f, 'q_' + f.dataset.loai));
   const tim = $('qTim');
   if (tim) tim.oninput = () => {
     QUYEN.loc = tim.value;
@@ -72,6 +94,7 @@ async function guiQuyen(thaoTac, loai, emails, btn) {
   try {
     const r = await api.post('capNhatQuyen', { idToken: AUTH.token, thaoTac, loai, emails });
     QUYEN.d = r;
+    if (thaoTac === 'them') xoaNhap('q_' + loai);
     veQuyen();
     const ten = loai === 'admin' ? 'quản trị' : 'giáo viên';
     if (!r.thayDoi) bao('Không có thay đổi (email đã có sẵn hoặc không có trong danh sách).', 'warn');
@@ -94,8 +117,8 @@ function veMon() {
     <header><h3>Môn khảo sát <span class="q-dem">${dang}/${ds.length} đang khảo sát</span></h3>
       <p class="muted">Tối đa ${d.toiDa} môn. Thứ tự dưới đây là thứ tự cột điểm trong DaTa.</p></header>
     <form class="q-them" id="monThem">
-      <input type="text" maxlength="40" placeholder="Tên môn mới, ví dụ: Tin học" autocomplete="off" aria-label="Tên môn mới" ${ds.length >= d.toiDa ? 'disabled' : ''}>
-      <button class="btn primary small" type="submit" ${ds.length >= d.toiDa ? 'disabled' : ''}>＋ Thêm môn</button>
+      <input type="text" name="ten" maxlength="40" placeholder="Tên môn mới, ví dụ: Tin học" autocomplete="off" aria-label="Tên môn mới" ${ds.length >= d.toiDa ? 'disabled' : ''}>
+      <button class="btn primary small" type="submit" ${ds.length >= d.toiDa ? 'disabled' : ''}>💾 Lưu môn</button>
     </form>
     <ul class="q-list mon-list">${ds.map((m, i) => `<li class="${m.ngung ? 'ngung' : ''}">
       <span class="q-av">${i + 1}</span>
@@ -111,6 +134,7 @@ function veMon() {
     if (!confirm(`Thêm môn "${ten}"?\nHệ thống sẽ ghi vào Danh_Muc cột F và chèn cột "${ten}" vào DaTa ngay sau môn cuối.`)) return;
     guiMon('them', ten, ev.target.querySelector('button'));
   };
+  khoiPhucNhap($('monThem'), 'mon');
   $('monKetQua').querySelectorAll('.mon-bt').forEach(b => b.onclick = () => {
     const ten = b.dataset.ten, tt = b.dataset.tt;
     const hoi = { ngung: `Ngừng khảo sát môn "${ten}"?\nDữ liệu cũ vẫn giữ nguyên để thống kê.`, molai: `Mở lại khảo sát môn "${ten}"?`,
@@ -123,6 +147,7 @@ async function guiMon(thaoTac, ten, btn) {
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
   try {
     QUYEN.mon = await api.post('capNhatMon', { idToken: AUTH.token, thaoTac, ten });
+    if (thaoTac === 'them') xoaNhap('mon');
     veMon();
     const viec = { them: 'Đã thêm môn', ngung: 'Đã ngừng khảo sát môn', molai: 'Đã mở lại khảo sát môn', xoa: 'Đã xoá môn' }[thaoTac];
     bao(`${viec} "${ten}". Tải lại trang (F5) để các màn hình khác cập nhật.`);

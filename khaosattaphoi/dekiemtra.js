@@ -87,7 +87,8 @@ function formDe(x) {
         ${sua && x.tenDapAn ? `<small class="muted">Đang có: ${esc(x.tenDapAn)} · <label class="de-chk"><input type="checkbox" name="xoaDapAn"> Bỏ đáp án</label></small>` : ''}</label>
     </div>
     <p class="muted de-luu-y">Nút Tải đề hiện từ 30 phút trước giờ làm bài đến hết ngày kiểm tra; đáp án hiện sau giờ làm bài 50 phút.</p>
-    <div class="de-act"><button class="btn primary" type="submit">${sua ? '💾 Lưu thay đổi' : '➕ Thêm'}</button></div>
+    <div class="de-act"><button class="btn primary" type="submit">${sua ? '💾 Lưu thay đổi' : '💾 Lưu đề'}</button>
+      ${sua ? '' : '<span class="muted de-chua-luu">Nội dung đang nhập được giữ lại khi đổi tab. Bấm Lưu đề để ghi vào hệ thống.</span>'}</div>
     <datalist id="deMonGoiY">${mon.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
   </form>`;
 }
@@ -125,7 +126,8 @@ function theDe(x) {
 
 function ganSuKienDe() {
   const box = $('deKetQua');
-  const f = $('deForm'); if (f) f.onsubmit = ev => { ev.preventDefault(); guiDe(f, 'themDeKiemTra'); };
+  const f = $('deForm');
+  if (f) { f.onsubmit = ev => { ev.preventDefault(); guiDe(f, 'themDeKiemTra'); }; khoiPhucNhap(f, 'de'); }
   box.querySelectorAll('input[name=deCheDo]').forEach(r => r.onchange = () => doiCheDoDe(r.value));
   box.querySelectorAll('[data-tai]').forEach(b => b.onclick = () => taiDe(b.dataset.tai, b.dataset.loai, b));
   box.querySelectorAll('[data-sua]').forEach(b => b.onclick = () => moSuaDe(b.dataset.sua));
@@ -165,6 +167,7 @@ async function guiDe(f, action) {
     DE.d = r;
     $('hopThoai').hidden = true;
     veDe();
+    if (action === 'themDeKiemTra') xoaNhap('de');
     bao(action === 'themDeKiemTra' ? `Đã thêm đề ${body.mon} – ${khoiTen(body.khoi)}.` : 'Đã lưu thay đổi.');
   } catch (e) {
     bao(e.message, 'err'); xuLyLoiQuyen(e.message);
