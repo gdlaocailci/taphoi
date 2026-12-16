@@ -3872,7 +3872,8 @@ window.laySoPPCTTruocDongSDB = function(tr) {
 // Đánh số lại Tiết PPCT (và tên bài theo PPCT) cho các tiết cùng môn phía sau dòng mốc trong tuần đang mở.
 // soMoc = số PPCT của tiết thường gần nhất tính tới dòng mốc. Tiết KT không chiếm số;
 // tiết đã ký hoặc không có quyền sửa giữ nguyên số, các tiết sau nối tiếp từ số đó.
-window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi) {
+// gomTietGvKhac = true (đặt/bỏ KT): tiết chưa ký của GV khác dạy cùng môn cũng được lùi số.
+window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi, gomTietGvKhac) {
     if (!trMoc) return 0;
     let monChuan = chuanMonPPCTSDB(monGoc || window.layMonCuaDongSDB(trMoc));
     let tbody = trMoc.closest('tbody');
@@ -3891,7 +3892,7 @@ window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi) {
         let inpTietSau = trSau.querySelector('td[data-loai="tiet"] input');
         let giaTriSau = docTietPPCTCuaDongSDB(trSau);
         if (window.laTietKiemTraSDB(giaTriSau)) continue;
-        if (!inpTietSau || inpTietSau.disabled || window.dongDaKyTenSDB(trSau)) {
+        if (!inpTietSau || (inpTietSau.disabled && !gomTietGvKhac) || window.dongDaKyTenSDB(trSau)) {
             dem = parseInt(giaTriSau, 10) || (dem + 1); // Giữ nguyên số đã có và nối tiếp từ đó (tránh trùng số)
             continue;
         }
@@ -3904,7 +3905,7 @@ window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi) {
             daDoiDongSau = true;
         }
         let taTenBaiSau = trSau.querySelector('td[data-loai="tenBai"] textarea');
-        if (taTenBaiSau && !taTenBaiSau.disabled) {
+        if (taTenBaiSau && (!taTenBaiSau.disabled || gomTietGvKhac)) {
             let baiDayMoi = timTenBaiChuanSDB(khoi, monSau, dem);
             if (baiDayMoi !== '' && taTenBaiSau.value !== baiDayMoi) {
                 taTenBaiSau.value = baiDayMoi;
@@ -3962,7 +3963,7 @@ function chonTietKiemTraSDB(event) {
     coThayDoiChuaLuu_SDB = true;
     danhDauDongThayDoi(tr);
     if (typeof window.capNhatMauChuDongDaKy === 'function') window.capNhatMauChuDongDaKy(tr);
-    window.danhLaiSoPPCTSauDongSDB(tr, soMoc, mon, khoi);
+    window.danhLaiSoPPCTSauDongSDB(tr, soMoc, mon, khoi, true);
     if (typeof capNhatThongKeSDBTrenLuoi === 'function') capNhatThongKeSDBTrenLuoi();
     dongKhungTruotPPCT();
 }
