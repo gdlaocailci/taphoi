@@ -464,8 +464,8 @@ body.tab-quyen .filters{display:none}
 .de-tbl th,.de-tbl td{white-space:normal;padding:8px 8px;vertical-align:middle}
 .de-tbl .de-gc{max-width:160px}
 .de-tbl .de-mo{display:block;font-size:.74rem;margin-top:3px}
-.de-tbl .de-nut{min-width:130px}
-.de-nut .btn{margin:2px}
+.de-tbl .de-nut{white-space:nowrap;width:1%}
+.de-nut .btn{margin:2px 1px;padding:6px 10px;font-size:.82rem}
 .de-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 .de-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;border-top:4px solid var(--green)}
 .de-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
