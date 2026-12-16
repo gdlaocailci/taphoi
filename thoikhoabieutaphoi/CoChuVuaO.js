@@ -32,6 +32,34 @@
             && el.closest && el.closest('#vungHienThiDuLieu');
     }
 
+    // Ô có thuộc tính list (datalist): Chrome/Edge chừa chỗ bên phải cho mũi tên chọn (~20px)
+    // dù không hiện. Đo 1 lần độ hụt thật bằng ô thử ẩn, không đoán con số cố định.
+    var hutList = null;
+    function doHutList(mau) {
+        if (hutList !== null) return hutList;
+        hutList = 0;
+        try {
+            var k = document.createElement('input');
+            k.type = 'text';
+            k.setAttribute('list', mau.getAttribute('list'));
+            k.className = mau.className;
+            k.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:200px;padding:0;border:0;font-family:' + getComputedStyle(mau).fontFamily;
+            k.value = 'MMMMMMMMMM';
+            document.body.appendChild(k);
+            var thap = 4, cao = 40;
+            for (var i = 0; i < 12; i++) { // tìm cỡ chữ lớn nhất không tràn
+                var giua = (thap + cao) / 2;
+                k.style.setProperty('font-size', giua + 'px', 'important');
+                if (k.scrollWidth <= k.clientWidth) thap = giua; else cao = giua;
+            }
+            var cs = getComputedStyle(k);
+            ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + thap + 'px ' + cs.fontFamily;
+            hutList = Math.max(0, Math.ceil(k.clientWidth - ctx.measureText(k.value).width));
+            k.remove();
+        } catch (e) { hutList = 0; }
+        return hutList;
+    }
+
     function chuHienThi(el) {
         var v = String(el.value || '').trim();
         return v || String(el.placeholder || '').trim();
@@ -48,7 +76,8 @@
             if (!rong) return null; // bảng đang ẩn: để lần sau
             var cs = getComputedStyle(el);
             var coGoc = parseFloat(cs.fontSize) || 16;
-            var vungChu = rong - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - DU_PHONG;
+            var vungChu = rong - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - DU_PHONG
+                - (el.hasAttribute('list') ? doHutList(el) : 0);
             var chu = chuHienThi(el);
             if (!chu || chu === '--' || chu === '---' || vungChu <= 0) return { el: el, co: 0, du: true, khoa: chu + '|' + rong };
             ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + coGoc + 'px ' + cs.fontFamily;
