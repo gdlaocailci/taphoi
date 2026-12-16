@@ -86,9 +86,11 @@ function formDe(x) {
       <label class="field"><span>Môn kiểm tra</span><input name="mon" list="deMonGoiY" maxlength="40" required value="${esc(x.mon || '')}" placeholder="Chọn hoặc gõ tên môn"></label>
       <label class="field"><span>Khối</span><select name="khoi">${opt(d.khoi, x.khoi, khoiTen)}</select></label>
       <label class="field"><span>Ngày kiểm tra</span><input type="date" name="ngay" required value="${esc(x.ngay || '')}"></label>
-      <div class="field"><span>Giờ làm bài</span>${chonGio('gio', x.gio)}</div>
-      <div class="field"><span>Giờ mở đề (hiện nút Tải đề)</span>${chonGio('gioMo', x.gio && x.gioMoDe > x.gio ? '00:00' : x.gioMoDe)}</div>
-      <label class="field"><span>Thời gian làm bài (phút)</span><input type="number" name="phut" min="5" max="240" required value="${esc(x.phut)}"></label>
+      <div class="de-hang-gio">
+        <div class="field"><span>Giờ làm bài</span>${chonGio('gio', x.gio)}</div>
+        <div class="field"><span>Giờ mở đề (hiện nút Tải đề)</span>${chonGio('gioMo', x.gio && x.gioMoDe > x.gio ? '00:00' : x.gioMoDe)}</div>
+        <label class="field"><span>Thời gian làm bài (phút)</span><input type="number" name="phut" min="5" max="240" required value="${esc(x.phut)}"></label>
+      </div>
       <label class="field"><span>Đợt kiểm tra</span><select name="dot">${opt(d.dot, x.dot)}</select></label>
       <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(Object.keys(TEN_CHE_DO), x.cheDo || d.cheDoMacDinh || 'chidinh', v => TEN_CHE_DO[v])}</select></label>
       <label class="field grow"><span>Ghi chú</span><input name="ghiChu" maxlength="300" value="${esc(x.ghiChu || '')}" placeholder="Ví dụ: Đề chẵn"></label>
