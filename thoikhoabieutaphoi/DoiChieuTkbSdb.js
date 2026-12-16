@@ -982,7 +982,10 @@
 
                     let tietPpctKyVong = '';
                     let tenBaiKyVong = '';
-                    if (monTKB !== '') {
+                    let laTietKTCungMon = monTKB !== '' && chuanHoaChuoi(monTKB) === chuanHoaChuoi(monSDB) && window.laTietKiemTraSDB(tietPpctSDB);
+                    if (laTietKTCungMon) {
+                        tietPpctKyVong = 'KT'; // Tiết kiểm tra GV đã đặt: không chiếm số PPCT, không đòi tên bài theo PPCT
+                    } else if (monTKB !== '') {
                         let mNorm = chuanHoaMonHoc(monTKB);
                         demMonTrongTuanTKB[mNorm] = (demMonTrongTuanTKB[mNorm] || 0) + 1;
                         tietPpctKyVong = String((boDemPPCT[mNorm] || 0) + demMonTrongTuanTKB[mNorm]);
@@ -1329,9 +1332,23 @@
             let gvTKB = tkbItem ? String(tkbItem['Mã GV'] || '').trim() : '';
             let ngayTKB = tkbItem ? String(tkbItem['Ngày'] || '').trim() : '';
 
+            let idxSDB = -1;
+            if (typeof duLieuTKBGopDaMap !== 'undefined') {
+                idxSDB = duLieuTKBGopDaMap.findIndex(d =>
+                    parseInt(String(d['Tuần'] || '').replace(/\D/g, ''), 10) === tuanSo &&
+                    String(d['Mã Lớp'] || '').trim().toUpperCase() === lopUpper &&
+                    chuanHoaThu(d['Thứ']) === thu &&
+                    chuanHoaBuoi(d['Buổi']) === buoiNorm &&
+                    String(d['Tiết'] || '').trim() === tiet
+                );
+            }
+
             let tietPpctChuan = '';
             let tenBaiChuan = '';
-            if (monTKB !== '') {
+            let dongSdbSlot = idxSDB !== -1 ? duLieuTKBGopDaMap[idxSDB] : null;
+            if (monTKB !== '' && dongSdbSlot && chuanHoaChuoi(dongSdbSlot['Môn Học']) === chuanHoaChuoi(monTKB) && window.laTietKiemTraSDB(dongSdbSlot['TietPPCT_Thuc'])) {
+                tietPpctChuan = 'KT'; // Giữ tiết kiểm tra GV đã đặt, không chiếm số PPCT
+            } else if (monTKB !== '') {
                 let mNorm = chuanHoaMonHoc(monTKB);
                 demMonTrongTuan[mNorm] = (demMonTrongTuan[mNorm] || 0) + 1;
                 tietPpctChuan = String((boDemPPCT[mNorm] || 0) + demMonTrongTuan[mNorm]);
@@ -1350,17 +1367,6 @@
                 tenBai: tenBaiChuan,
                 daSua: false
             };
-
-            let idxSDB = -1;
-            if (typeof duLieuTKBGopDaMap !== 'undefined') {
-                idxSDB = duLieuTKBGopDaMap.findIndex(d =>
-                    parseInt(String(d['Tuần'] || '').replace(/\D/g, ''), 10) === tuanSo &&
-                    String(d['Mã Lớp'] || '').trim().toUpperCase() === lopUpper &&
-                    chuanHoaThu(d['Thứ']) === thu &&
-                    chuanHoaBuoi(d['Buổi']) === buoiNorm &&
-                    String(d['Tiết'] || '').trim() === tiet
-                );
-            }
 
             if (idxSDB !== -1) {
                 let sdbObj = duLieuTKBGopDaMap[idxSDB];

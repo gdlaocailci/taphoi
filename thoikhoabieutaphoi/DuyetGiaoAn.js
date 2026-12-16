@@ -3270,14 +3270,15 @@ window.taoBangChuanDuyetGiaoAnGA = function(ga) {
                 : {};
             demTrongTuan[lop] = {};
         }
-        demTrongTuan[lop][monPPCT] = (demTrongTuan[lop][monPPCT] || 0) + 1;
 
         // Ưu tiên đối chiếu SĐB (cùng slot & cùng môn) -> nếu chưa có mới tính tự động từ PPCT
         let sdbItem = mapSdbTheoSlot[`${lop}_${item.tlKey}`];
         let monSdbNorm = sdbItem ? chuanMonSoKhopGA(sdbItem['Môn Học']) : '';
         let khopMonSdb = !!sdbItem && (monSdbNorm === chuanMonSoKhopGA(item.mon));
+        let laTietKT = khopMonSdb && typeof window.laTietKiemTraSDB === 'function' && window.laTietKiemTraSDB(sdbItem['TietPPCT_Thuc']);
+        if (!laTietKT) demTrongTuan[lop][monPPCT] = (demTrongTuan[lop][monPPCT] || 0) + 1; // Tiết KT không chiếm số PPCT
 
-        let tietSdb = (khopMonSdb && sdbItem['TietPPCT_Thuc']) ? soTietDauGA(sdbItem['TietPPCT_Thuc']) : '';
+        let tietSdb = laTietKT ? 'KT' : ((khopMonSdb && sdbItem['TietPPCT_Thuc']) ? soTietDauGA(sdbItem['TietPPCT_Thuc']) : '');
         let tietTuDongPpct = String((boDemTheoLop[lop][monPPCT] || 0) + demTrongTuan[lop][monPPCT]);
         let tietPpctChuan = tietSdb || tietTuDongPpct;
 
