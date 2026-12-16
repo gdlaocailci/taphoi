@@ -480,3 +480,6 @@ body.tab-quyen .filters{display:none}
 .de-trong{margin-top:6px}
 .de-trong small{display:block;margin-top:6px;font-weight:400}
 .de-chua-luu{margin-left:12px;font-size:.85rem}
+
+/* Cố định khu vực tiêu đề, tab và bộ lọc khi cuộn */
+.topbar{position:sticky;top:0;z-index:30}
