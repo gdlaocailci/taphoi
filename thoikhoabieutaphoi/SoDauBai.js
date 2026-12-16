@@ -4598,7 +4598,7 @@ function veGiaoDienKhungTruot(theInputTiet, khoi, mon, tietTrungTam, tietBatDau,
     let laKTHienTai = window.laTietKiemTraSDB(theInputTiet.value);
     htmlDanhSach += `<li class="p-2 cursor-pointer border-b border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold" 
                          onclick="chonTietKiemTraSDB(event)">
-                         ${laKTHienTai ? '↺ Bỏ tiết kiểm tra, trả về tiết PPCT' : 'KT – Đặt là tiết kiểm tra (không tính số PPCT)'}
+                         ${laKTHienTai ? '↺ Bỏ tiết kiểm tra, trả về tiết PPCT' : 'KT – Đặt là tiết kiểm tra'}
                      </li>`;
     
     if (tietBatDau > 1) {
