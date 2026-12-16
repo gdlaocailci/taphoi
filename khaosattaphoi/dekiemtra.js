@@ -93,8 +93,8 @@ function formDe(x) {
   </form>`;
 }
 
-function cheDoDe(cheDo) {
-  const r = (v, nhan, moTa) => `<label class="de-mode ${cheDo === v ? 'on' : ''}"><input type="radio" name="deCheDo" value="${v}" ${cheDo === v ? 'checked' : ''}>
+function cheDoDe(cheDo, ten = 'deCheDo') {
+  const r = (v, nhan, moTa) => `<label class="de-mode ${cheDo === v ? 'on' : ''}"><input type="radio" name="${ten}" value="${v}" ${cheDo === v ? 'checked' : ''}>
     <span><b>${nhan}</b><small>${moTa}</small></span></label>`;
   return `<section class="q-card de-modes"><header><h3>🔑 Hình thức tải đề</h3><p class="muted">Áp dụng cho người không phải quản trị, trong khung giờ mở đề.</p></header>
     <div class="de-mode-list">${r('dangnhap', 'Chỉ người có quyền', 'Phải đăng nhập Google bằng email quản trị hoặc giáo viên đã được cấp quyền. Biết được ai đã tải đề.')}
@@ -179,10 +179,12 @@ function timDe(ma) { return DE.d.ds.concat(DE.d.cuaToi || []).find(x => x.ma ===
 
 function moSuaDe(ma) {
   const x = timDe(ma); if (!x) return;
-  $('hopNoiDung').innerHTML = formDe(x);
+  const qt = DE.d.vaiTro === 'admin';
+  $('hopNoiDung').innerHTML = formDe(x) + (qt ? cheDoDe(DE.d.cheDo, 'deCheDoSua') : '');
   $('hopThoai').hidden = false;
   const f = $('deFormSua');
   f.onsubmit = ev => { ev.preventDefault(); guiDe(f, 'suaDeKiemTra'); };
+  $('hopNoiDung').querySelectorAll('input[name=deCheDoSua]').forEach(r => r.onchange = () => doiCheDoDe(r.value));
 }
 
 async function xoaDe(ma, btn) {
