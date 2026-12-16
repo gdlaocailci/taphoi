@@ -65,6 +65,11 @@ function veDe() {
   ganSuKienDe();
 }
 
+/** Hai ô chọn giờ và phút tên <ten>H, <ten>M; <gio> dạng 'HH:mm' hoặc rỗng */
+const chonGio = (ten, gio = '') => `<div class="de-gio">
+  <select name="${ten}H" required aria-label="Giờ">${optSo(24, (gio || '').slice(0, 2))}</select><b>:</b>
+  <select name="${ten}M" required aria-label="Phút">${optSo(60, (gio || '').slice(3, 5))}</select></div>`;
+const docGio = (g, ten) => g(ten + 'H').value + ':' + g(ten + 'M').value;
 /** Ô chọn giờ/phút dạng danh sách: chọn xong là tự đóng (ô nhập giờ của trình duyệt giữ hộp chọn mở) */
 const optSo = (n, chon) => '<option value="">--</option>' + Array.from({ length: n }, (_, i) => String(i).padStart(2, '0'))
   .map(v => `<option ${v === chon ? 'selected' : ''}>${v}</option>`).join('');
@@ -81,9 +86,8 @@ function formDe(x) {
       <label class="field"><span>Môn kiểm tra</span><input name="mon" list="deMonGoiY" maxlength="40" required value="${esc(x.mon || '')}" placeholder="Chọn hoặc gõ tên môn"></label>
       <label class="field"><span>Khối</span><select name="khoi">${opt(d.khoi, x.khoi, khoiTen)}</select></label>
       <label class="field"><span>Ngày kiểm tra</span><input type="date" name="ngay" required value="${esc(x.ngay || '')}"></label>
-      <div class="field"><span>Giờ làm bài</span><div class="de-gio">
-        <select name="gioH" required aria-label="Giờ">${optSo(24, (x.gio || '').slice(0, 2))}</select><b>:</b>
-        <select name="gioM" required aria-label="Phút">${optSo(60, (x.gio || '').slice(3, 5))}</select></div></div>
+      <div class="field"><span>Giờ làm bài</span>${chonGio('gio', x.gio)}</div>
+      <div class="field"><span>Giờ mở đề (hiện nút Tải đề)</span>${chonGio('gioMo', x.gio && x.gioMoDe > x.gio ? '00:00' : x.gioMoDe)}</div>
       <label class="field"><span>Thời gian làm bài (phút)</span><input type="number" name="phut" min="5" max="240" required value="${esc(x.phut)}"></label>
       <label class="field"><span>Đợt kiểm tra</span><select name="dot">${opt(d.dot, x.dot)}</select></label>
       <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(Object.keys(TEN_CHE_DO), x.cheDo || d.cheDoMacDinh || 'chidinh', v => TEN_CHE_DO[v])}</select></label>
@@ -93,7 +97,7 @@ function formDe(x) {
       <label class="field grow"><span>Tệp đáp án (không bắt buộc)</span><input type="file" name="dapAn" accept=".pdf,.doc,.docx">
         ${sua && x.tenDapAn ? `<small class="muted">Đang có: ${esc(x.tenDapAn)} · <label class="de-chk"><input type="checkbox" name="xoaDapAn"> Bỏ đáp án</label></small>` : ''}</label>
     </div>
-    <p class="muted de-luu-y">Hình thức tải đề áp dụng riêng cho đề này. Nút Tải đề hiện từ 30 phút trước giờ làm bài đến hết ngày kiểm tra; đáp án hiện sau giờ làm bài 50 phút.</p>
+    <p class="muted de-luu-y">Nút Tải đề hiện từ giờ mở đề đến hết ngày kiểm tra; đáp án hiện sau giờ làm bài 50 phút. Hình thức tải đề áp dụng riêng cho đề này.</p>
     <div class="de-act"><button class="btn primary" type="submit">${sua ? '💾 Lưu thay đổi' : '💾 Lưu đề'}</button>
       ${sua ? '' : '<span class="muted de-chua-luu">Nội dung đang nhập được giữ lại khi đổi tab. Bấm Lưu đề để ghi vào hệ thống.</span>'}</div>
     <datalist id="deMonGoiY">${mon.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
@@ -151,7 +155,7 @@ async function guiDe(f, action) {
   const btn = f.querySelector('button[type=submit]'), cu = btn.innerHTML;
   const g = n => f.elements[n];
   const body = { idToken: AUTH.token, ma: f.dataset.ma, namHoc: g('namHoc').value, mon: g('mon').value.trim(), khoi: g('khoi').value,
-    ngay: g('ngay').value, gio: g('gioH').value + ':' + g('gioM').value, phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
+    ngay: g('ngay').value, gio: docGio(g, 'gio'), gioMo: docGio(g, 'gioMo'), phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
     xoaDapAn: !!(g('xoaDapAn') && g('xoaDapAn').checked) };
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Đang tải lên…'; f.dataset.dangGui = '1'; tai(true);
   try {
