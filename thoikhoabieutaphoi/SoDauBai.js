@@ -2351,7 +2351,7 @@ function thucThiDongBoTkbVaoSoDauBai() {
     tkbTuanNay.forEach(dong => {
         let mon = String(dong['Môn Học']).trim();
         if (mon !== '') {
-            if (!dong.DaDongBoTKB && window.laTietKiemTraSDB(dong['TietPPCT_Thuc'])) return; // Tiết KT giữ nguyên, không chiếm số
+            if (window.laTietKiemTraSDB(dong['TietPPCT_Thuc'])) return; // Tiết KT giữ nguyên, không chiếm số
             let monPPCT = mon.replace(/[0-9\(\)]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
             demTietMonTrongTuan[monPPCT] = (demTietMonTrongTuan[monPPCT] || 0) + 1;
             let tietPPCTChuan = (boDemTietPPCT[monPPCT] || 0) + demTietMonTrongTuan[monPPCT];
@@ -2663,7 +2663,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                 soTietDaLuu++;
             }
 
-            let laTietKT = !dong.DaDongBoTKB && window.laTietKiemTraSDB(dong['TietPPCT_Thuc']);
+            let laTietKT = window.laTietKiemTraSDB(dong['TietPPCT_Thuc']);
             if (!laTietKT) demTietMonTrongTuan[monPPCT] = (demTietMonTrongTuan[monPPCT] || 0) + 1;
             let tietPPCTChuan = (boDemTietPPCT[monPPCT] || 0) + demTietMonTrongTuan[monPPCT];
 
@@ -4873,7 +4873,7 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
         let mon = String(dong['Môn Học']).trim();
         if (mon !== '') {
             let monPPCT = mon.replace(/[0-9\(\)]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
-            let laTietKT = !dong.DaDongBoTKB && window.laTietKiemTraSDB(dong['TietPPCT_Thuc']);
+            let laTietKT = window.laTietKiemTraSDB(dong['TietPPCT_Thuc']);
             if (!laTietKT) demTietMonTrongTuan[monPPCT] = (demTietMonTrongTuan[monPPCT] || 0) + 1;
             let tietPPCTChuan = (boDemTietPPCT[monPPCT] || 0) + demTietMonTrongTuan[monPPCT];
 
