@@ -460,12 +460,6 @@ body.tab-quyen .filters{display:none}
 .de-luu-y{font-size:.85rem;margin:12px 0 0}
 .de-act{margin-top:12px;text-align:right}
 .de-chk{display:inline-flex;gap:6px;align-items:center;margin-left:6px;cursor:pointer}
-.de-modes{margin-bottom:18px}
-.de-mode-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}
-.de-mode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
-.de-mode.on{border-color:var(--blue);background:#eff6ff}
-.de-mode span{display:flex;flex-direction:column;gap:3px}
-.de-mode small{color:var(--muted)}
 .de-tbl .de-gc{white-space:normal;max-width:220px}
 .de-tbl .de-mo{display:block;font-size:.74rem;margin-top:3px}
 .de-tbl .de-nut{white-space:nowrap}
