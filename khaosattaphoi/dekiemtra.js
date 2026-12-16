@@ -12,7 +12,7 @@ const DE_MON_GOI_Y = ['Toán', 'Tiếng Việt', 'Tiếng Anh', 'Khoa học', 'L
 const DE_TOI_DA_MB = 10;
 const TEN_TRANG_THAI_DE = { chuamo: ['Chưa mở', 'gray'], dangmo: ['Đang mở', 'green'], dadong: ['Đã đóng', 'amber'] };
 const ngayVN = iso => iso ? iso.split('-').reverse().join('/') : '';
-const TEN_CHE_DO = { dangnhap: 'Chỉ người có quyền (đăng nhập)', congkhai: 'Mọi người mở web (không cần đăng nhập)' };
+const TEN_CHE_DO = { chidinh: 'Người được chỉ định nhập điểm', email: 'Người đăng nhập bằng email', congkhai: 'Bất kỳ ai truy cập web' };
 const khoiTen = k => k === 'Tất cả' ? 'Tất cả các khối' : 'Khối ' + k;
 
 async function moDe(lamMoi) {
@@ -80,7 +80,7 @@ function formDe(x) {
       <label class="field"><span>Giờ làm bài</span><input type="time" name="gio" required value="${esc(x.gio || '')}"></label>
       <label class="field"><span>Thời gian làm bài (phút)</span><input type="number" name="phut" min="5" max="240" required value="${esc(x.phut)}"></label>
       <label class="field"><span>Đợt kiểm tra</span><select name="dot">${opt(d.dot, x.dot)}</select></label>
-      <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(['dangnhap', 'congkhai'], x.cheDo || d.cheDoMacDinh || 'dangnhap', v => TEN_CHE_DO[v])}</select></label>
+      <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(Object.keys(TEN_CHE_DO), x.cheDo || d.cheDoMacDinh || 'chidinh', v => TEN_CHE_DO[v])}</select></label>
       <label class="field grow"><span>Ghi chú</span><input name="ghiChu" maxlength="300" value="${esc(x.ghiChu || '')}" placeholder="Ví dụ: Đề chẵn"></label>
       <label class="field grow"><span>Tệp đề${sua ? ' (chọn nếu muốn thay)' : ''}</span><input type="file" name="de" accept=".pdf,.doc,.docx" ${sua ? '' : 'required'}>
         ${sua && x.tenDe ? `<small class="muted">Đang có: ${esc(x.tenDe)}</small>` : ''}</label>
@@ -101,7 +101,7 @@ function bangDe(ds, qt) {
     ${ds.map(x => {
       const [tt, mau] = TEN_TRANG_THAI_DE[x.trangThai];
       return `<tr><td><b>${esc(x.mon)}</b></td><td>${esc(x.khoi)}</td><td>${ngayVN(x.ngay)}</td><td>${esc(x.gio)}</td><td>${x.phut} phút</td>
-        <td>${esc(x.dot)}</td><td>${x.cheDo === 'congkhai' ? 'Mọi người mở web' : 'Chỉ người có quyền'}</td><td class="de-gc">${esc(x.ghiChu)}</td>${qt ? `<td>${esc(x.nguoi)}</td>` : ''}
+        <td>${esc(x.dot)}</td><td>${esc(TEN_CHE_DO[x.cheDo] || '')}</td><td class="de-gc">${esc(x.ghiChu)}</td>${qt ? `<td>${esc(x.nguoi)}</td>` : ''}
         <td><span class="badge ${mau}">${tt}</span><small class="muted de-mo">Mở đề ${x.gioMoDe}${x.coDapAn ? ' · đáp án ' + x.gioMoDapAn : ''}</small></td>
         <td class="de-nut">${x.taiDe ? nutTai(x.ma, 'de') : ''}${x.taiDapAn ? nutTai(x.ma, 'dapan') : ''}
           ${x.suaXoa ? `<button class="btn ghost small" data-sua="${esc(x.ma)}">✎ Sửa</button><button class="btn ghost small de-xoa" data-xoa="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`;
