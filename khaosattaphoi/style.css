@@ -456,8 +456,10 @@ body.tab-quyen .filters{display:none}
 .de-form header h3,.de-form h3{margin:0 0 4px}
 .de-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
 .de-fields .field.grow{grid-column:span 2}
-.de-hang-gio{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 110px;gap:12px}
-@media(max-width:560px){.de-hang-gio{grid-template-columns:1fr 1fr}}
+.de-hang{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1.4fr 1.2fr 1.3fr 1.5fr 1.5fr .6fr;gap:8px}
+.de-hang .field{min-width:0}
+.de-hang input,.de-hang select{padding:8px 6px;font-size:.88rem;width:100%}
+@media(max-width:900px){.de-hang{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 .de-fields input[type=file]{padding:8px;font-size:.85rem}
 .de-luu-y{font-size:.85rem;margin:12px 0 0}
 .de-act{margin-top:12px;text-align:right}
@@ -481,5 +483,5 @@ body.tab-quyen .filters{display:none}
 
 /* Cố định khu vực tiêu đề, tab và bộ lọc khi cuộn */
 .topbar{position:sticky;top:0;z-index:30}
-.de-gio{display:flex;align-items:center;gap:6px}
+.de-gio{display:flex;align-items:center;gap:3px}
 .de-gio select{flex:1;min-width:0}
