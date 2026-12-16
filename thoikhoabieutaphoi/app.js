@@ -4866,6 +4866,9 @@ async function dongBoDuLieuNgamToanCuc() {
             return;
         }
 
+        // Sổ đầu bài đã tự tải ngầm riêng (SoDauBai.js); không bật thông báo "Đang đồng bộ" khi không có việc gì để chạy
+        if (typeof thucThiLamMoiNgam !== 'function') return;
+
         hienThiThongBaoTaiNgam(true);
         try {
             if (typeof thucThiLamMoiNgam === 'function') await thucThiLamMoiNgam();
