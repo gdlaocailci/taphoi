@@ -36,6 +36,14 @@ function chuyenTab(tab) {
   if (tab === 'tabDe') { $('tkFilters').innerHTML = ''; moDe(true); return; }
   moThongKe();
 }
+/** Làm mới dữ liệu của tab đang xem mà không tải lại trang (giữ nguyên phiên đăng nhập). */
+$('btnTaiLai').onclick = () => {
+  const t = TK.tab;
+  if (t === 'tabKhaoSat') taiBanDo();
+  else if (t === 'tabQuyen') moQuyen(true);
+  else if (t === 'tabDe') moDe(true);
+  else moThongKe(true);
+};
 $('namHoc').addEventListener('change', () => {
   if (TK.tab === 'tabDe') moDe(true);
   else if (!['tabKhaoSat', 'tabQuyen'].includes(TK.tab)) moThongKe();
