@@ -33,9 +33,13 @@ function chuyenTab(tab) {
   document.body.classList.toggle('entry', ks && !$('nhap').hidden);
   if (ks) { $('tkFilters').innerHTML = ''; return; }
   if (tab === 'tabQuyen') { $('tkFilters').innerHTML = ''; moQuyen(); return; }
+  if (tab === 'tabDe') { $('tkFilters').innerHTML = ''; moDe(true); return; }
   moThongKe();
 }
-$('namHoc').addEventListener('change', () => { if (!['tabKhaoSat', 'tabQuyen'].includes(TK.tab)) moThongKe(); });
+$('namHoc').addEventListener('change', () => {
+  if (TK.tab === 'tabDe') moDe(true);
+  else if (!['tabKhaoSat', 'tabQuyen'].includes(TK.tab)) moThongKe();
+});
 
 /* ---------- Tải dữ liệu (một lần mỗi năm học) ---------- */
 async function moThongKe(lamMoi) {
