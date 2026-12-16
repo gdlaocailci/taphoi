@@ -36,7 +36,8 @@ function henLamMoiDe() {
   clearInterval(DE.hen);
   DE.hen = setInterval(() => {
     if (TK.tab !== 'tabDe') { clearInterval(DE.hen); return; }
-    if (document.hidden || !$('hopThoai').hidden || $('deForm')?.dataset.dangGui) return;
+    // Không vẽ lại khi đang nhập dở form hoặc đang mở hộp sửa, để không mất nội dung đã gõ
+    if (document.hidden || !$('hopThoai').hidden || $('deForm') || $('deFormSua')) return;
     moDe(true);
   }, 60000);
 }
