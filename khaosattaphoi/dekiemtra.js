@@ -12,6 +12,7 @@ const DE_MON_GOI_Y = ['Toán', 'Tiếng Việt', 'Tiếng Anh', 'Khoa học', 'L
 const DE_TOI_DA_MB = 10;
 const TEN_TRANG_THAI_DE = { chuamo: ['Chưa mở', 'gray'], dangmo: ['Đang mở', 'green'], dadong: ['Đã đóng', 'amber'] };
 const ngayVN = iso => iso ? iso.split('-').reverse().join('/') : '';
+const TEN_CHE_DO = { dangnhap: 'Chỉ người có quyền (đăng nhập)', congkhai: 'Mọi người mở web (không cần đăng nhập)' };
 const khoiTen = k => k === 'Tất cả' ? 'Tất cả các khối' : 'Khối ' + k;
 
 async function moDe(lamMoi) {
@@ -46,7 +47,6 @@ function veDe() {
   const d = DE.d, qt = d.vaiTro === 'admin', coQ = !!d.vaiTro;
   let h = '';
   if (coQ) h += formDe();
-  if (qt) h += cheDoDe(d.cheDo);
   if (qt) {
     h += `<div class="panel-head" style="margin-top:18px"><div><h2>Tất cả đề – năm học ${esc($('namHoc').value)}</h2>
       <p class="muted">Quản trị luôn thấy và tải được mọi đề. Đổi năm học ở ô <b>Năm học</b> đầu trang.</p></div></div>`;
@@ -80,35 +80,28 @@ function formDe(x) {
       <label class="field"><span>Giờ làm bài</span><input type="time" name="gio" required value="${esc(x.gio || '')}"></label>
       <label class="field"><span>Thời gian làm bài (phút)</span><input type="number" name="phut" min="5" max="240" required value="${esc(x.phut)}"></label>
       <label class="field"><span>Đợt kiểm tra</span><select name="dot">${opt(d.dot, x.dot)}</select></label>
+      <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(['dangnhap', 'congkhai'], x.cheDo || d.cheDoMacDinh || 'dangnhap', v => TEN_CHE_DO[v])}</select></label>
       <label class="field grow"><span>Ghi chú</span><input name="ghiChu" maxlength="300" value="${esc(x.ghiChu || '')}" placeholder="Ví dụ: Đề chẵn"></label>
       <label class="field grow"><span>Tệp đề${sua ? ' (chọn nếu muốn thay)' : ''}</span><input type="file" name="de" accept=".pdf,.doc,.docx" ${sua ? '' : 'required'}>
         ${sua && x.tenDe ? `<small class="muted">Đang có: ${esc(x.tenDe)}</small>` : ''}</label>
       <label class="field grow"><span>Tệp đáp án (không bắt buộc)</span><input type="file" name="dapAn" accept=".pdf,.doc,.docx">
         ${sua && x.tenDapAn ? `<small class="muted">Đang có: ${esc(x.tenDapAn)} · <label class="de-chk"><input type="checkbox" name="xoaDapAn"> Bỏ đáp án</label></small>` : ''}</label>
     </div>
-    <p class="muted de-luu-y">Nút Tải đề hiện từ 30 phút trước giờ làm bài đến hết ngày kiểm tra; đáp án hiện sau giờ làm bài 50 phút.</p>
+    <p class="muted de-luu-y">Hình thức tải đề áp dụng riêng cho đề này. Nút Tải đề hiện từ 30 phút trước giờ làm bài đến hết ngày kiểm tra; đáp án hiện sau giờ làm bài 50 phút.</p>
     <div class="de-act"><button class="btn primary" type="submit">${sua ? '💾 Lưu thay đổi' : '💾 Lưu đề'}</button>
       ${sua ? '' : '<span class="muted de-chua-luu">Nội dung đang nhập được giữ lại khi đổi tab. Bấm Lưu đề để ghi vào hệ thống.</span>'}</div>
     <datalist id="deMonGoiY">${mon.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
   </form>`;
 }
 
-function cheDoDe(cheDo, ten = 'deCheDo') {
-  const r = (v, nhan, moTa) => `<label class="de-mode ${cheDo === v ? 'on' : ''}"><input type="radio" name="${ten}" value="${v}" ${cheDo === v ? 'checked' : ''}>
-    <span><b>${nhan}</b><small>${moTa}</small></span></label>`;
-  return `<section class="q-card de-modes"><header><h3>🔑 Hình thức tải đề</h3><p class="muted">Áp dụng cho người không phải quản trị, trong khung giờ mở đề.</p></header>
-    <div class="de-mode-list">${r('dangnhap', 'Chỉ người có quyền', 'Phải đăng nhập Google bằng email quản trị hoặc giáo viên đã được cấp quyền. Biết được ai đã tải đề.')}
-    ${r('congkhai', 'Mọi người mở web', 'Ai mở trang web cũng tải được đề khi đến giờ, không cần đăng nhập.')}</div></section>`;
-}
-
 function bangDe(ds, qt) {
   return `<div class="tablebox"><table class="tbl de-tbl"><thead><tr>
-    <th>Môn kiểm tra</th><th>Khối</th><th>Ngày kiểm tra</th><th>Giờ làm bài</th><th>Thời gian</th><th>Đợt kiểm tra</th><th>Ghi chú</th>
+    <th>Môn kiểm tra</th><th>Khối</th><th>Ngày kiểm tra</th><th>Giờ làm bài</th><th>Thời gian</th><th>Đợt kiểm tra</th><th>Hình thức tải</th><th>Ghi chú</th>
     ${qt ? '<th>Người tải lên</th>' : ''}<th>Trạng thái</th><th></th></tr></thead><tbody>
     ${ds.map(x => {
       const [tt, mau] = TEN_TRANG_THAI_DE[x.trangThai];
       return `<tr><td><b>${esc(x.mon)}</b></td><td>${esc(x.khoi)}</td><td>${ngayVN(x.ngay)}</td><td>${esc(x.gio)}</td><td>${x.phut} phút</td>
-        <td>${esc(x.dot)}</td><td class="de-gc">${esc(x.ghiChu)}</td>${qt ? `<td>${esc(x.nguoi)}</td>` : ''}
+        <td>${esc(x.dot)}</td><td>${x.cheDo === 'congkhai' ? 'Mọi người mở web' : 'Chỉ người có quyền'}</td><td class="de-gc">${esc(x.ghiChu)}</td>${qt ? `<td>${esc(x.nguoi)}</td>` : ''}
         <td><span class="badge ${mau}">${tt}</span><small class="muted de-mo">Mở đề ${x.gioMoDe}${x.coDapAn ? ' · đáp án ' + x.gioMoDapAn : ''}</small></td>
         <td class="de-nut">${x.taiDe ? nutTai(x.ma, 'de') : ''}${x.taiDapAn ? nutTai(x.ma, 'dapan') : ''}
           ${x.suaXoa ? `<button class="btn ghost small" data-sua="${esc(x.ma)}">✎ Sửa</button><button class="btn ghost small de-xoa" data-xoa="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`;
@@ -128,7 +121,6 @@ function ganSuKienDe() {
   const box = $('deKetQua');
   const f = $('deForm');
   if (f) { f.onsubmit = ev => { ev.preventDefault(); guiDe(f, 'themDeKiemTra'); }; khoiPhucNhap(f, 'de'); }
-  box.querySelectorAll('input[name=deCheDo]').forEach(r => r.onchange = () => doiCheDoDe(r.value));
   box.querySelectorAll('[data-tai]').forEach(b => b.onclick = () => taiDe(b.dataset.tai, b.dataset.loai, b));
   box.querySelectorAll('[data-sua]').forEach(b => b.onclick = () => moSuaDe(b.dataset.sua));
   box.querySelectorAll('[data-xoa]').forEach(b => b.onclick = () => xoaDe(b.dataset.xoa, b));
@@ -153,7 +145,7 @@ async function guiDe(f, action) {
   const btn = f.querySelector('button[type=submit]'), cu = btn.innerHTML;
   const g = n => f.elements[n];
   const body = { idToken: AUTH.token, ma: f.dataset.ma, namHoc: g('namHoc').value, mon: g('mon').value.trim(), khoi: g('khoi').value,
-    ngay: g('ngay').value, gio: g('gio').value, phut: Number(g('phut').value), dot: g('dot').value, ghiChu: g('ghiChu').value.trim(),
+    ngay: g('ngay').value, gio: g('gio').value, phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
     xoaDapAn: !!(g('xoaDapAn') && g('xoaDapAn').checked) };
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Đang tải lên…'; f.dataset.dangGui = '1'; tai(true);
   try {
@@ -179,12 +171,10 @@ function timDe(ma) { return DE.d.ds.concat(DE.d.cuaToi || []).find(x => x.ma ===
 
 function moSuaDe(ma) {
   const x = timDe(ma); if (!x) return;
-  const qt = DE.d.vaiTro === 'admin';
-  $('hopNoiDung').innerHTML = formDe(x) + (qt ? cheDoDe(DE.d.cheDo, 'deCheDoSua') : '');
+  $('hopNoiDung').innerHTML = formDe(x);
   $('hopThoai').hidden = false;
   const f = $('deFormSua');
   f.onsubmit = ev => { ev.preventDefault(); guiDe(f, 'suaDeKiemTra'); };
-  $('hopNoiDung').querySelectorAll('input[name=deCheDoSua]').forEach(r => r.onchange = () => doiCheDoDe(r.value));
 }
 
 async function xoaDe(ma, btn) {
@@ -212,16 +202,6 @@ async function taiDe(ma, loai, btn) {
     bao(e.message, 'err'); xuLyLoiQuyen(e.message);
     if (/Không có đợt kiểm tra/.test(e.message)) moDe(true); // Hết giờ: vẽ lại theo máy chủ
   } finally { btn.disabled = false; btn.innerHTML = cu; tai(false); }
-}
-
-async function doiCheDoDe(cheDo) {
-  tai(true);
-  try {
-    await api.post('datCheDoTaiDe', { idToken: AUTH.token, cheDo });
-    DE.d.cheDo = cheDo; veDe();
-    bao(cheDo === 'congkhai' ? 'Đã chuyển: mọi người mở web đều tải được đề trong khung giờ.' : 'Đã chuyển: chỉ người có quyền (đăng nhập) mới tải được đề.');
-  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); veDe(); }
-  finally { tai(false); }
 }
 
 /** Đổi tài khoản (đăng nhập, đăng xuất, hết hạn) thì tải lại danh sách theo quyền mới. */
