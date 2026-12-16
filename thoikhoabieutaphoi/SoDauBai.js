@@ -930,6 +930,32 @@ setInterval(() => {
 // phân công trên TKB nhận quyền ký ngay mà không cần đăng nhập lại. Không chạy khi đang gõ dở hoặc đang tải.
 const SDB_KHOANG_CACH_LAM_MOI_TOI_THIEU_MS = 60 * 1000;   // Mở tab / quay lại ứng dụng: tải lại nếu cũ hơn 60 giây
 const SDB_CHU_KY_LAM_MOI_KHI_DANG_MO_MS = 2 * 60 * 1000;   // Đang mở Sổ đầu bài liên tục: tải lại mỗi khi cũ hơn 2 phút
+// [CHỐNG RUNG KHI TẢI NGẦM]: Vẽ lại lưới mà giữ nguyên chiều cao vùng lưới và vị trí cuộn (dọc, ngang) của người dùng
+window.veLaiGiuViTriCuonSDB = function(hamVe) {
+    let vung = document.getElementById('vungHienThiSoDauBai');
+    if (!vung) return hamVe();
+    let dsCuon = [];
+    for (let el = vung.parentElement; el; el = el.parentElement) {
+        if (el.scrollTop || el.scrollLeft) dsCuon.push([el, el.scrollTop, el.scrollLeft]);
+    }
+    let bangCu = vung.querySelector('.bang-so-dau-bai-container');
+    let cuonNgangBang = bangCu ? bangCu.scrollLeft : 0;
+    let minHeightCu = vung.style.minHeight;
+    vung.style.minHeight = vung.offsetHeight + 'px'; // Không để vùng lưới co lại trong lúc ô chữ đang tính lại chiều cao
+    const traViTri = () => {
+        dsCuon.forEach(([el, top, left]) => { el.scrollTop = top; el.scrollLeft = left; });
+        let bangMoi = vung.querySelector('.bang-so-dau-bai-container');
+        if (bangMoi && cuonNgangBang) bangMoi.scrollLeft = cuonNgangBang;
+    };
+    try { hamVe(); } finally {
+        traViTri();
+        // Ô chữ tự giãn chiều cao sau setTimeout + requestAnimationFrame -> trả chiều cao và vị trí cuộn sau đó
+        setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+            vung.style.minHeight = minHeightCu;
+            traViTri();
+        })), 0);
+    }
+};
 window.lamMoiNenSoDauBaiNeuCu = function(soMsToiThieu) {
     let nguong = (typeof soMsToiThieu === 'number') ? soMsToiThieu : SDB_KHOANG_CACH_LAM_MOI_TOI_THIEU_MS;
     if (!daTaiDuLieuSoDauBai || dangTaiDuLieuSoDauBai || coThayDoiChuaLuu_SDB) return false;
@@ -1309,6 +1335,14 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
 
         if (duLieuMoi.trangThai === 'loi_he_thong') throw new Error(duLieuMoi.thongBao);
 
+        // [CHỐNG NHÁY KHI TẢI NGẦM]: Máy chủ trả về y hệt lần trước -> giữ nguyên lưới đang hiển thị, không vẽ lại
+        let vanTayPhanHoiSDB = thongSoURL + '|' + phanHoiText;
+        if (cheDoTaiNgam && daHienThiTuCache && window._vanTayPhanHoiSDB === vanTayPhanHoiSDB) {
+            dangTaiDuLieuSoDauBai = false;
+            return;
+        }
+        window._vanTayPhanHoiSDB = vanTayPhanHoiSDB;
+
         let duLieuSever = {};
         if (yeuCauTaiToanBo) {
             duLieuSever = duLieuMoi;
@@ -1380,6 +1414,8 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
             } else if (dinhDanhMoiNhat !== '') {
                 window.anhXaQuyenNhanhKhiDoiTaiKhoan(dinhDanhMoiNhat);
             }
+        } else if (cheDoTaiNgam && daHienThiTuCache) {
+            window.veLaiGiuViTriCuonSDB(() => khoiTaoDuLieuSoDauBai(duLieuSever));
         } else {
             khoiTaoDuLieuSoDauBai(duLieuSever);
         }
