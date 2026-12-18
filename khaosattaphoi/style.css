@@ -604,3 +604,8 @@ body.tab-quyen .filters{display:none}
   .lh-them{flex:1 1 100%;max-width:none;min-width:0}
   .lh-xoa{opacity:1}
 }
+/* Chọn lần khảo sát trên màn nhập (lần đã lưu ✓ mở lại để xem/bổ sung/sửa) */
+.chon-lan{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chon-lan .btn.small{padding:5px 12px;font-size:.84rem}
+.chon-lan .btn.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.entry-tbl td.in-td input.daluu{font-weight:700}
