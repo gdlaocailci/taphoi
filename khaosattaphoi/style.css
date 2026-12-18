@@ -610,3 +610,8 @@ body.tab-quyen .filters{display:none}
 .chon-lan select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;font-weight:600;color:var(--navy)}
 .chon-lan select:focus{outline:2px solid #93c5fd;border-color:#3b82f6}
 .entry-tbl td.in-td input.daluu{font-weight:700}
+/* Ghi chú quyền khi mở lần đã lưu */
+.ghi-chu-lan{margin:0 0 10px;padding:10px 12px;border-radius:12px;font-size:.88rem;border:1px solid var(--line);background:#fff}
+.ghi-chu-lan.sua{background:#eff6ff;border-color:#bfdbfe}
+.ghi-chu-lan.bosung{background:#f0fdf4;border-color:#bbf7d0}
+.ghi-chu-lan.khoa{background:#fffbeb;border-color:#fde68a;color:#92400e}

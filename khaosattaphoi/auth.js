@@ -118,7 +118,8 @@ function apDungQuyen() {
     if (!laQT && typeof TK === 'object' && TK.tab === 'tabQuyen') chuyenTab('tabKhaoSat');
   }
   document.body.classList.toggle('khoa-nhap', !ok);
-  document.querySelectorAll('#bangHS input[data-mon]').forEach(i => i.disabled = !ok || !!i.closest('tr.bo'));
+  document.querySelectorAll('#bangHS input[data-mon]').forEach(i => i.disabled = !ok || !!i.closest('tr.bo') || (typeof oBiKhoa === 'function' && oBiKhoa(i)));
+  if (typeof ghiChuLan === 'function' && state.lop) ghiChuLan(state.lop);
   const btn = $('btnLuu');
   if (btn && !btn.classList.contains('busy')) {
     btn.disabled = !ok;
