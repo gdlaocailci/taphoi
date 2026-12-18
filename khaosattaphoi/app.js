@@ -250,18 +250,37 @@ async function moLop(lop, card, lan, thang) {
   const laMoi = cungThang && lan === lanMoi(ban);
   const khoa = khoaDot() + lop + (laMoi ? '' : '|' + thang + '|' + lan);
   let d = laMoi && ban.hocSinh ? ban : state.dsCache[khoa];
-  if (!d) {
+  taiSanLan(ban, thang, lan);
+  if (!d || d instanceof Promise) {
     // Lần đã khảo sát (hoặc máy chủ cũ chưa gửi kèm danh sách): hiện ngay khung chờ rồi tải
+    // (đang tải sẵn ngầm thì chờ lượt đó, không gọi lại)
     hienManNhap(ban, null, lan, thang);
     tai(true);
     try {
-      d = await api.get('dsHocSinh', { namHoc: $('namHoc').value, thang, lop, lan });
-      if (!cungThang) d.thang = thang; // lần của tháng trước: lưu vào đúng tháng đó
+      d = (d && await d) || await layLan(lop, lan, thang);
       state.dsCache[khoa] = d;
     } catch (e) { bao(e.message, 'err'); veBanDo(); return; }
     finally { tai(false); if (card) card.classList.remove('pressed'); }
   } else if (card) setTimeout(() => card.classList.remove('pressed'), 300);
   hienManNhap(ban, d, lan, thang);
+}
+
+/** Danh sách lớp tại một lần đã lưu (máy chủ đọc DaTa mỗi lượt nên mất vài giây). */
+async function layLan(lop, lan, thang) {
+  const d = await api.get('dsHocSinh', { namHoc: $('namHoc').value, thang, lop, lan });
+  if (thang !== $('thang').value) d.thang = thang; // lần của tháng trước: lưu vào đúng tháng đó
+  return d;
+}
+/** Tải sẵn ngầm tối đa 3 lần đã lưu gần nhất của lớp (trừ lần đang mở) để đổi hộp chọn Lần khảo sát hiện ngay.
+ *  Lượt đang chờ được giữ trong dsCache dạng Promise; dsCache bị thay mới (sau khi lưu) thì kết quả cũ bị bỏ. */
+function taiSanLan(ban, thang, lan) {
+  const kho = state.dsCache;
+  cacDot(ban).filter(x => !(x.thang === thang && x.lan === lan)
+    && !(x.thang === $('thang').value && x.lan === lanMoi(ban))).slice(-3).forEach(x => {
+    const k = khoaDot() + ban.lop + '|' + x.thang + '|' + x.lan;
+    if (kho[k]) return;
+    kho[k] = layLan(ban.lop, x.lan, x.thang).then(d => (kho[k] = d), () => { delete kho[k]; return null; });
+  });
 }
 
 function hienManNhap(ban, d, lan, thang) {
