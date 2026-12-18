@@ -3,7 +3,7 @@
  * - Quản trị: thấy mọi đề của năm học đang chọn (ô Năm học ở đầu trang), mọi lúc.
  * - Giáo viên có quyền nhập điểm và quản trị: thêm đề (kèm đáp án nếu có).
  * - Mọi người: chỉ thấy đề trong khung giờ mở (từ 30 phút trước giờ làm bài đến hết ngày kiểm tra);
- *   đáp án hiện sau giờ làm bài 50 phút. Ngoài khung giờ chỉ có thông báo "Không có đợt kiểm tra".
+ *   đáp án hiện từ giờ mở đáp án người nhập đề chọn (sớm nhất là lúc hết giờ làm bài). Ngoài khung giờ chỉ có thông báo "Không có đợt kiểm tra".
  * Việc ẩn/hiện ở đây chỉ để hiển thị: MÁY CHỦ mới là nơi quyết định (lọc danh sách và kiểm tra lại
  * giờ, quyền khi bấm Tải), nên chỉnh đồng hồ máy tính hay sửa trang cũng không lấy được đề sớm.
  * ===================================================================== */
@@ -68,9 +68,9 @@ function veDe() {
 }
 
 /** Hai ô chọn giờ và phút tên <ten>H, <ten>M; <gio> dạng 'HH:mm' hoặc rỗng */
-const chonGio = (ten, gio = '') => `<div class="de-gio">
-  <select name="${ten}H" required aria-label="Giờ">${optSo(24, (gio || '').slice(0, 2))}</select><b>:</b>
-  <select name="${ten}M" required aria-label="Phút">${optSo(60, (gio || '').slice(3, 5))}</select></div>`;
+const chonGio = (ten, gio = '', batBuoc = true) => `<div class="de-gio">
+  <select name="${ten}H" ${batBuoc ? 'required' : ''} aria-label="Giờ">${optSo(24, (gio || '').slice(0, 2))}</select><b>:</b>
+  <select name="${ten}M" ${batBuoc ? 'required' : ''} aria-label="Phút">${optSo(60, (gio || '').slice(3, 5))}</select></div>`;
 const docGio = (g, ten) => g(ten + 'H').value + ':' + g(ten + 'M').value;
 /** Ô chọn giờ/phút dạng danh sách: chọn xong là tự đóng (ô nhập giờ của trình duyệt giữ hộp chọn mở) */
 const optSo = (n, chon) => '<option value="">--</option>' + Array.from({ length: n }, (_, i) => String(i).padStart(2, '0'))
@@ -100,8 +100,9 @@ function formDe(x) {
         ${sua && x.tenDe ? `<small class="muted">Đang có: ${esc(x.tenDe)}</small>` : ''}</label>
       <label class="field grow"><span>Tệp đáp án (không bắt buộc)</span><input type="file" name="dapAn" accept=".pdf,.doc,.docx">
         ${sua && x.tenDapAn ? `<small class="muted">Đang có: ${esc(x.tenDapAn)} · <label class="de-chk"><input type="checkbox" name="xoaDapAn"> Bỏ đáp án</label></small>` : ''}</label>
+      <div class="field"><span>Giờ mở đáp án</span>${chonGio('gioMoDA', sua && x.coDapAn ? x.gioMoDapAn : '', false)}</div>
     </div>
-    <p class="muted de-luu-y">Nút Tải đề hiện từ giờ mở đề đến hết ngày kiểm tra; đáp án hiện sau giờ làm bài 50 phút. Hình thức tải đề áp dụng riêng cho đề này.</p>
+    <p class="muted de-luu-y">Nút Tải đề hiện từ giờ mở đề đến hết ngày kiểm tra; nút Tải đáp án hiện từ giờ mở đáp án (bắt buộc khi có đáp án, sớm nhất là lúc hết giờ làm bài). Hình thức tải đề áp dụng riêng cho đề này.</p>
     <div class="de-act"><button class="btn primary" type="submit">${sua ? '💾 Lưu thay đổi' : '💾 Lưu đề'}</button>
       ${sua ? '' : '<span class="muted de-chua-luu">Nội dung đang nhập được giữ lại khi đổi tab. Bấm Lưu đề để ghi vào hệ thống.</span>'}</div>
     <datalist id="deMonGoiY">${mon.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
@@ -159,10 +160,18 @@ async function guiDe(f, action) {
   const btn = f.querySelector('button[type=submit]'), cu = btn.innerHTML;
   const g = n => f.elements[n];
   const body = { idToken: AUTH.token, ma: f.dataset.ma, namHoc: g('namHoc').value, mon: g('mon').value.trim(), khoi: g('khoi').value,
-    ngay: g('ngay').value, gio: docGio(g, 'gio'), gioMo: docGio(g, 'gioMo'), phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
+    ngay: g('ngay').value, gio: docGio(g, 'gio'), gioMo: docGio(g, 'gioMo'), gioMoDA: docGio(g, 'gioMoDA'), phut: Number(g('phut').value), dot: g('dot').value, cheDo: g('cheDo').value, ghiChu: g('ghiChu').value.trim(),
     xoaDapAn: !!(g('xoaDapAn') && g('xoaDapAn').checked) };
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Đang tải lên…'; f.dataset.dangGui = '1'; tai(true);
   try {
+    // Kiểm tra giờ mở đáp án trước khi gửi tệp (máy chủ kiểm tra lại)
+    const coDA = !!(g('dapAn').files.length || (f.querySelector('.de-chk') && !body.xoaDapAn));
+    if (body.gioMoDA.length !== 5) {
+      if (body.gioMoDA !== ':' || coDA) throw new Error('Cần chọn đủ giờ và phút mở đáp án.');
+      body.gioMoDA = '';
+    }
+    const phut = s => +s.slice(0, 2) * 60 + +s.slice(3);
+    if (body.gioMoDA && phut(body.gioMoDA) < phut(body.gio) + body.phut) throw new Error('Giờ mở đáp án phải từ lúc hết giờ làm bài trở đi.');
     const [de, dapAn] = await Promise.all([docTep(g('de'), 'đề'), docTep(g('dapAn'), 'đáp án')]);
     if (de) body.de = de;
     if (dapAn) body.dapAn = dapAn;
