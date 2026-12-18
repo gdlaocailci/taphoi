@@ -362,7 +362,7 @@ body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
 @media (max-width:720px){.acc-txt small{display:none}.acc-txt b{max-width:110px}.account .acc-out{padding:4px 8px}}
 
 /* ---------- Phân quyền ---------- */
-.quyen-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}
+.quyen-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .q-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
 .q-card header h3{margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px}
 .q-card header p{margin:4px 0 12px;font-size:.85rem}
@@ -380,6 +380,15 @@ body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
 .q-xoa:hover{background:var(--red-bg);color:var(--red)}
 .q-trong{justify-content:center;padding:18px}
 @media (max-width:860px){.quyen-grid{grid-template-columns:1fr}}
+/* Máy tính: các thẻ quyền cao bằng nhau, ô nhập thẳng hàng; thẻ môn rộng bằng lưới phía trên */
+@media (min-width:861px){
+  .quyen-grid{align-items:stretch}
+  .quyen-grid .q-card{display:flex;flex-direction:column}
+  .quyen-grid .q-card header p{line-height:1.4;min-height:2.8em}
+  #tabQuyen #monKetQua .q-card{max-width:none}
+}
+@media (min-width:861px) and (max-width:1180px){.quyen-grid .q-card:nth-child(2){grid-column:1/-1;order:1}}
+@media (min-width:1181px){.quyen-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
 body.tab-quyen .filters{display:none}
 
 /* ---------- Tra cứu theo từng học sinh ---------- */
