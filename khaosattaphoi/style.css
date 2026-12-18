@@ -553,15 +553,54 @@ body.tab-quyen .filters{display:none}
 .khoa-nhap .them-hs{display:none}
 
 /* Tab Danh sách lớp */
-.lh-cho{height:260px;border-radius:var(--radius)}
-.lh-lop .chip{font-weight:600}
-.lh-bang{max-height:60vh}
-.lh-bang .tbl td:first-child{width:60px;color:var(--muted);font-variant-numeric:tabular-nums}
-.lh-bang td.lh-tt{text-align:right;width:1%}
-.lh-bang .lh-xoa{padding:5px 10px;font-size:.8rem;color:var(--red)}
-.lh-khoa{margin-top:10px}
+.lh-thanh{display:flex;align-items:flex-end;gap:10px 14px;flex-wrap:wrap;margin:6px 0 14px}
+.lh-tieude{flex:1 1 260px;min-width:0}
+.lh-tieude h2{margin:0}
+.lh-tieude p{margin:2px 0 0;font-size:.84rem}
+.lh-nhom{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px 6px 5px 10px}
+.lh-nhan{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
+.lh-nhom select,.lh-nhom input{padding:7px 8px;border-radius:8px;font-size:.88rem}
+.lh-nhom input{width:130px}
+.lh-nhom .btn{padding:8px 12px;font-size:.88rem}
+.lh-cho{height:300px;border-radius:var(--radius)}
+.lh-khung{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+.lh-ds-lop{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:10px;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+.lh-khoi+.lh-khoi{border-top:1px solid #f1f5f9;margin-top:6px;padding-top:6px}
+.lh-khoi b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:2px 2px 6px}
+.lh-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+.lh-chip{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font:inherit;font-weight:600;font-size:.86rem;color:var(--text)}
+.lh-chip small{font-weight:500;color:var(--muted);font-size:.74rem}
+.lh-chip:hover{border-color:var(--blue)}
+.lh-chip.active{background:var(--navy);border-color:var(--navy);color:#fff}.lh-chip.active small{color:#cbd5e1}
+.lh-chip.rong small{color:var(--amber)}
+.lh-lop-ct{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;min-width:0}
+.lh-dau{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #f1f5f9;margin-bottom:10px}
+.lh-dau h3{margin:0;font-size:1.1rem;flex:1 1 auto}
+.lh-dau h3 span{font-weight:500;font-size:.9rem}
+.lh-them{display:flex;gap:6px;flex:1 1 380px;max-width:520px;min-width:0}
+.lh-them input{padding:7px 10px;border-radius:8px;font-size:.9rem}
+.lh-them #lhTen{flex:1;min-width:0}.lh-them #lhStt{width:70px}
+.lh-them .btn{padding:7px 12px;font-size:.88rem}
+.lh-luoi{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 16px}
+.lh-luoi li{display:flex;align-items:center;gap:10px;padding:6px 6px;border-bottom:1px solid #f1f5f9;border-radius:6px}
+.lh-luoi li:hover{background:#f8fbff}
+.lh-stt{flex:none;width:26px;text-align:right;color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
+.lh-ten{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lh-xoa{flex:none;border:0;background:none;cursor:pointer;color:#94a3b8;border-radius:6px;padding:3px 6px;font-size:.9rem;opacity:.55}
+.lh-luoi li:hover .lh-xoa,.lh-xoa:focus-visible{opacity:1}
+.lh-xoa:hover{background:var(--red-bg);color:var(--red)}
+.lh-trong{color:var(--muted);padding:18px 4px}
 .lh-xem{max-height:50vh;margin:10px 0 14px}
 .lh-xem td.lh-ten{white-space:normal;color:var(--muted);font-size:.85rem}
 .lh-xem tr.lh-loi td{color:var(--red)}
 .lh-nut{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 #tabLopHS:has(#lhKetQua .skeleton, #lhKetQua:empty) #lhMoTa{visibility:hidden}
+@media (max-width:860px){
+  .lh-khung{grid-template-columns:1fr}
+  .lh-ds-lop{position:static;max-height:none}
+  .lh-chips{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
+  .lh-nhom{flex:1 1 100%;flex-wrap:wrap}
+  .lh-nhom select,.lh-nhom input{flex:1 1 120px}
+  .lh-them{flex:1 1 100%;max-width:none;min-width:0}
+  .lh-xoa{opacity:1}
+}
