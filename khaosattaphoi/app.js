@@ -243,13 +243,10 @@ function hienManNhap(ban, d, lan) {
     ? `"Lần trước" = điểm trước ${lan}. Ô đã điền là điểm đã lưu ở ${lan}: sửa hoặc nhập thêm môn, thêm em rồi bấm Lưu.`
     : `"Lần trước" = lần kiểm tra gần nhất của từng em (ghi dưới điểm) — ${ban.soYeu} học sinh có môn dưới 5`
       + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
-  // Nút chọn lần: lần đã khảo sát (✓) mở lại để xem/bổ sung; lần mới để nhập tiếp
-  $('chonLan').innerHTML = '<span class="chon-lbl">Lần khảo sát:</span>' + cacLan(ban).map(l => {
-    const da = (ban.lanTrongThang || []).includes(l);
-    return `<button class="btn ghost small${l === lan ? ' active' : ''}" data-lan="${esc(l)}"
-      title="${da ? 'Đã lưu – bấm để xem, bổ sung hoặc sửa điểm' : 'Lần mới cần nhập'}">${esc(l)}${da ? ' ✓' : ' · mới'}</button>`;
-  }).join('');
-  $('chonLan').querySelectorAll('[data-lan]').forEach(b => b.onclick = () => { if (b.dataset.lan !== lan) moLop(ban.lop, null, b.dataset.lan); });
+  // Hộp chọn lần: lần đã lưu mở lại bảng kết quả lần đó để xem/bổ sung/sửa; lần mới để nhập tiếp
+  $('chonLan').innerHTML = `<label for="lanKS">🔁 Lần khảo sát</label><select id="lanKS">${cacLan(ban).map(l =>
+    `<option value="${esc(l)}"${l === lan ? ' selected' : ''}>${esc(l)}${(ban.lanTrongThang || []).includes(l) ? ' (đã lưu)' : ' (nhập mới)'}</option>`).join('')}</select>`;
+  $('lanKS').onchange = e => moLop(ban.lop, null, e.target.value);
   ganNgayNhap(daCo ? (d || {}) : ban);
   if ($('nhap').hidden) history.pushState({ nhap: 1 }, '');
   $('banDo').hidden = true; $('nhap').hidden = false; $('thanhLuu').hidden = !d;
@@ -266,16 +263,10 @@ function hienManNhap(ban, d, lan) {
 /** Vẽ bảng chọn đối tượng + nhập điểm của lớp d (dùng lại khi thêm học sinh mà không đổi ngày, không cuộn trang). */
 function veBangNhap(d) {
   // Hiện các môn mà nhóm HS này có điểm lần trước (môn dưới 5: bắt buộc; môn đã đạt: tuỳ chọn, kiểm tra tính bền vững)
-  // Môn chưa có điểm nào (VD Tiếng Việt chưa nhập lần trước): bấm "➕ môn" để thêm cột rồi nhập bổ sung
+  // Hiện đủ các môn đang khảo sát, kể cả môn chưa có điểm (VD Tiếng Việt chưa nhập lần trước) để nhập bổ sung
   const coDiem = v => v !== null && v !== undefined;
-  const monThem = state.monThem[khoaChon(d)] || new Set();
-  const monDu = state.dm.monKS || state.dm.mon;
-  const mon = monDu.filter(m => monThem.has(m) || d.hocSinh.some(h => coDiem(h.diemTruoc[m]) || coDiem(h.diemLan && h.diemLan[m])));
-  const monThieu = monDu.filter(m => !mon.includes(m));
-  $('bangHS').innerHTML = `${monThieu.length ? `<div class="chon-bar"><span class="chon-lbl">Môn chưa có điểm:</span>
-      ${monThieu.map(m => `<button class="btn ghost small" data-them-mon="${esc(m)}">➕ ${esc(m)}</button>`).join('')}
-      <span class="chon-tt">Bấm để thêm cột và nhập điểm môn này</span></div>` : ''}
-    <div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
+  const mon = state.dm.monKS || state.dm.mon;
+  $('bangHS').innerHTML = `<div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
       <button class="btn ghost small" data-chon="yeu">Chỉ HS có môn dưới 5</button>
       <button class="btn ghost small" data-chon="tat">Chọn tất cả</button>
       <button class="btn ghost small" data-chon="bo">Bỏ chọn</button>
@@ -311,13 +302,6 @@ function veBangNhap(d) {
   $('btnThemHS').onclick = themHocSinh;
   $('themTen').onkeydown = $('themStt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); themHocSinh(); } };
   const inputs = [...$('bangHS').querySelectorAll('input[data-mon]')];
-  $('bangHS').querySelectorAll('[data-them-mon]').forEach(b => b.onclick = () => {
-    const k = khoaChon(d);
-    (state.monThem[k] ||= new Set()).add(b.dataset.themMon);
-    giuDiemDaGo(d, () => veBangNhap(d));
-    const o = $('bangHS').querySelector(`tr:not(.bo) input[data-mon="${CSS.escape(b.dataset.themMon)}"]:not(:disabled)`);
-    if (o) o.focus();
-  });
   inputs.forEach((inp, k) => {
     if (inp.value) danhGiaO(inp);
     inp.oninput = () => { danhGiaO(inp); capNhatTienDo(); };
@@ -406,7 +390,6 @@ function kiemNgayNhap(nguon) {
 /* ===== Chọn đối tượng khảo sát lại =====
  * Máy chủ gửi toàn bộ lớp; mặc định chọn các em có môn dưới 5. Lựa chọn được nhớ theo năm học|tháng|lớp. */
 state.chon = {};
-state.monThem = {}; // môn thêm cột tay, theo năm học|tháng|lớp|lần
 const khoaChon = d => khoaDot() + '|' + d.lop + '|' + d.lanTiepTheo;
 function boChon(d) {
   const k = khoaChon(d);
