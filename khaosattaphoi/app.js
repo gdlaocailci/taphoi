@@ -64,16 +64,28 @@ const TRANG_THAI = {
   CHUA_CO_DU_LIEU: { ten: 'Chưa có dữ liệu', mau: 'gray' }
 };
 const state = { dm: null, banDo: [], loc: 'TAT_CA', lop: null, dsCache: {} };
+const KHOA_NHO = 'ksBanDoNho'; // bản đồ lần trước lưu trên máy để hiện ngay khi mở
 const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
 
 /* ===== Khởi động ===== */
 (async function init() {
-  khungChoBanDo();
   tai(true);
   // Gọi bản đồ SONG SONG với danh mục theo năm học/tháng lần trước (thường trùng), khỏi chờ nối tiếp 2 lượt
-  let doan = null;
-  try { doan = JSON.parse(localStorage.getItem('ksDotMacDinh') || 'null'); } catch (e) { /* bỏ qua */ }
+  let doan = null, nho = null;
+  try {
+    doan = JSON.parse(localStorage.getItem('ksDotMacDinh') || 'null');
+    nho = JSON.parse(localStorage.getItem(KHOA_NHO) || 'null');
+  } catch (e) { /* bỏ qua */ }
   const banDoTruoc = doan && api.get('banDoKhaoSat', { namHoc: doan.namHoc, thang: doan.thang, kemDanhSach: 1 }).catch(() => null);
+  // Hiện ngay bản đồ lần trước (đã lưu trên máy) thay cho khung xám, rồi cập nhật khi máy chủ trả dữ liệu mới
+  const daVe = !!(nho && doan && nho.namHoc === doan.namHoc && nho.thang === doan.thang && nho.dm && Array.isArray(nho.banDo));
+  if (daVe) {
+    state.dm = nho.dm;
+    fill($('namHoc'), nho.dm.namHoc); fill($('thang'), nho.dm.thang);
+    $('namHoc').value = nho.namHoc; $('thang').value = nho.thang;
+    $('nguoiNhap').value = localStorage.getItem('nguoiNhap') || '';
+    state.banDo = nho.banDo; veTongQuan(); veLuoi();
+  } else khungChoBanDo();
   try {
     state.dm = await api.get('danhMuc');
     fill($('namHoc'), state.dm.namHoc);
@@ -85,7 +97,7 @@ const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
     if (typeof khoiTaoDangNhap === 'function') khoiTaoDangNhap(state.dm.googleClientId);
     const chon = { namHoc: $('namHoc').value, thang: $('thang').value };
     localStorage.setItem('ksDotMacDinh', JSON.stringify(chon));
-    await taiBanDo(doan && doan.namHoc === chon.namHoc && doan.thang === chon.thang ? banDoTruoc : null);
+    await taiBanDo(doan && doan.namHoc === chon.namHoc && doan.thang === chon.thang ? banDoTruoc : null, daVe);
   } catch (e) { bao(e.message, 'err'); }
   finally { tai(false); }
 })();
@@ -108,21 +120,33 @@ function khungChoBanDo() {
   $('luoiLop').innerHTML = Array(12).fill('<div class="card skeleton"></div>').join('');
 }
 
-/** sanCo: lượt gọi banDoKhaoSat đã chạy sẵn (lúc khởi động); rỗng hoặc lỗi thì gọi mới */
-async function taiBanDo(sanCo) {
+/** sanCo: lượt gọi banDoKhaoSat đã chạy sẵn (lúc khởi động); rỗng hoặc lỗi thì gọi mới.
+ *  giuCu: đang hiện bản đồ đã lưu trên máy thì giữ nguyên, không thay bằng khung xám. */
+async function taiBanDo(sanCo, giuCu) {
   const btn = $('btnTai');
   btn.disabled = true; btn.classList.add('busy');
-  khungChoBanDo(); tai(true);
+  if (giuCu !== true) khungChoBanDo();
+  tai(true);
   try {
     // kemDanhSach=1: lấy luôn danh sách HS yếu của mọi lớp, bấm lớp là hiện ngay
     state.banDo = (sanCo instanceof Promise && await sanCo)
       || await api.get('banDoKhaoSat', { namHoc: $('namHoc').value, thang: $('thang').value, kemDanhSach: 1 });
     state.dsCache = {};
     veTongQuan(); veLuoi();
+    nhoBanDo();
   } catch (e) {
     $('luoiLop').innerHTML = `<div class="empty">Không tải được dữ liệu: ${esc(e.message)}</div>`;
     bao(e.message, 'err');
   } finally { btn.disabled = false; btn.classList.remove('busy'); tai(false); }
+}
+
+/** Lưu bản đồ của năm học/tháng mặc định để lần mở sau hiện ngay (đầy bộ nhớ thì bỏ qua) */
+function nhoBanDo() {
+  try {
+    const md = JSON.parse(localStorage.getItem('ksDotMacDinh') || 'null');
+    if (!md || md.namHoc !== $('namHoc').value || md.thang !== $('thang').value) return;
+    localStorage.setItem(KHOA_NHO, JSON.stringify({ namHoc: md.namHoc, thang: md.thang, dm: state.dm, banDo: state.banDo }));
+  } catch (e) { try { localStorage.removeItem(KHOA_NHO); } catch (e2) { /* bỏ qua */ } }
 }
 
 function veTongQuan() {
@@ -383,7 +407,7 @@ async function luu() {
     if (typeof NK === 'object') NK.khoa = '';
     veBanDo();
     // Máy chủ gửi kèm bản đồ mới thì vẽ luôn, khỏi gọi lại (máy chủ cũ chưa gửi thì tải như trước)
-    if (Array.isArray(r.banDo)) { state.banDo = r.banDo; state.dsCache = {}; veTongQuan(); veLuoi(); } else taiBanDo();
+    if (Array.isArray(r.banDo)) { state.banDo = r.banDo; state.dsCache = {}; veTongQuan(); veLuoi(); nhoBanDo(); } else taiBanDo();
   } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
   finally {
     btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = '💾 Lưu kết quả'; tai(false);
