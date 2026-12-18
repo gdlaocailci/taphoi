@@ -548,6 +548,20 @@ body.tab-quyen .filters{display:none}
 .entry-tbl td.prev-td.moi-td .prev{color:var(--muted);background:transparent}
 .them-hs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;background:#fff;border:1px dashed var(--line);border-radius:12px}
 .them-hs input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
-.them-hs #themTen{flex:1 1 220px;min-width:0}
-.them-hs #themStt{width:80px}
+.them-hs #themTen,.them-hs #lhTen{flex:1 1 220px;min-width:0}
+.them-hs #themStt,.them-hs #lhStt{width:80px}
 .khoa-nhap .them-hs{display:none}
+
+/* Tab Danh sách lớp */
+.lh-cho{height:260px;border-radius:var(--radius)}
+.lh-lop .chip{font-weight:600}
+.lh-bang{max-height:60vh}
+.lh-bang .tbl td:first-child{width:60px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lh-bang td.lh-tt{text-align:right;width:1%}
+.lh-bang .lh-xoa{padding:5px 10px;font-size:.8rem;color:var(--red)}
+.lh-khoa{margin-top:10px}
+.lh-xem{max-height:50vh;margin:10px 0 14px}
+.lh-xem td.lh-ten{white-space:normal;color:var(--muted);font-size:.85rem}
+.lh-xem tr.lh-loi td{color:var(--red)}
+.lh-nut{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#tabLopHS:has(#lhKetQua .skeleton, #lhKetQua:empty) #lhMoTa{visibility:hidden}

@@ -34,6 +34,7 @@ function chuyenTab(tab) {
   if (ks) { $('tkFilters').innerHTML = ''; return; }
   if (tab === 'tabQuyen') { $('tkFilters').innerHTML = ''; moQuyen(); return; }
   if (tab === 'tabDe') { $('tkFilters').innerHTML = ''; moDe(); return; } // dùng lại danh sách vừa tải (≤60 giây)
+  if (tab === 'tabLopHS') { $('tkFilters').innerHTML = ''; moLopHS(); return; }
   moThongKe();
 }
 /** Làm mới dữ liệu của tab đang xem mà không tải lại trang (giữ nguyên phiên đăng nhập). */
@@ -42,11 +43,13 @@ $('btnTaiLai').onclick = () => {
   if (t === 'tabKhaoSat') taiBanDo();
   else if (t === 'tabQuyen') moQuyen(true);
   else if (t === 'tabDe') moDe(true);
+  else if (t === 'tabLopHS') moLopHS(true);
   else moThongKe(true);
 };
 $('namHoc').addEventListener('change', () => {
   if (TK.tab === 'tabDe') moDe(true);
-  else if (!['tabKhaoSat', 'tabQuyen'].includes(TK.tab)) moThongKe();
+  else if (TK.tab === 'tabLopHS') moLopHS();
+  else if (!['tabKhaoSat', 'tabQuyen', 'tabLopHS'].includes(TK.tab)) moThongKe();
 });
 
 /* ---------- Tải dữ liệu (một lần mỗi năm học) ---------- */

@@ -139,6 +139,8 @@ function apDungQuyen() {
       + (AUTH.clientId ? ` <button class="btn primary small" id="btnDNNhap">${daDN ? 'Đổi tài khoản' : 'Đăng nhập'}</button>` : '');
     const b = $('btnDNNhap'); if (b) b.onclick = moDangNhap;
   } else if (note) note.remove();
+  // Tab Danh sách lớp: hiện/ẩn nút thêm, xoá theo quyền vừa đổi
+  if (typeof LH === 'object' && LH.d && !$('tabLopHS').hidden) veLopHS();
 }
 /** Hết hạn token giữa chừng: báo và mời đăng nhập lại. */
 function xuLyLoiQuyen(msg) {
