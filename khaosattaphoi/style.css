@@ -540,3 +540,14 @@ body.tab-quyen .filters{display:none}
 #tabQuyen:has(#quyenKetQua .skeleton, #quyenKetQua:empty) #quyenKetQua ~ *,
 #banDo:has(#luoiLop .skeleton, #luoiLop:empty) .map-toolbar,
 #nhap:has(#bangHS .skeleton, #bangHS:empty) :is(.note, .entry-head .dl-group, #tienDo){display:none}
+
+/* Thêm học sinh vào lớp (màn nhập điểm) */
+.tag-moi{font-style:normal;font-size:.72rem;background:#dbeafe;color:var(--blue);border-radius:999px;padding:1px 8px;font-weight:600}
+.entry-tbl td.in-td input.moi{border:2px dashed #93c5fd}
+.entry-tbl td.prev-td.moi-td{background:#f8fafc!important}
+.entry-tbl td.prev-td.moi-td .prev{color:var(--muted);background:transparent}
+.them-hs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;background:#fff;border:1px dashed var(--line);border-radius:12px}
+.them-hs input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.them-hs #themTen{flex:1 1 220px;min-width:0}
+.them-hs #themStt{width:80px}
+.khoa-nhap .them-hs{display:none}
