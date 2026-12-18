@@ -533,3 +533,10 @@ body.tab-quyen .filters{display:none}
 #tabThongKe:has(#tkKetQua:empty) .panel-head .btn,
 #tabBanDoCL:has(#clKetQua:empty) .panel-head .btn,
 #tabLich:has(#lichKetQua:empty) .panel-head .btn{visibility:hidden}
+/* Khi phần dữ liệu chính của tab còn đang tải, ẩn hẳn các mục phía sau (tiêu đề, ô chọn, bảng phụ),
+   chỉ để tiêu đề đầu trang + khung xám; dữ liệu về thì các mục hiện ra cùng lúc */
+#tabLich:has(#lichKetQua .skeleton, #lichKetQua:empty) #lichKetQua ~ *,
+#tabBanDoCL:has(#clKetQua .skeleton, #clKetQua:empty) :is(#clLegend, #clKetQua ~ *),
+#tabQuyen:has(#quyenKetQua .skeleton, #quyenKetQua:empty) #quyenKetQua ~ *,
+#banDo:has(#luoiLop .skeleton, #luoiLop:empty) .map-toolbar,
+#nhap:has(#bangHS .skeleton, #bangHS:empty) :is(.note, .entry-head .dl-group, #tienDo){display:none}
