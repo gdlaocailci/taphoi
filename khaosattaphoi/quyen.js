@@ -45,8 +45,12 @@ function veQuyen() {
   const d = QUYEN.d, toi = AUTH.email;
   // Dòng đang sửa đã bị xoá/đổi ở nơi khác thì thoát chế độ sửa
   if (QUYEN.suaTai && !(d.tai || []).some(p => p.khoa === QUYEN.suaTai.khoa)) { QUYEN.suaTai = null; xoaNhap('q_tai'); }
+  // Giáo viên: ô tích "Sửa lần đã qua" (máy chủ cũ chưa gửi d.suaLan thì không hiện)
+  const suaLan = Array.isArray(d.suaLan) ? d.suaLan : null;
   const dong = (e, loai, ghiChu, khoa) => `<li><span class="q-av">${esc(e[0].toUpperCase())}</span>
       <span class="q-mail">${esc(e)}${ghiChu ? ` <em>${ghiChu}</em>` : ''}</span>
+      ${loai === 'gv' && suaLan ? `<label class="q-sualan" title="Cho phép bổ sung và sửa điểm các lần khảo sát đã lưu (như quản trị)">
+        <input type="checkbox" data-sualan="${esc(e)}"${suaLan.includes(e) ? ' checked' : ''}> Sửa lần đã qua</label>` : ''}
       ${khoa ? '' : `<button class="q-xoa" data-loai="${loai}" data-email="${esc(e)}" title="Xoá quyền">✕</button>`}</li>`;
   const loc = QUYEN.loc.trim().toLowerCase();
   const gv = d.gv.filter(e => !loc || e.includes(loc));
@@ -66,7 +70,7 @@ function veQuyen() {
       // Quản trị mặc định (Config.gs) không hiển thị; máy chủ vẫn giữ quyền cho email này
       d.admin.filter(e => !d.macDinh.includes(e)).map(e => dong(e, 'admin', e === toi ? 'bạn' : '', e === toi)).join(''),
       d.admin.filter(e => !d.macDinh.includes(e)).length)
-    + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.',
+    + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.' + (suaLan ? ' Tích "Sửa lần đã qua" để cho bổ sung, sửa điểm các lần đã lưu.' : ''),
       gv.map(e => dong(e, 'gv', '', false)).join(''), d.gv.length)
     // Máy chủ cũ chưa gửi d.tai thì không hiện thẻ này
     + (Array.isArray(d.tai) ? the('tai', 'Email được tải đề', 'Chỉ dùng cho đề chọn hình thức tải "Email được chỉ định tải đề". Không gồm quyền nhập điểm. Mỗi dòng là một phạm vi môn, khối, ngày thi; để trống là tất cả.',
@@ -89,6 +93,8 @@ function veQuyen() {
     if (!confirm(`Xoá quyền ${ten} của ${b.dataset.email}${b.dataset.pv ? ' (' + b.dataset.pv + ')' : ''}?`)) return;
     guiQuyen('xoa', b.dataset.loai, [b.dataset.email], b, b.dataset.khoa ? { khoa: [b.dataset.khoa] } : {});
   });
+  $('quyenKetQua').querySelectorAll('[data-sualan]').forEach(cb => cb.onchange = () =>
+    guiQuyen(cb.checked ? 'them' : 'xoa', 'sualan', [cb.dataset.sualan], cb.closest('label')));
   $('quyenKetQua').querySelectorAll('.q-them').forEach(f => khoiPhucNhap(f, 'q_' + f.dataset.loai));
   $('quyenKetQua').querySelectorAll('.q-sua').forEach(b => b.onclick = () => batSuaTai(b.dataset.khoa));
   const huy = $('quyenKetQua').querySelector('.q-huy');
@@ -159,12 +165,13 @@ async function guiQuyen(thaoTac, loai, emails, btn, them = {}) {
     QUYEN.d = r;
     if (thaoTac === 'them') xoaNhap('q_' + loai);
     veQuyen();
-    const ten = { admin: 'quản trị', gv: 'giáo viên', tai: 'tải đề' }[loai];
+    const ten = { admin: 'quản trị', gv: 'giáo viên', tai: 'tải đề', sualan: 'sửa lần đã qua' }[loai];
     if (!r.thayDoi) bao('Không có thay đổi (email đã có sẵn hoặc không có trong danh sách).', 'warn');
     else bao(thaoTac === 'them' ? `Đã thêm ${r.thayDoi} email ${ten}.` : `Đã xoá quyền ${ten}: ${emails.join(', ')}.`);
   } catch (e) {
     bao(e.message, 'err'); xuLyLoiQuyen(e.message);
     btn.disabled = false; btn.innerHTML = cu;
+    if (loai === 'sualan') veQuyen(); // vẽ lại ô tích về trạng thái cũ, gắn lại sự kiện
   } finally { tai(false); }
 }
 

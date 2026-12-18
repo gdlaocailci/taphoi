@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-18.8';
+const PHIEN_BAN_CAN = '2026-12-18.9';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -367,12 +367,12 @@ function themHocSinh() {
 }
 
 /* ===== Quyền với lần đã lưu (máy chủ kiểm tra lại khi lưu) =====
- * Quản trị: bổ sung và sửa mọi ô. Giáo viên: chỉ bổ sung ô còn trống, trong hạn (mặc định 7 ngày) sau ngày khảo sát. */
+ * Quản trị và giáo viên được tích "Sửa lần đã qua" (tab Phân quyền): bổ sung và sửa mọi ô. Giáo viên: chỉ bổ sung ô còn trống, trong hạn (mặc định 7 ngày) sau ngày khảo sát. */
 const laQT_ = () => typeof AUTH === 'object' && AUTH.vaiTro === 'admin' && AUTH.exp > Date.now();
 const congNgay = (iso, n) => { const t = new Date(iso + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 function cheDoLan(d) {
   if (!d || !d.daCo) return 'moi';
-  if (laQT_()) return 'sua';
+  if (laQT_() || (typeof AUTH === 'object' && AUTH.suaLanCu && AUTH.exp > Date.now())) return 'sua';
   const ngay = d.ngayKS && d.ngayKS.khaoSat;
   return ngay && congNgay(ngay, d.hanBoSung || 7) >= homNay() ? 'bosung' : 'khoa';
 }
@@ -384,7 +384,7 @@ function ghiChuLan(d) {
   const dmy = iso => iso.split('-').reverse().join('/');
   o.hidden = c === 'moi';
   o.className = 'ghi-chu-lan ' + c;
-  o.innerHTML = c === 'sua' ? `🔓 <b>Quản trị</b>: được bổ sung và sửa mọi điểm của ${esc(lan)}. Mọi thay đổi được ghi nhật ký (điểm cũ → mới).`
+  o.innerHTML = c === 'sua' ? `🔓 <b>${laQT_() ? 'Quản trị' : 'Được cấp quyền sửa lần đã qua'}</b>: được bổ sung và sửa mọi điểm của ${esc(lan)}. Mọi thay đổi được ghi nhật ký (điểm cũ → mới).`
     : c === 'bosung' ? `✏️ <b>Giáo viên</b>: chỉ bổ sung ô còn trống của ${esc(lan)}, hạn đến hết ngày <b>${dmy(congNgay(ngay, han))}</b>. Ô đã có điểm bị khoá, cần quản trị sửa.`
     : `🔒 ${esc(lan)} ${ngay ? `đã quá hạn bổ sung (${han} ngày sau ngày khảo sát ${dmy(ngay)})` : 'chưa có ngày khảo sát'}. Chỉ <b>quản trị</b> bổ sung hoặc sửa được; giáo viên vẫn xem được kết quả.`;
 }
