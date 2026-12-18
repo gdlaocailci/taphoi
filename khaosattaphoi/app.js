@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-18.7';
+const PHIEN_BAN_CAN = '2026-12-18.8';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -248,6 +248,10 @@ function hienManNhap(ban, d, lan) {
     `<option value="${esc(l)}"${l === lan ? ' selected' : ''}>${esc(l)}${(ban.lanTrongThang || []).includes(l) ? ' (đã lưu)' : ' (nhập mới)'}</option>`).join('')}</select>`;
   $('lanKS').onchange = e => moLop(ban.lop, null, e.target.value);
   ganNgayNhap(daCo ? (d || {}) : ban);
+  // Lần đã lưu có ngày: giữ nguyên ngày (quản trị sửa ở mục Ngày khảo sát)
+  const giuNgay = daCo && !!(d && d.ngayKS && d.ngayKS.khaoSat);
+  $('ngayKS').disabled = giuNgay;
+  if (giuNgay) $('ngayKSNguon').textContent = 'ngày đã lưu của lần này';
   if ($('nhap').hidden) history.pushState({ nhap: 1 }, '');
   $('banDo').hidden = true; $('nhap').hidden = false; $('thanhLuu').hidden = !d;
   document.body.classList.add('entry');
@@ -266,7 +270,8 @@ function veBangNhap(d) {
   // Hiện đủ các môn đang khảo sát, kể cả môn chưa có điểm (VD Tiếng Việt chưa nhập lần trước) để nhập bổ sung
   const coDiem = v => v !== null && v !== undefined;
   const mon = state.dm.monKS || state.dm.mon;
-  $('bangHS').innerHTML = `<div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
+  $('bangHS').innerHTML = `<div id="ghiChuLan" class="ghi-chu-lan" hidden></div>
+    <div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
       <button class="btn ghost small" data-chon="yeu">Chỉ HS có môn dưới 5</button>
       <button class="btn ghost small" data-chon="tat">Chọn tất cả</button>
       <button class="btn ghost small" data-chon="bo">Bỏ chọn</button>
@@ -342,6 +347,29 @@ function themHocSinh() {
   if (o && !o.disabled) o.focus();
 }
 
+/* ===== Quyền với lần đã lưu (máy chủ kiểm tra lại khi lưu) =====
+ * Quản trị: bổ sung và sửa mọi ô. Giáo viên: chỉ bổ sung ô còn trống, trong hạn (mặc định 7 ngày) sau ngày khảo sát. */
+const laQT_ = () => typeof AUTH === 'object' && AUTH.vaiTro === 'admin' && AUTH.exp > Date.now();
+const congNgay = (iso, n) => { const t = new Date(iso + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+function cheDoLan(d) {
+  if (!d || !d.daCo) return 'moi';
+  if (laQT_()) return 'sua';
+  const ngay = d.ngayKS && d.ngayKS.khaoSat;
+  return ngay && congNgay(ngay, d.hanBoSung || 7) >= homNay() ? 'bosung' : 'khoa';
+}
+/** Ô bị khoá theo quyền của lần đang mở (dùng cả ở apDungQuyen) */
+function oBiKhoa(i) { const c = cheDoLan(state.lop); return c === 'khoa' || (c === 'bosung' && i.dataset.luu !== undefined); }
+function ghiChuLan(d) {
+  const o = $('ghiChuLan'); if (!o) return;
+  const c = cheDoLan(d), lan = d.lanTiepTheo, han = d.hanBoSung || 7, ngay = d.ngayKS && d.ngayKS.khaoSat;
+  const dmy = iso => iso.split('-').reverse().join('/');
+  o.hidden = c === 'moi';
+  o.className = 'ghi-chu-lan ' + c;
+  o.innerHTML = c === 'sua' ? `🔓 <b>Quản trị</b>: được bổ sung và sửa mọi điểm của ${esc(lan)}. Mọi thay đổi được ghi nhật ký (điểm cũ → mới).`
+    : c === 'bosung' ? `✏️ <b>Giáo viên</b>: chỉ bổ sung ô còn trống của ${esc(lan)}, hạn đến hết ngày <b>${dmy(congNgay(ngay, han))}</b>. Ô đã có điểm bị khoá, cần quản trị sửa.`
+    : `🔒 ${esc(lan)} ${ngay ? `đã quá hạn bổ sung (${han} ngày sau ngày khảo sát ${dmy(ngay)})` : 'chưa có ngày khảo sát'}. Chỉ <b>quản trị</b> bổ sung hoặc sửa được; giáo viên vẫn xem được kết quả.`;
+}
+
 /** Vẽ lại bảng (ve) mà giữ điểm đã gõ, khớp theo họ tên + môn. */
 function giuDiemDaGo(d, ve) {
   const daGo = {};
@@ -409,8 +437,9 @@ function apDungChon() {
     const h = d.hocSinh[+tr.dataset.i], chon = c.has(h.hoTen);
     tr.classList.toggle('bo', !chon);
     tr.querySelector('.chon-hs').checked = chon;
-    tr.querySelectorAll('input[data-mon]').forEach(i => i.disabled = !chon || !coQ);
+    tr.querySelectorAll('input[data-mon]').forEach(i => i.disabled = !chon || !coQ || oBiKhoa(i));
   });
+  ghiChuLan(d);
   const yeu = d.hocSinh.filter(h => h.monYeu && h.monYeu.length).length;
   $('chonTomTat').innerHTML = `Đã chọn <b>${c.size}</b>/${d.hocSinh.length} em (${yeu} em có môn dưới 5)`;
   capNhatTienDo();
@@ -495,7 +524,8 @@ async function luu() {
       idToken: typeof AUTH === 'object' ? AUTH.token : ''
     });
     if (r.khongDoi) { bao('Không có điểm nào thay đổi so với lần trước nên không lưu.', 'warn'); return; }
-    bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop}, ngày khảo sát ${(r.ngayKS || ngayKS).split('-').reverse().join('/')}.`);
+    bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop}, ngày khảo sát ${(r.ngayKS || ngayKS).split('-').reverse().join('/')}.`
+      + (r.biChan ? ` Bỏ qua ${r.biChan} ô sửa điểm đã lưu (cần quản trị).` : ''));
     if (typeof NK === 'object') NK.khoa = '';
     veBanDo();
     // Máy chủ gửi kèm bản đồ mới thì vẽ luôn, khỏi gọi lại (máy chủ cũ chưa gửi thì tải như trước)
