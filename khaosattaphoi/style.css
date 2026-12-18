@@ -384,6 +384,8 @@ body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
 .q-mail em{font-style:normal;font-size:.72rem;background:#fef3c7;color:#92400e;border-radius:999px;padding:1px 8px;margin-left:4px}
 .q-xoa{border:0;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:.95rem}
 .q-xoa:hover{background:var(--red-bg);color:var(--red)}
+.q-sua:hover{background:#eff6ff;color:var(--blue)}
+.q-list li.q-dang-sua{background:#fffbeb}
 .q-trong{justify-content:center;padding:18px}
 @media (max-width:860px){.quyen-grid{grid-template-columns:1fr}}
 /* Máy tính: các thẻ quyền cao bằng nhau, ô nhập thẳng hàng; thẻ môn rộng bằng lưới phía trên */
