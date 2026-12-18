@@ -236,6 +236,8 @@ function cacDot(ban) {
   (ban.dsDot || []).forEach(x => them(x.thang, x.lan, !!x.daLuu));
   if (ban.dotTruoc) them(ban.dotTruoc.thang, ban.dotTruoc.lan);
   if (ban.dotGoc) them(ban.dotGoc.thang, ban.dotGoc.lan);
+  // Mọi đợt đã có dữ liệu của lớp (máy chủ từ bản 2026-12-18.12): mở lại được cả đợt đầu tiên (điểm gốc)
+  (ban.cacDot || []).forEach(k => { const [thang, lan] = String(k).split('|'); them(thang, lan); });
   (ban.hocSinh || []).forEach(h => Object.values(h.nguon || {}).forEach(n => them(n.thang, n.lan)));
   cacLan(ban).forEach(l => them(t, l, (ban.lanTrongThang || []).includes(l)));
   return [...m.values()].sort((a, b) => dsT.indexOf(a.thang) - dsT.indexOf(b.thang) || dsL.indexOf(a.lan) - dsL.indexOf(b.lan));
