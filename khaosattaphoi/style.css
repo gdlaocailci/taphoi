@@ -636,3 +636,24 @@ body.tab-quyen .filters{display:none}
 /* Điểm lần trước đã đạt (từ 5 trở lên): chữ đậm, màu xanh sẫm hơn cho dễ đọc, kể cả dòng không chọn */
 .entry-tbl td.prev-td.pass .prev{font-weight:800;color:#15803d}
 .entry-tbl tr.bo td.prev-td.pass{opacity:.8}
+
+/* Điểm gốc: lớp chưa có điểm (thẻ xanh dương), màn nhập không cột "Lần trước" */
+.card.blue::before{background:var(--blue)}
+.badge.blue{background:#dbeafe;color:var(--blue)}
+.card .meta.chua-diem{color:var(--blue);font-size:.78rem;margin-top:-2px}
+.lh-ngay{margin:0 0 10px}
+@media (max-width:720px){
+  .entry-tbl.goc td.in-td{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+  .entry-tbl.goc td.in-td::before{content:attr(data-mon);color:var(--muted);font-size:.88rem}
+}
+
+/* Lên lớp (chuyển danh sách sang năm học mới) */
+.ll-chon{display:flex;flex-wrap:wrap;gap:10px 18px;margin:0 0 10px;font-size:.9rem;font-weight:600}
+.ll-chon label{display:flex;align-items:center;gap:8px}
+.ll-chon input,.ll-chon select,.ll-lop{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.ll-chon input{width:120px}.ll-lop{width:96px;text-transform:uppercase}
+.ll-bang td{vertical-align:top}
+.ll-bang summary{cursor:pointer;color:var(--navy);font-size:.86rem}
+.ll-hs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:2px 12px;margin-top:6px;font-size:.84rem;font-weight:400}
+.ll-hs label{display:flex;align-items:center;gap:6px}
+.ll-lop::placeholder{text-transform:none}
