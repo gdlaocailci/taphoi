@@ -485,3 +485,12 @@ body.tab-quyen .filters{display:none}
 .topbar{position:sticky;top:0;z-index:30}
 .de-gio{display:flex;align-items:center;gap:3px}
 .de-gio select{flex:1;min-width:0}
+
+/* Ẩn nút tải xuống / in / xuất khi dữ liệu của tab chưa tải xong (đang hiện khung xám hoặc khung còn trống);
+   dùng visibility để giữ chỗ, dữ liệu về thì nút hiện tại chỗ, không xô lệch bố cục */
+#banDo:has(#luoiLop .skeleton, #luoiLop:empty) .dl-group,
+.tabpane:has(.skeleton) .panel-head .btn,
+#tabTraCuu:has(#tcKetQua:empty) .panel-head .btn,
+#tabThongKe:has(#tkKetQua:empty) .panel-head .btn,
+#tabBanDoCL:has(#clKetQua:empty) .panel-head .btn,
+#tabLich:has(#lichKetQua:empty) .panel-head .btn{visibility:hidden}
