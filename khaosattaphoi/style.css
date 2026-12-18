@@ -539,7 +539,7 @@ body.tab-quyen .filters{display:none}
 #tabBanDoCL:has(#clKetQua .skeleton, #clKetQua:empty) :is(#clLegend, #clKetQua ~ *),
 #tabQuyen:has(#quyenKetQua .skeleton, #quyenKetQua:empty) #quyenKetQua ~ *,
 #banDo:has(#luoiLop .skeleton, #luoiLop:empty) .map-toolbar,
-#nhap:has(#bangHS .skeleton, #bangHS:empty) :is(.note, .entry-head .dl-group, #tienDo){display:none}
+#nhap:has(#bangHS .skeleton, #bangHS:empty) :is(.note, .entry-head .dl-group, #tienDo, #chonBar){display:none}
 
 /* Thêm học sinh vào lớp (màn nhập điểm) */
 .tag-moi{font-style:normal;font-size:.72rem;background:#dbeafe;color:var(--blue);border-radius:999px;padding:1px 8px;font-weight:600}
@@ -617,3 +617,22 @@ body.tab-quyen .filters{display:none}
 .ghi-chu-lan.khoa{background:#fffbeb;border-color:#fde68a;color:#92400e}
 .q-sualan{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--navy);white-space:nowrap;cursor:pointer}
 .q-sualan input{accent-color:var(--navy)}
+
+/* Màn nhập điểm (máy tính): cố định khung đầu (nút quay lại, tiêu đề, lần/ngày KS, ghi chú, chọn đối tượng)
+   ngay dưới thanh trên cùng; hàng tiêu đề bảng (môn, Lần trước/Lần này) dính tiếp dưới khung.
+   --cao-top/--cao-dau do app.js đo. Điện thoại hoặc màn thấp giữ cuộn như cũ. */
+.chon-bar:empty{display:none}
+.dau-nhap{display:contents} /* điện thoại/màn thấp: bố cục và cuộn như cũ */
+@media (min-width:721px) and (min-height:600px){
+  .dau-nhap{display:block;position:sticky;top:var(--cao-top,0px);z-index:6;background:var(--bg);padding-bottom:4px}
+  .dau-nhap .entry-head{position:static}
+  .dau-nhap .note{margin-bottom:8px}
+  .dau-nhap .chon-bar{margin-bottom:0}
+  #nhap .students{overflow:visible}
+  #nhap .entry-tbl thead th{top:calc(var(--cao-top,0px) + var(--cao-dau,0px))}
+  #nhap .entry-tbl thead tr:nth-child(2) th{top:calc(var(--cao-top,0px) + var(--cao-dau,0px) + var(--cao-h1,38px))}
+}
+
+/* Điểm lần trước đã đạt (từ 5 trở lên): chữ đậm, màu xanh sẫm hơn cho dễ đọc, kể cả dòng không chọn */
+.entry-tbl td.prev-td.pass .prev{font-weight:800;color:#15803d}
+.entry-tbl tr.bo td.prev-td.pass{opacity:.8}

@@ -277,6 +277,7 @@ function hienManNhap(ban, d, lan, thang) {
   window.scrollTo(0, 0);
   if (!d) {
     $('tienDo').textContent = '';
+    $('chonBar').innerHTML = '';
     $('bangHS').innerHTML = Array(6).fill('<div class="row skeleton"></div>').join('');
     return;
   }
@@ -289,12 +290,13 @@ function veBangNhap(d) {
   // Hiện đủ các môn đang khảo sát, kể cả môn chưa có điểm (VD Tiếng Việt chưa nhập lần trước) để nhập bổ sung
   const coDiem = v => v !== null && v !== undefined;
   const mon = state.dm.monKS || state.dm.mon;
-  $('bangHS').innerHTML = `<div id="ghiChuLan" class="ghi-chu-lan" hidden></div>
-    <div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
+  // Thanh chọn đối tượng nằm trong khung đầu cố định (#dauNhap), không cuộn theo bảng
+  $('chonBar').innerHTML = `<span class="chon-lbl">Đối tượng khảo sát lại:</span>
       <button class="btn ghost small" data-chon="yeu">Chỉ HS có môn dưới 5</button>
       <button class="btn ghost small" data-chon="tat">Chọn tất cả</button>
       <button class="btn ghost small" data-chon="bo">Bỏ chọn</button>
-      <span id="chonTomTat" class="chon-tt"></span></div>
+      <span id="chonTomTat" class="chon-tt"></span>`;
+  $('bangHS').innerHTML = `<div id="ghiChuLan" class="ghi-chu-lan" hidden></div>
     <table class="entry-tbl">
     <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => '<col class="c-prev"><col class="c-in">').join('')}</colgroup>
     <thead>
@@ -336,7 +338,7 @@ function veBangNhap(d) {
     cb.checked ? c.add(h.hoTen) : c.delete(h.hoTen);
     apDungChon();
   });
-  $('bangHS').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
+  $('chonBar').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
   apDungChon();
   if (typeof apDungQuyen === 'function') apDungQuyen();
 }
@@ -555,3 +557,21 @@ async function luu() {
     if (typeof apDungQuyen === 'function') apDungQuyen();
   }
 }
+
+/* Cố định khung đầu màn nhập (#dauNhap) dưới thanh trên cùng; đầu bảng điểm dính ngay dưới khung.
+ * Đo chiều cao vào biến CSS --cao-top, --cao-dau, --cao-h1 (đổi khi xoay máy, xuống dòng chữ, vẽ lại bảng). */
+(function () {
+  const tren = document.querySelector('.topbar'), dau = $('dauNhap');
+  if (!dau || !window.ResizeObserver) return;
+  const goc = document.documentElement.style;
+  const doCao = () => {
+    goc.setProperty('--cao-top', (tren ? tren.offsetHeight : 0) + 'px');
+    goc.setProperty('--cao-dau', dau.offsetHeight + 'px');
+    const h1 = document.querySelector('#bangHS thead tr'); // hàng tên môn: hàng Lần trước/Lần này dính ngay dưới
+    if (h1 && h1.offsetHeight) goc.setProperty('--cao-h1', h1.offsetHeight + 'px');
+  };
+  const ro = new ResizeObserver(doCao);
+  if (tren) ro.observe(tren);
+  ro.observe(dau);
+  ro.observe($('bangHS'));
+})();
