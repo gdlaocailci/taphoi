@@ -33,7 +33,7 @@ function chuyenTab(tab) {
   document.body.classList.toggle('entry', ks && !$('nhap').hidden);
   if (ks) { $('tkFilters').innerHTML = ''; return; }
   if (tab === 'tabQuyen') { $('tkFilters').innerHTML = ''; moQuyen(); return; }
-  if (tab === 'tabDe') { $('tkFilters').innerHTML = ''; moDe(true); return; }
+  if (tab === 'tabDe') { $('tkFilters').innerHTML = ''; moDe(); return; } // dùng lại danh sách vừa tải (≤60 giây)
   moThongKe();
 }
 /** Làm mới dữ liệu của tab đang xem mà không tải lại trang (giữ nguyên phiên đăng nhập). */

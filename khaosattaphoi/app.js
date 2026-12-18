@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-16.4';
+const PHIEN_BAN_CAN = '2026-12-18.1';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -70,6 +70,10 @@ const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
 (async function init() {
   khungChoBanDo();
   tai(true);
+  // Gọi bản đồ SONG SONG với danh mục theo năm học/tháng lần trước (thường trùng), khỏi chờ nối tiếp 2 lượt
+  let doan = null;
+  try { doan = JSON.parse(localStorage.getItem('ksDotMacDinh') || 'null'); } catch (e) { /* bỏ qua */ }
+  const banDoTruoc = doan && api.get('banDoKhaoSat', { namHoc: doan.namHoc, thang: doan.thang, kemDanhSach: 1 }).catch(() => null);
   try {
     state.dm = await api.get('danhMuc');
     fill($('namHoc'), state.dm.namHoc);
@@ -79,7 +83,9 @@ const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
     if (state.dm.thang.includes(m)) $('thang').value = m;
     $('nguoiNhap').value = localStorage.getItem('nguoiNhap') || '';
     if (typeof khoiTaoDangNhap === 'function') khoiTaoDangNhap(state.dm.googleClientId);
-    await taiBanDo();
+    const chon = { namHoc: $('namHoc').value, thang: $('thang').value };
+    localStorage.setItem('ksDotMacDinh', JSON.stringify(chon));
+    await taiBanDo(doan && doan.namHoc === chon.namHoc && doan.thang === chon.thang ? banDoTruoc : null);
   } catch (e) { bao(e.message, 'err'); }
   finally { tai(false); }
 })();
@@ -102,13 +108,15 @@ function khungChoBanDo() {
   $('luoiLop').innerHTML = Array(12).fill('<div class="card skeleton"></div>').join('');
 }
 
-async function taiBanDo() {
+/** sanCo: lượt gọi banDoKhaoSat đã chạy sẵn (lúc khởi động); rỗng hoặc lỗi thì gọi mới */
+async function taiBanDo(sanCo) {
   const btn = $('btnTai');
   btn.disabled = true; btn.classList.add('busy');
   khungChoBanDo(); tai(true);
   try {
     // kemDanhSach=1: lấy luôn danh sách HS yếu của mọi lớp, bấm lớp là hiện ngay
-    state.banDo = await api.get('banDoKhaoSat', { namHoc: $('namHoc').value, thang: $('thang').value, kemDanhSach: 1 });
+    state.banDo = (sanCo instanceof Promise && await sanCo)
+      || await api.get('banDoKhaoSat', { namHoc: $('namHoc').value, thang: $('thang').value, kemDanhSach: 1 });
     state.dsCache = {};
     veTongQuan(); veLuoi();
   } catch (e) {
@@ -367,13 +375,15 @@ async function luu() {
   try {
     const r = await api.post('luuKetQua', {
       namHoc: $('namHoc').value, thang: $('thang').value, lan: d.lanTiepTheo,
-      lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua, ngayKS,
+      lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua, ngayKS, kemBanDo: 1,
       idToken: typeof AUTH === 'object' ? AUTH.token : ''
     });
     if (r.khongDoi) { bao('Không có điểm nào thay đổi so với lần trước nên không lưu.', 'warn'); return; }
     bao(`✅ Đã lưu ${r.soDong} học sinh (${r.soO ?? soO} điểm thay đổi) lớp ${d.lop}, ngày khảo sát ${(r.ngayKS || ngayKS).split('-').reverse().join('/')}.`);
     if (typeof NK === 'object') NK.khoa = '';
-    veBanDo(); taiBanDo();
+    veBanDo();
+    // Máy chủ gửi kèm bản đồ mới thì vẽ luôn, khỏi gọi lại (máy chủ cũ chưa gửi thì tải như trước)
+    if (Array.isArray(r.banDo)) { state.banDo = r.banDo; state.dsCache = {}; veTongQuan(); veLuoi(); } else taiBanDo();
   } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
   finally {
     btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = '💾 Lưu kết quả'; tai(false);

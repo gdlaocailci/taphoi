@@ -7,22 +7,24 @@
  * Việc ẩn/hiện ở đây chỉ để hiển thị: MÁY CHỦ mới là nơi quyết định (lọc danh sách và kiểm tra lại
  * giờ, quyền khi bấm Tải), nên chỉnh đồng hồ máy tính hay sửa trang cũng không lấy được đề sớm.
  * ===================================================================== */
-const DE = { d: null, ai: null, hen: null };
+const DE = { d: null, ai: null, hen: null, luc: 0 };
 const DE_MON_GOI_Y = ['Toán', 'Tiếng Việt', 'Tiếng Anh', 'Khoa học', 'Lịch sử và Địa lí', 'Tin học', 'Công nghệ'];
 const DE_TOI_DA_MB = 10;
 const TEN_TRANG_THAI_DE = { chuamo: ['Chưa mở', 'gray'], dangmo: ['Đang mở', 'green'], dadong: ['Đã đóng', 'amber'] };
 const ngayVN = iso => iso ? iso.split('-').reverse().join('/') : '';
-const TEN_CHE_DO = { chidinh: 'Người được chỉ định nhập điểm', email: 'Người đăng nhập bằng email', congkhai: 'Bất kỳ ai truy cập web' };
+const TEN_CHE_DO = { chidinh: 'Người được chỉ định nhập điểm', dsde: 'Email được chỉ định tải đề', email: 'Người đăng nhập bằng email', congkhai: 'Bất kỳ ai truy cập web' };
 const khoiTen = k => k === 'Tất cả' ? 'Tất cả các khối' : 'Khối ' + k;
 
+/** lamMoi: luôn hỏi máy chủ. Không truyền: dùng danh sách vừa tải nếu chưa quá 60 giây và cùng tài khoản. */
 async function moDe(lamMoi) {
   const box = $('deKetQua');
-  if (!DE.d || lamMoi) {
+  const cu = !DE.d || Date.now() - DE.luc > 60000 || DE.ai !== AUTH.email + '|' + AUTH.vaiTro;
+  if (lamMoi || cu) {
     if (!DE.d) box.innerHTML = '<div class="row skeleton"></div>'.repeat(3);
     tai(true);
     try {
       DE.d = await api.post('dsDeKiemTra', { idToken: AUTH.token || '', namHoc: $('namHoc').value });
-      DE.ai = AUTH.email + '|' + AUTH.vaiTro;
+      DE.ai = AUTH.email + '|' + AUTH.vaiTro; DE.luc = Date.now();
     } catch (e) {
       box.innerHTML = `<div class="empty">Không tải được danh sách đề: ${esc(e.message)}</div>`;
       bao(e.message, 'err'); return;
@@ -168,7 +170,7 @@ async function guiDe(f, action) {
     // Máy chủ trả lại danh sách của năm học vừa ghi; quản trị chuyển ô Năm học đầu trang theo cho khớp
     const r = await api.post(action, body);
     if (r.vaiTro === 'admin') $('namHoc').value = body.namHoc;
-    DE.d = r;
+    DE.d = r; DE.luc = Date.now();
     $('hopThoai').hidden = true;
     veDe();
     if (action === 'themDeKiemTra') xoaNhap('de');
@@ -194,7 +196,7 @@ async function xoaDe(ma, btn) {
   if (!confirm(`Xoá đề ${x.mon} – ${khoiTen(x.khoi)}, ${x.dot}, ngày ${ngayVN(x.ngay)}?\nTệp đề và đáp án được chuyển vào thùng rác Drive (khôi phục được trong 30 ngày).`)) return;
   btn.disabled = true; tai(true);
   try {
-    DE.d = await api.post('xoaDeKiemTra', { idToken: AUTH.token, ma, namHoc: $('namHoc').value });
+    DE.d = await api.post('xoaDeKiemTra', { idToken: AUTH.token, ma, namHoc: $('namHoc').value }); DE.luc = Date.now();
     veDe(); bao('Đã xoá đề.');
   } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); btn.disabled = false; }
   finally { tai(false); }
