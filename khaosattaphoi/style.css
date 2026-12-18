@@ -501,6 +501,27 @@ body.tab-quyen .filters{display:none}
 .de-gio{display:flex;align-items:center;gap:3px}
 .de-gio select{flex:1;min-width:0}
 
+/* Hộp "Sửa đề": lưới 3 cột đều (năm học/môn/khối · ngày/giờ làm/giờ mở · số phút/đợt/hình thức),
+   nhãn 1 dòng, ô cao bằng nhau; chỉ áp dụng trong hộp sửa (.de-form.sua), form Thêm đề giữ nguyên */
+.de-form.sua .de-fields{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 14px;margin-top:16px}
+.de-form.sua .de-hang{display:contents}
+.de-form.sua .de-fields>.field,.de-form.sua .de-hang>.field{grid-column:span 2;min-width:0}
+.de-form.sua .de-fields>.field.grow{grid-column:1/-1}
+.de-form.sua .de-fields>.field.grow:has(input[type=file]){grid-column:span 3}
+.de-form.sua .field>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.de-form.sua .de-fields select,.de-form.sua .de-fields input:not([type=file]):not([type=checkbox]){width:100%;height:42px;padding:0 10px;font-size:.95rem}
+.de-form.sua .de-gio{gap:6px}
+.de-form.sua .de-fields input[type=file]{width:100%;min-height:42px}
+.de-form.sua .field small{display:flex;flex-wrap:wrap;align-items:center;line-height:1.6}
+.de-form.sua .de-luu-y{margin-top:16px}
+@media (max-width:600px){
+  .de-form.sua .de-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+  .de-form.sua .de-fields>.field,.de-form.sua .de-hang>.field{grid-column:span 1}
+  .de-form.sua .de-fields>label.field:has(select[name=cheDo]),
+  .de-form.sua .de-fields>.field.grow,.de-form.sua .de-fields>.field.grow:has(input[type=file]){grid-column:1/-1}
+  .de-form.sua .de-fields select,.de-form.sua .de-fields input:not([type=file]):not([type=checkbox]){padding:0 8px}
+}
+
 /* Ẩn nút tải xuống / in / xuất khi dữ liệu của tab chưa tải xong (đang hiện khung xám hoặc khung còn trống);
    dùng visibility để giữ chỗ, dữ liệu về thì nút hiện tại chỗ, không xô lệch bố cục */
 #banDo:has(#luoiLop .skeleton, #luoiLop:empty) .dl-group,
