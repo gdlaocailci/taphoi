@@ -615,3 +615,5 @@ body.tab-quyen .filters{display:none}
 .ghi-chu-lan.sua{background:#eff6ff;border-color:#bfdbfe}
 .ghi-chu-lan.bosung{background:#f0fdf4;border-color:#bbf7d0}
 .ghi-chu-lan.khoa{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.q-sualan{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--navy);white-space:nowrap;cursor:pointer}
+.q-sualan input{accent-color:var(--navy)}
