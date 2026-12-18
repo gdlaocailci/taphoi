@@ -604,3 +604,9 @@ body.tab-quyen .filters{display:none}
   .lh-them{flex:1 1 100%;max-width:none;min-width:0}
   .lh-xoa{opacity:1}
 }
+/* Hộp chọn lần khảo sát trên màn nhập (lần đã lưu mở lại để xem/bổ sung/sửa) */
+.chon-lan{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:.88rem}
+.chon-lan label{font-weight:600;color:var(--ink,#0f172a)}
+.chon-lan select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;font-weight:600;color:var(--navy)}
+.chon-lan select:focus{outline:2px solid #93c5fd;border-color:#3b82f6}
+.entry-tbl td.in-td input.daluu{font-weight:700}
