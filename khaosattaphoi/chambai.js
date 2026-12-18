@@ -120,6 +120,7 @@ function veKetQuaChamBai(canhBao) {
       <td>${nhan[x.doTinCay] || '–'}</td>
       <td class="muted">${esc(x.ghiChu || '')}${x.trang ? ` <small>(tr. ${esc(x.trang)})</small>` : ''}</td></tr>`).join('')}</tbody></table>
     <div id="cbThieu" class="muted"></div>
+    <label class="cb-ghide"><input type="checkbox" id="cbTichThem" checked> Cả học sinh chưa tích chọn (đã đạt): tự tích chọn và điền điểm</label>
     <label class="cb-ghide"><input type="checkbox" id="cbGhiDe"> Ghi đè cả ô đã có điểm</label>
     <div class="cb-act"><button class="btn primary" id="cbDien">⬇️ Điền vào bảng nhập điểm</button></div>`;
   const bang = $('cbKetQua');
@@ -138,28 +139,37 @@ function capNhatThieuCB() {
   $('cbThieu').innerHTML = thieu.length ? `Chưa thấy bài của ${thieu.length} học sinh: ${esc(thieu.join(', '))}` : 'Đã có bài của mọi học sinh trong lớp.';
 }
 
-/* ---- Điền điểm vào đúng ô (môn, học sinh) cột "Lần này" ---- */
+/* ---- Điền điểm vào đúng ô (môn, học sinh): cột "Lần này" của môn đã chọn (ô nhập có data-mon + data-i) ---- */
 function dienDiemChamBai() {
   const dem = new Map();
   CB.dong.forEach(x => { if (x.idx >= 0) dem.set(x.idx, (dem.get(x.idx) || 0) + 1); });
   const trung = [...dem].filter(([, n]) => n > 1).map(([i]) => CB.d.hocSinh[i].hoTen);
   if (trung.length) { bao(`Có học sinh được chọn cho nhiều bài: ${trung.join(', ')}. Chọn lại cho đúng.`, 'err'); return; }
-  const ghiDe = $('cbGhiDe').checked;
+  const ghiDe = $('cbGhiDe').checked, tichThem = $('cbTichThem').checked;
   const o = [...$('bangHS').querySelectorAll('input[data-mon]')];
-  let n = 0, daCo = 0, loi = 0;
+  let n = 0, daCo = 0, loi = 0, chuaChon = 0, khoa = 0, dau = null;
   CB.dong.forEach(x => {
     if (x.idx < 0) return;
     if (x.diem === null || x.diem < 0 || x.diem > 10) { loi++; return; }
     const inp = o.find(el => +el.dataset.i === x.idx && el.dataset.mon === CB.mon);
     if (!inp) { loi++; return; }
-    if (inp.value.trim() !== '' && !ghiDe) { daCo++; return; }
     const cb = inp.closest('tr').querySelector('.chon-hs');
-    if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+    if (cb && !cb.checked) {
+      if (!tichThem) { chuaChon++; return; }
+      cb.checked = true; cb.dispatchEvent(new Event('change')); // tích chọn thì ô nhập mới được mở
+    }
+    if (inp.disabled) { khoa++; return; } // ô bị khoá (VD điểm đã lưu cần quản trị sửa) thì không ghi
+    if (inp.value.trim() !== '' && !ghiDe) { daCo++; return; }
     inp.value = String(x.diem);
     inp.dispatchEvent(new Event('input'));
+    inp.classList.add('cb-moi'); setTimeout(() => inp.classList.remove('cb-moi'), 4000);
+    if (!dau) dau = inp;
     n++;
   });
   $('hopThoai').hidden = true;
-  bao(`Đã điền ${n} điểm môn ${CB.mon} vào cột "Lần này".` + (daCo ? ` Giữ nguyên ${daCo} ô đã có điểm.` : '')
-    + (loi ? ` Bỏ qua ${loi} dòng thiếu điểm hoặc sai.` : '') + ' Kiểm tra rồi bấm Lưu kết quả.', n ? 'ok' : 'warn');
+  if (dau) dau.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  bao(`Đã điền ${n} điểm môn ${CB.mon} vào cột "Lần này".`
+    + (daCo ? ` Giữ nguyên ${daCo} ô đã có điểm.` : '') + (chuaChon ? ` Bỏ qua ${chuaChon} em chưa tích chọn.` : '')
+    + (khoa ? ` ${khoa} ô bị khoá.` : '') + (loi ? ` ${loi} dòng thiếu điểm hoặc sai.` : '')
+    + ' Kiểm tra rồi bấm Lưu kết quả.', n ? 'ok' : 'warn');
 }
