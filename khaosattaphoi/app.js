@@ -214,39 +214,58 @@ function cacLan(ban) {
   return moi && !da.includes(moi) ? [...da, moi] : da;
 }
 
-/** lan: lần muốn mở; bỏ trống = lần mới cần nhập, không có thì lần gần nhất đã khảo sát. */
-async function moLop(lop, card, lan) {
+/** Mọi lần chọn được trong hộp "Lần khảo sát": các lần của tháng đang xem + các lần đã lưu của tháng trước
+ *  mà điểm "Lần trước" đang lấy từ đó (VD Tháng 11 · Lần 1) để nhập lại/bổ sung ngay, không phải đổi tháng. */
+function cacDot(ban) {
+  const t = $('thang').value, dsT = state.dm.thang, dsL = state.dm.lan, m = new Map();
+  const them = (thang, lan) => { if (thang && lan && dsT.indexOf(thang) <= dsT.indexOf(t)) m.set(thang + '|' + lan, { thang, lan }); };
+  if (ban.dotTruoc) them(ban.dotTruoc.thang, ban.dotTruoc.lan);
+  (ban.hocSinh || []).forEach(h => Object.values(h.nguon || {}).forEach(n => them(n.thang, n.lan)));
+  cacLan(ban).forEach(l => them(t, l));
+  return [...m.values()].sort((a, b) => dsT.indexOf(a.thang) - dsT.indexOf(b.thang) || dsL.indexOf(a.lan) - dsL.indexOf(b.lan));
+}
+
+/** lan: lần muốn mở; bỏ trống = lần mới cần nhập, không có thì lần gần nhất đã khảo sát.
+ *  thang: tháng của lần đó (bỏ trống = tháng đang xem). */
+async function moLop(lop, card, lan, thang) {
   if (card) card.classList.add('pressed');
   const ban = state.banDo.find(x => x.lop === lop);
+  thang = thang || $('thang').value;
+  const cungThang = thang === $('thang').value;
   lan = lan || lanMoi(ban) || cacLan(ban).slice(-1)[0];
-  const laMoi = lan === lanMoi(ban);
-  const khoa = khoaDot() + lop + (laMoi ? '' : '|' + lan);
+  const laMoi = cungThang && lan === lanMoi(ban);
+  const khoa = khoaDot() + lop + (laMoi ? '' : '|' + thang + '|' + lan);
   let d = laMoi && ban.hocSinh ? ban : state.dsCache[khoa];
   if (!d) {
     // Lần đã khảo sát (hoặc máy chủ cũ chưa gửi kèm danh sách): hiện ngay khung chờ rồi tải
-    hienManNhap(ban, null, lan);
+    hienManNhap(ban, null, lan, thang);
     tai(true);
     try {
-      d = await api.get('dsHocSinh', { namHoc: $('namHoc').value, thang: $('thang').value, lop, lan });
+      d = await api.get('dsHocSinh', { namHoc: $('namHoc').value, thang, lop, lan });
+      if (!cungThang) d.thang = thang; // lần của tháng trước: lưu vào đúng tháng đó
       state.dsCache[khoa] = d;
     } catch (e) { bao(e.message, 'err'); veBanDo(); return; }
     finally { tai(false); if (card) card.classList.remove('pressed'); }
   } else if (card) setTimeout(() => card.classList.remove('pressed'), 300);
-  hienManNhap(ban, d, lan);
+  hienManNhap(ban, d, lan, thang);
 }
 
-function hienManNhap(ban, d, lan) {
+function hienManNhap(ban, d, lan, thang) {
   state.lop = d;
-  const daCo = (ban.lanTrongThang || []).includes(lan);
-  $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${$('thang').value} · ${lan}` + (daCo ? ' (đã lưu)' : '');
+  thang = thang || $('thang').value;
+  const cungThang = thang === $('thang').value;
+  const daCo = !cungThang || (ban.lanTrongThang || []).includes(lan);
+  $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${thang} · ${lan}` + (daCo ? ' (đã lưu)' : '');
   $('moTaNhap').textContent = daCo
     ? `"Lần trước" = điểm trước ${lan}. Ô đã điền là điểm đã lưu ở ${lan}: sửa hoặc nhập thêm môn, thêm em rồi bấm Lưu.`
     : `"Lần trước" = lần kiểm tra gần nhất của từng em (ghi dưới điểm) — ${ban.soYeu} học sinh có môn dưới 5`
       + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
   // Hộp chọn lần: lần đã lưu mở lại bảng kết quả lần đó để xem/bổ sung/sửa; lần mới để nhập tiếp
-  $('chonLan').innerHTML = `<label for="lanKS">🔁 Lần khảo sát</label><select id="lanKS">${cacLan(ban).map(l =>
-    `<option value="${esc(l)}"${l === lan ? ' selected' : ''}>${esc(l)}${(ban.lanTrongThang || []).includes(l) ? ' (đã lưu)' : ' (nhập mới)'}</option>`).join('')}</select>`;
-  $('lanKS').onchange = e => moLop(ban.lop, null, e.target.value);
+  $('chonLan').innerHTML = `<label for="lanKS">🔁 Lần khảo sát</label><select id="lanKS">${cacDot(ban).map(x => {
+    const da = x.thang !== $('thang').value || (ban.lanTrongThang || []).includes(x.lan);
+    return `<option value="${esc(x.thang + '|' + x.lan)}"${x.thang === thang && x.lan === lan ? ' selected' : ''}>${esc(x.thang)} · ${esc(x.lan)} (${da ? 'đã lưu' : 'nhập mới'})</option>`;
+  }).join('')}</select>`;
+  $('lanKS').onchange = e => { const [t, l] = e.target.value.split('|'); moLop(ban.lop, null, l, t); };
   ganNgayNhap(daCo ? (d || {}) : ban);
   // Lần đã lưu có ngày: giữ nguyên ngày (quản trị sửa ở mục Ngày khảo sát)
   const giuNgay = daCo && !!(d && d.ngayKS && d.ngayKS.khaoSat);
@@ -388,7 +407,7 @@ function giuDiemDaGo(d, ve) {
 function nhanNguon(n) {
   if (!n || !n.lan) return '';
   const lan = /^Lần\s*(\d+)/i.test(n.lan) ? 'L' + n.lan.match(/\d+/)[0] : /giữa/i.test(n.lan) ? 'GK' : /cuối/i.test(n.lan) ? 'CK' : n.lan;
-  const cungThang = n.thang === $('thang').value;
+  const cungThang = n.thang === ((state.lop && state.lop.thang) || $('thang').value);
   const t = cungThang ? lan : 'T' + (String(n.thang).match(/\d+/) || [n.thang])[0] + '·' + lan;
   return `<small class="nguon${cungThang ? '' : ' cu'}" title="Kiểm tra gần nhất: ${esc(n.thang)} · ${esc(n.lan)}">${esc(t)}</small>`;
 }
@@ -418,7 +437,7 @@ function kiemNgayNhap(nguon) {
 /* ===== Chọn đối tượng khảo sát lại =====
  * Máy chủ gửi toàn bộ lớp; mặc định chọn các em có môn dưới 5. Lựa chọn được nhớ theo năm học|tháng|lớp. */
 state.chon = {};
-const khoaChon = d => khoaDot() + '|' + d.lop + '|' + d.lanTiepTheo;
+const khoaChon = d => khoaDot() + '|' + (d.thang || '') + '|' + d.lop + '|' + d.lanTiepTheo;
 function boChon(d) {
   const k = khoaChon(d);
   // Mặc định: em có môn dưới 5 + em đã có điểm lưu ở lần đang mở (bổ sung/sửa)
@@ -519,7 +538,7 @@ async function luu() {
   btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = '<span class="spin"></span> Đang lưu…'; tai(true);
   try {
     const r = await api.post('luuKetQua', {
-      namHoc: $('namHoc').value, thang: $('thang').value, lan: d.lanTiepTheo,
+      namHoc: $('namHoc').value, thang: d.thang || $('thang').value, lan: d.lanTiepTheo,
       lop: d.lop, nguoiNhap: $('nguoiNhap').value, ketQua, ngayKS, kemBanDo: 1,
       idToken: typeof AUTH === 'object' ? AUTH.token : ''
     });

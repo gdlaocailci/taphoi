@@ -20,7 +20,7 @@ function goiDanhSach(d) {
   // Chỉ các em được chọn làm đối tượng khảo sát lại (mặc định: các em có môn dưới 5)
   const hs = hsDaChon(d);
   const mon = (state.dm.monKS || state.dm.mon).filter(m => hs.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
-  return { lop: d.lop, thang: $('thang').value, namHoc: $('namHoc').value, lan: d.lanTiepTheo, dotTruoc: d.dotTruoc, mon, hs };
+  return { lop: d.lop, thang: d.thang || $('thang').value, namHoc: $('namHoc').value, lan: d.lanTiepTheo, dotTruoc: d.dotTruoc, mon, hs };
 }
 
 /** Lấy danh sách của mọi lớp cần khảo sát (đã có sẵn nếu máy chủ gửi kèm). */
