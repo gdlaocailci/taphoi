@@ -1,0 +1,100 @@
+/**
+ * CHẤM BÀI TỪ PDF — máy chủ (Google Apps Script)
+ *
+ * CÁCH GẮN VÀO DỰ ÁN APPS SCRIPT ĐANG CHẠY (Code.gs không nằm trong kho này nên cần làm tay):
+ *  1) Tạo tệp mới ChamBaiPDF.gs trong dự án Apps Script, dán toàn bộ nội dung tệp này.
+ *  2) Trong hàm xử lý action của Code.gs, ngay sau bước kiểm tra khoá API + quyền nhập điểm
+ *     (đúng đoạn đang bảo vệ action 'luuKetQua'), thêm:
+ *         case 'chamBaiPDF': return chamBaiPDF_(body);
+ *     (dùng đúng tên biến chứa dữ liệu gửi lên và cách bọc kết quả {ok, data, v} như các action khác).
+ *  3) Cài đặt dự án > Thuộc tính tập lệnh: thêm MỘT trong hai khoá
+ *         ANTHROPIC_API_KEY   (dùng Claude)   — tuỳ chọn ANTHROPIC_MODEL, mặc định 'claude-sonnet-5-5'
+ *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-2.5-flash'
+ *     Có cả hai thì dùng Claude. Tuyệt đối không dán khoá vào mã nguồn hay đưa lên GitHub.
+ *  4) Triển khai > Quản lý triển khai > Sửa > Phiên bản mới.
+ */
+
+var CHAM_BAI_TOI_DA_BYTE = 12 * 1024 * 1024; // sau khi giải mã base64
+
+function chamBaiPDF_(b) {
+  if (!b || !b.dapAn || !b.baiLam || !b.dapAn.data || !b.baiLam.data) throw new Error('Thiếu file đáp án hoặc file bài làm.');
+  if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE || b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('File quá lớn, hãy tách nhỏ.');
+  var thang = Number(b.thangDiem) || 10;
+  var dsTen = (b.dsHocSinh || []).slice(0, 80).map(String);
+  var lenh = 'Bạn là giáo viên tiểu học đang chấm bài kiểm tra môn ' + String(b.mon || '') + ', lớp ' + String(b.lop || '') + '.\n'
+    + 'Tài liệu thứ nhất là ĐÁP ÁN / HƯỚNG DẪN CHẤM. Tài liệu thứ hai là BÀI LÀM của cả lớp: mỗi học sinh vài trang, được chụp hoặc scan lần lượt, tên học sinh ghi trên đầu bài.\n'
+    + 'Với MỖI học sinh: đọc tên ghi trên bài, chấm từng câu đúng theo đáp án, cộng điểm trên thang ' + thang + ' điểm (nếu đáp án có điểm từng câu thì dùng điểm đó, nếu không thì chia đều).\n'
+    + 'Quy tắc bắt buộc:\n'
+    + '- Chỉ chấm theo đáp án được cung cấp; không tự thêm tiêu chí, không đoán khi chữ không đọc rõ — hãy cho điểm thấp hơn tin cậy và ghi doTinCay = "thap".\n'
+    + '- Mỗi học sinh đúng một mục, theo thứ tự xuất hiện trong file. Không bỏ sót, không bịa học sinh.\n'
+    + '- Nếu tên đọc được trùng với một tên trong danh sách lớp dưới đây thì ghi đúng tên trong danh sách vào hoTenDoc; nếu không thì ghi nguyên văn tên đọc được.\n'
+    + '- Không đọc được tên hoặc không chấm được thì diem = null và nêu lý do trong ghiChu.\n'
+    + '- ghiChu: ngắn gọn, nêu các câu làm sai/thiếu (ví dụ "sai câu 3, 7").\n'
+    + (b.ghiChu ? '- Lưu ý của giáo viên: ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
+    + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
+    + 'Chỉ trả về MỘT đối tượng JSON, không kèm chữ nào khác, theo mẫu:\n'
+    + '{"ketQua":[{"hoTenDoc":"","diem":0,"soCauDung":0,"tongSoCau":0,"doTinCay":"cao|trungbinh|thap","ghiChu":"","trang":"1-2"}],"canhBao":""}';
+
+  var props = PropertiesService.getScriptProperties();
+  var khoaClaude = props.getProperty('ANTHROPIC_API_KEY'), khoaGemini = props.getProperty('GEMINI_API_KEY');
+  if (!khoaClaude && !khoaGemini) throw new Error('Máy chủ chưa có khoá AI (ANTHROPIC_API_KEY hoặc GEMINI_API_KEY) trong Thuộc tính tập lệnh.');
+  var chu = khoaClaude ? goiClaudeChamBai_(khoaClaude, props.getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', b, lenh)
+                       : goiGeminiChamBai_(khoaGemini, props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash', b, lenh);
+  var j = tachJsonChamBai_(chu);
+  var ds = (j.ketQua || []).map(function (x) {
+    var d = (x.diem === null || x.diem === undefined || x.diem === '') ? null : Number(x.diem);
+    return {
+      hoTenDoc: String(x.hoTenDoc || '').slice(0, 100),
+      diem: (d === null || isNaN(d)) ? null : Math.min(thang, Math.max(0, d)),
+      soCauDung: x.soCauDung === undefined ? null : x.soCauDung, tongSoCau: x.tongSoCau === undefined ? null : x.tongSoCau,
+      doTinCay: ['cao', 'trungbinh', 'thap'].indexOf(x.doTinCay) >= 0 ? x.doTinCay : 'thap',
+      ghiChu: String(x.ghiChu || '').slice(0, 200), trang: String(x.trang || '').slice(0, 20)
+    };
+  });
+  if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
+  return { ketQua: ds, canhBao: String(j.canhBao || '').slice(0, 300) };
+}
+
+function khoiTaiLieuClaude_(f) {
+  var loai = f.mime === 'application/pdf' ? 'document' : 'image';
+  return { type: loai, source: { type: 'base64', media_type: f.mime || 'application/pdf', data: f.data } };
+}
+
+function goiClaudeChamBai_(khoa, model, b, lenh) {
+  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': khoa, 'anthropic-version': '2023-06-01' },
+    payload: JSON.stringify({
+      model: model, max_tokens: 16000,
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, khoiTaiLieuClaude_(b.dapAn),
+        { type: 'text', text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, khoiTaiLieuClaude_(b.baiLam),
+        { type: 'text', text: lenh }
+      ] }]
+    })
+  });
+  var j = JSON.parse(res.getContentText());
+  if (res.getResponseCode() !== 200) throw new Error('AI (Claude) báo lỗi: ' + (j.error && j.error.message || res.getResponseCode()));
+  return j.content.map(function (c) { return c.text || ''; }).join('');
+}
+
+function goiGeminiChamBai_(khoa, model, b, lenh) {
+  function phan(f) { return { inline_data: { mime_type: f.mime || 'application/pdf', data: f.data } }; }
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': khoa },
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, phan(b.dapAn), { text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, phan(b.baiLam), { text: lenh }] }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json' }
+    })
+  });
+  var j = JSON.parse(res.getContentText());
+  if (res.getResponseCode() !== 200) throw new Error('AI (Gemini) báo lỗi: ' + (j.error && j.error.message || res.getResponseCode()));
+  return (j.candidates[0].content.parts || []).map(function (p) { return p.text || ''; }).join('');
+}
+
+function tachJsonChamBai_(s) {
+  var t = String(s || '').replace(/```json|```/g, ''), a = t.indexOf('{'), z = t.lastIndexOf('}');
+  if (a < 0 || z < a) throw new Error('AI trả lời không đúng định dạng, hãy thử lại.');
+  try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { throw new Error('AI trả lời bị cắt dở (bài quá nhiều), hãy tách file bài làm làm hai phần.'); }
+}

@@ -657,3 +657,14 @@ body.tab-quyen .filters{display:none}
 .ll-hs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:2px 12px;margin-top:6px;font-size:.84rem;font-weight:400}
 .ll-hs label{display:flex;align-items:center;gap:6px}
 .ll-lop::placeholder{text-transform:none}
+
+/* Chấm bài từ PDF */
+.cb-form{display:grid;gap:10px;margin:12px 0}
+.cb-form label{display:grid;gap:4px;font-weight:600;font-size:.9rem}
+.cb-form input,.cb-form select,.cb-form textarea{font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px}
+.cb-act{display:flex;gap:12px;align-items:center;margin:10px 0}
+.cb-bang{width:100%;font-size:.9rem}
+.cb-bang select{max-width:190px}
+.cb-bang .cb-diem{width:60px;text-align:center}
+.cb-vang{background:#fef3c7}
+.cb-ghide{display:flex;gap:6px;align-items:center;font-size:.9rem;margin-top:8px}

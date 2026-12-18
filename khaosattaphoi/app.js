@@ -384,6 +384,7 @@ function veBangNhap(d) {
   });
   $('chonBar').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
   apDungChon();
+  if (typeof ganNutChamBai === 'function') ganNutChamBai(d);
   if (typeof apDungQuyen === 'function') apDungQuyen();
 }
 
