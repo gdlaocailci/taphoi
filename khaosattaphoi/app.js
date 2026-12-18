@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-18.3';
+const PHIEN_BAN_CAN = '2026-12-18.5';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -88,13 +88,21 @@ const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
   } else khungChoBanDo();
   try {
     state.dm = await api.get('danhMuc');
+    // Người dùng đã tự chọn năm học/tháng trong lúc chờ danh mục: nhớ để gán lại sau khi nạp lại danh sách chọn
+    const giu = state.tayChon && { namHoc: $('namHoc').value, thang: $('thang').value };
     fill($('namHoc'), state.dm.namHoc);
     fill($('thang'), state.dm.thang);
-    // Mặc định chọn tháng hiện tại nếu có trong danh mục
-    const m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
-    if (state.dm.thang.includes(m)) $('thang').value = m;
+    if (giu) {
+      if (state.dm.namHoc.includes(giu.namHoc)) $('namHoc').value = giu.namHoc;
+      if (state.dm.thang.includes(giu.thang)) $('thang').value = giu.thang;
+    } else {
+      // Mặc định chọn tháng hiện tại nếu có trong danh mục
+      const m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
+      if (state.dm.thang.includes(m)) $('thang').value = m;
+    }
     $('nguoiNhap').value = localStorage.getItem('nguoiNhap') || '';
     if (typeof khoiTaoDangNhap === 'function') khoiTaoDangNhap(state.dm.googleClientId);
+    if (giu) return; // bản đồ đã tải theo lựa chọn của người dùng, không tải đè đợt mặc định
     const chon = { namHoc: $('namHoc').value, thang: $('thang').value };
     localStorage.setItem('ksDotMacDinh', JSON.stringify(chon));
     await taiBanDo(doan && doan.namHoc === chon.namHoc && doan.thang === chon.thang ? banDoTruoc : null, daVe);
@@ -103,7 +111,7 @@ const khoaDot = () => `${$('namHoc').value}|${$('thang').value}`;
 })();
 
 $('btnTai').onclick = taiBanDo;
-$('namHoc').onchange = $('thang').onchange = taiBanDo;
+$('namHoc').onchange = $('thang').onchange = () => { state.tayChon = true; taiBanDo(); };
 $('btnQuayLai').onclick = veBanDo;
 $('btnLuu').onclick = luu;
 window.addEventListener('popstate', () => { if (!$('nhap').hidden) veBanDo(true); });
@@ -227,6 +235,11 @@ function hienManNhap(ban, d) {
     $('bangHS').innerHTML = Array(6).fill('<div class="row skeleton"></div>').join('');
     return;
   }
+  veBangNhap(d);
+}
+
+/** Vẽ bảng chọn đối tượng + nhập điểm của lớp d (dùng lại khi thêm học sinh mà không đổi ngày, không cuộn trang). */
+function veBangNhap(d) {
   // Hiện các môn mà nhóm HS này có điểm lần trước (môn dưới 5: bắt buộc; môn đã đạt: tuỳ chọn, kiểm tra tính bền vững)
   const mon = (state.dm.monKS || state.dm.mon).filter(m => d.hocSinh.some(h => h.diemTruoc[m] !== null && h.diemTruoc[m] !== undefined));
   $('bangHS').innerHTML = `<div class="chon-bar"><span class="chon-lbl">Đối tượng khảo sát lại:</span>
@@ -243,16 +256,26 @@ function hienManNhap(ban, d) {
     <tbody>${d.hocSinh.map((h, i) => `<tr data-i="${i}">
       <td class="stt">${i + 1}</td>
       <td class="name"><label class="chon-o"><input type="checkbox" class="chon-hs" aria-label="Chọn ${esc(h.hoTen)}">
-        <span>${esc(h.hoTen)}</span>${h.monYeu && h.monYeu.length ? '' : ' <em class="tag-dat">đã đạt</em>'}</label></td>
+        <span>${esc(h.hoTen)}</span>${h.moi ? ' <em class="tag-moi">mới thêm</em>' : h.monYeu && h.monYeu.length ? '' : ' <em class="tag-dat">đã đạt</em>'}</label></td>
       ${mon.map(m => {
         const v = h.diemTruoc[m];
+        // Học sinh mới thêm: chưa có điểm lần trước, nhập được mọi môn (không bắt buộc)
+        if (h.moi) return `<td class="prev-td moi-td" data-mon="${esc(m)}"><span class="prev">–</span></td>
+           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}"
+             class="moi" placeholder="Điểm" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
         if (v === null || v === undefined) return `<td colspan="2" class="none-td" data-mon="${esc(m)}">–</td>`;
         const yeu = h.monYeu.includes(m);
         return `<td class="prev-td ${yeu ? '' : 'pass'}" data-mon="${esc(m)}"><span class="prev">${fmt(v)}</span>${nhanNguon(h.nguon && h.nguon[m])}</td>
            <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}" data-prev="${v}"
              class="${yeu ? 'req' : 'opt'}" placeholder="${yeu ? 'Điểm' : 'Tùy chọn'}" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
       }).join('')}
-    </tr>`).join('')}</tbody></table>`;
+    </tr>`).join('')}</tbody></table>
+    <div class="them-hs"><span class="chon-lbl">Thêm học sinh chưa có trong danh sách:</span>
+      <input id="themTen" autocomplete="off" maxlength="100" placeholder="Họ và tên học sinh" aria-label="Họ và tên học sinh cần thêm">
+      <input id="themStt" type="number" min="1" step="1" inputmode="numeric" placeholder="STT" aria-label="Số thứ tự">
+      <button class="btn ghost small" id="btnThemHS">➕ Thêm vào lớp</button></div>`;
+  $('btnThemHS').onclick = themHocSinh;
+  $('themTen').onkeydown = $('themStt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); themHocSinh(); } };
   const inputs = [...$('bangHS').querySelectorAll('input[data-mon]')];
   inputs.forEach((inp, k) => {
     inp.oninput = () => { danhGiaO(inp); capNhatTienDo(); };
@@ -266,6 +289,39 @@ function hienManNhap(ban, d) {
   $('bangHS').querySelectorAll('[data-chon]').forEach(b => b.onclick = () => chonNhanh(b.dataset.chon));
   apDungChon();
   if (typeof apDungQuyen === 'function') apDungQuyen();
+}
+
+/* ===== Thêm học sinh vào lớp =====
+ * Em chưa có trong danh sách (mới chuyển đến, bị sót...): thêm tạm vào lớp đang nhập, chọn sẵn để khảo sát.
+ * Vẽ lại bảng rồi gán lại điểm đã gõ và giữ nguyên danh sách đã chọn. Em chỉ được ghi vào DaTa khi bấm Lưu và có điểm. */
+const chuanTen = s => String(s || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+function themHocSinh() {
+  const d = state.lop; if (!d) return;
+  if (typeof coQuyen === 'function' && !coQuyen()) { bao('Cần đăng nhập bằng tài khoản được cấp quyền để thêm học sinh.', 'err'); return; }
+  const ten = chuanTen($('themTen').value);
+  if (!ten) { $('themTen').focus(); bao('Nhập họ và tên học sinh cần thêm.', 'warn'); return; }
+  if (d.hocSinh.some(h => chuanTen(h.hoTen).toLowerCase() === ten.toLowerCase())) {
+    $('themTen').focus(); bao(`Lớp ${d.lop} đã có học sinh "${ten}".`, 'warn'); return;
+  }
+  const sttNhap = Math.floor(Number($('themStt').value));
+  const stt = sttNhap > 0 ? sttNhap : Math.max(0, ...d.hocSinh.map(h => Number(h.stt) || 0)) + 1;
+  // Giữ lại điểm đã gõ (theo họ tên + môn) trước khi vẽ lại bảng
+  const daGo = {};
+  $('bangHS').querySelectorAll('input[data-mon]').forEach(i => {
+    if (i.value !== '') daGo[d.hocSinh[+i.dataset.i].hoTen + '|' + i.dataset.mon] = i.value;
+  });
+  d.hocSinh.push({ stt, hoTen: ten, diemTruoc: {}, nguon: {}, monYeu: [], moi: true });
+  d.hocSinh.sort((a, b) => (Number(a.stt) || 0) - (Number(b.stt) || 0));
+  boChon(d).add(ten);
+  veBangNhap(d);
+  $('bangHS').querySelectorAll('input[data-mon]').forEach(i => {
+    const v = daGo[d.hocSinh[+i.dataset.i].hoTen + '|' + i.dataset.mon];
+    if (v !== undefined) { i.value = v; danhGiaO(i); }
+  });
+  capNhatTienDo();
+  bao(`Đã thêm "${ten}" (STT ${stt}) vào lớp ${d.lop}. Nhập điểm rồi bấm Lưu để ghi vào dữ liệu.`);
+  const o = $('bangHS').querySelector(`tr[data-i="${d.hocSinh.findIndex(h => h.hoTen === ten)}"] input[data-mon]`);
+  if (o && !o.disabled) o.focus();
 }
 
 /** Nhãn lần kiểm tra gần nhất của một môn: "L3" (cùng tháng đang nhập) hoặc "T11·L1" (tháng trước). */
@@ -328,7 +384,7 @@ function apDungChon() {
 function chonNhanh(kieu) {
   const d = state.lop, c = boChon(d);
   c.clear();
-  d.hocSinh.forEach(h => { if (kieu === 'tat' || (kieu === 'yeu' && h.monYeu && h.monYeu.length)) c.add(h.hoTen); });
+  d.hocSinh.forEach(h => { if (kieu === 'tat' || (kieu === 'yeu' && (h.moi || h.monYeu && h.monYeu.length))) c.add(h.hoTen); });
   apDungChon();
 }
 
@@ -377,7 +433,7 @@ async function luu() {
   const ngayKS = $('ngayKS').value;
   if (!ngayKS || ngayKS > homNay()) { $('ngayKS').focus(); bao('Chọn ngày khảo sát hợp lệ (không sau hôm nay).', 'err'); return; }
   const ketQua = d.hocSinh.map((h, i) => ({
-    stt: h.stt, hoTen: h.hoTen,
+    stt: h.stt, hoTen: h.hoTen, moi: h.moi ? 1 : undefined,
     diem: Object.fromEntries(inputs.filter(x => +x.dataset.i === i && doi(x)).map(x => [x.dataset.mon, String(docDiem(x.value))]))
   })).filter(h => Object.keys(h.diem).length);
   if (!ketQua.length) {

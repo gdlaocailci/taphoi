@@ -35,6 +35,7 @@
     <button class="tab" data-tab="tabBanDoCL">🗺️ Bản đồ chất lượng</button>
     <button class="tab" data-tab="tabLich">📅 Lịch khảo sát</button>
     <button class="tab" data-tab="tabDe">📝 Đề kiểm tra</button>
+    <button class="tab" data-tab="tabLopHS">👥 Danh sách lớp</button>
     <button class="tab" data-tab="tabQuyen" id="nutTabQuyen" hidden>🔐 Phân quyền</button>
   </nav>
   <div class="filters">
@@ -129,6 +130,16 @@
    <div id="deKetQua"></div>
  </div>
 
+ <!-- Danh sách lớp: thêm, xoá học sinh; nhập danh sách toàn trường từ Excel -->
+ <div id="tabLopHS" class="tabpane" hidden>
+   <div class="panel-head"><div><h2>Danh sách học sinh các lớp</h2><p id="lhMoTa" class="muted"></p></div>
+     <div class="dl-group"><label class="field sm"><span>Tháng</span><select id="lhThang"></select></label>
+     <button class="btn ghost" id="btnLhMau" title="Tải danh sách hiện có ra Excel, dùng làm mẫu để sửa rồi nhập lại">⬇ Tải danh sách mẫu</button>
+     <button class="btn primary" id="btnLhExcel">📥 Nhập từ Excel (toàn trường)</button>
+     <input type="file" id="lhTep" accept=".xlsx,.xls,.csv" hidden></div></div>
+   <div id="lhKetQua"></div>
+ </div>
+
  <!-- Phân quyền nhập điểm (chỉ quản trị) -->
  <div id="tabQuyen" class="tabpane" hidden>
    <div class="panel-head"><div><h2>Phân quyền nhập điểm</h2>
@@ -156,6 +167,7 @@
 <script src="quyen.js"></script>
 <script src="thongke.js"></script>
 <script src="taids.js"></script>
+<script src="lophs.js"></script>
 <script src="lich.js"></script>
 <script src="ngayks.js"></script>
 <script src="dekiemtra.js"></script>
