@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-18.11';
+const PHIEN_BAN_CAN = '2026-12-18.12';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -232,6 +232,8 @@ function cacDot(ban) {
   const them = (thang, lan) => { if (thang && lan && dsT.indexOf(thang) <= dsT.indexOf(t)) m.set(thang + '|' + lan, { thang, lan }); };
   if (ban.dotTruoc) them(ban.dotTruoc.thang, ban.dotTruoc.lan);
   if (ban.dotGoc) them(ban.dotGoc.thang, ban.dotGoc.lan);
+  // Mọi đợt đã có dữ liệu của lớp (máy chủ từ bản 2026-12-18.12): mở lại được cả đợt đầu tiên (điểm gốc)
+  (ban.cacDot || []).forEach(k => { const [thang, lan] = String(k).split('|'); them(thang, lan); });
   (ban.hocSinh || []).forEach(h => Object.values(h.nguon || {}).forEach(n => them(n.thang, n.lan)));
   cacLan(ban).forEach(l => them(t, l));
   return [...m.values()].sort((a, b) => dsT.indexOf(a.thang) - dsT.indexOf(b.thang) || dsL.indexOf(a.lan) - dsL.indexOf(b.lan));
