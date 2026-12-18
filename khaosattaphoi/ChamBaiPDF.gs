@@ -30,7 +30,11 @@ function chamBaiPDF(b) {
     + '- Mỗi học sinh đúng một mục, theo thứ tự xuất hiện trong file. Không bỏ sót, không bịa học sinh.\n'
     + '- Nếu tên đọc được trùng với một tên trong danh sách lớp dưới đây thì ghi đúng tên trong danh sách vào hoTenDoc; nếu không thì ghi nguyên văn tên đọc được.\n'
     + '- Không đọc được tên hoặc không chấm được thì diem = null và nêu lý do trong ghiChu.\n'
-    + '- ghiChu: ngắn gọn, nêu các câu làm sai/thiếu (ví dụ "sai câu 3, 7").\n'
+    + '- Câu TỰ LUẬN (trả lời bằng câu/đoạn văn, bài giải, giải thích): chấm theo từng Ý trong đáp án, mỗi ý đúng được điểm của ý đó; cho điểm từng phần, không cho điểm tối đa khi mới đúng một phần ý. Nếu đáp án không chia điểm ý thì chia đều điểm câu cho các ý.\n'
+    + '- Tự luận: chấp nhận cách diễn đạt khác của học sinh nếu ĐÚNG Ý theo đáp án; không đòi giống từng chữ. Không trừ điểm vì chữ xấu, gạch xoá hay lỗi chính tả nhẹ, trừ khi đáp án có tiêu chí riêng về chính tả/trình bày/chữ viết thì chấm đúng tiêu chí đó. Không cho điểm ý mà học sinh không viết, không tự thêm ý ngoài đáp án.\n'
+    + '- Tự luận môn Toán: chấm cả phép tính/lời giải và đáp số theo đáp án. Làm đúng cách giải khác mà đáp án chưa nêu thì vẫn cho điểm phần đó, ghi rõ vào ghiChu và đặt doTinCay = "trungbinh". Đúng cách làm nhưng sai đáp số do tính nhầm thì chỉ trừ phần kết quả, không trừ cả câu.\n'
+    + '- Tự luận mà chữ khó đọc, hoặc có thể hiểu theo hai cách, hoặc không chắc đúng ý: cho điểm phần chắc chắn, đặt doTinCay = "thap" và ghi rõ trong ghiChu để giáo viên xem lại.\n'
+    + '- ghiChu: ngắn gọn, nêu các câu làm sai/thiếu (ví dụ "sai câu 3, 7"); với tự luận nêu rõ ý còn thiếu (ví dụ "câu 9: thiếu ý 2").\n'
     + (b.doan ? '- Tệp bài làm này CHỈ LÀ MỘT ĐOẠN ' + Number(b.doan.soTrang) + ' trang (từ trang ' + (Number(b.doan.tu) + 1) + ' của file gốc ' + Number(b.doan.tong) + ' trang). Chỉ chấm bài có TÊN ghi ở ' + Number(b.doan.soGan) + ' trang ĐẦU của đoạn (trang 1 đến ' + Number(b.doan.soGan) + '); các trang sau đó chỉ để đọc nốt bài đang dở. BỎ QUA: (a) các trang đầu đoạn không có tên (phần tiếp của bài trước), (b) bài mới bắt đầu sau trang ' + Number(b.doan.soGan) + ' (đoạn kế tiếp sẽ chấm).\n' : '')
     + '- trangDau = số thứ tự trang TRONG TỆP NÀY (bắt đầu từ 1) nơi có tên học sinh. chiTiet = điểm từng câu theo đáp án; diem phải bằng tổng chiTiet.\n'
     + (b.ghiChu ? '- Lưu ý của giáo viên: ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
