@@ -9,7 +9,7 @@
  *  3) Cài đặt dự án > Thuộc tính tập lệnh: thêm MỘT trong hai khoá
  *         ANTHROPIC_API_KEY   (dùng Claude)   — tuỳ chọn ANTHROPIC_MODEL, mặc định 'claude-sonnet-5-5'
  *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-2.5-flash'
- *     Có cả hai thì dùng Claude. Không dán khoá vào mã nguồn hay đưa lên GitHub.
+ *     Có cả hai thì dùng Claude; Claude lỗi (hết tiền, quá tải...) thì tự chuyển sang Gemini. Không dán khoá vào mã nguồn hay đưa lên GitHub.
  *  4) Triển khai > Quản lý triển khai > biểu tượng bút chì > Phiên bản mới > Triển khai (giữ nguyên URL).
  */
 
@@ -39,8 +39,13 @@ function chamBaiPDF(b) {
   var props = PropertiesService.getScriptProperties();
   var khoaClaude = props.getProperty('ANTHROPIC_API_KEY'), khoaGemini = props.getProperty('GEMINI_API_KEY');
   if (!khoaClaude && !khoaGemini) throw new Error('Máy chủ chưa có khoá AI (ANTHROPIC_API_KEY hoặc GEMINI_API_KEY) trong Thuộc tính tập lệnh.');
-  var chu = khoaClaude ? goiClaudeChamBai_(khoaClaude, props.getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', b, lenh)
-                       : goiGeminiChamBai_(khoaGemini, props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash', b, lenh);
+  // Ưu tiên Claude; Claude lỗi (hết tiền, quá tải, khoá sai...) mà có khoá Gemini thì tự chuyển sang Gemini
+  var chu = null, loiClaude = '';
+  if (khoaClaude) {
+    try { chu = goiClaudeChamBai_(khoaClaude, props.getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', b, lenh); }
+    catch (e) { if (!khoaGemini) throw e; loiClaude = String(e.message || e); }
+  }
+  if (chu === null) chu = goiGeminiChamBai_(khoaGemini, props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash', b, lenh);
   var j = tachJsonChamBai_(chu);
   var ds = (j.ketQua || []).map(function (x) {
     var d = (x.diem === null || x.diem === undefined || x.diem === '') ? null : Number(x.diem);
@@ -53,7 +58,9 @@ function chamBaiPDF(b) {
     };
   });
   if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
-  return { ketQua: ds, canhBao: String(j.canhBao || '').slice(0, 300) };
+  var canhBao = String(j.canhBao || '').slice(0, 300);
+  if (loiClaude) canhBao = ('Claude không dùng được (' + loiClaude.slice(0, 120) + ') nên đã chấm bằng Gemini, nên kiểm tra kỹ hơn. ' + canhBao).trim();
+  return { ketQua: ds, canhBao: canhBao };
 }
 
 function khoiTaiLieuClaude_(f) {
