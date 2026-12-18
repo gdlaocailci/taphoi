@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-18.11';
+const PHIEN_BAN_CAN = '2026-12-18.12';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -225,15 +225,19 @@ const coDiemHS = h => Object.values(h.diemTruoc || {}).some(v => v !== null && v
 /** Màn nhập điểm gốc: cả lớp chưa có điểm nào trước lần đang mở */
 const laGoc = d => !!(d && d.hocSinh && d.hocSinh.length && !d.hocSinh.some(coDiemHS));
 
-/** Mọi lần chọn được trong hộp "Lần khảo sát": các lần của tháng đang xem + các lần đã lưu của tháng trước
- *  mà điểm "Lần trước" đang lấy từ đó (VD Tháng 11 · Lần 1) để nhập lại/bổ sung ngay, không phải đổi tháng. */
+/** Mọi lần chọn được trong hộp "Lần khảo sát": máy chủ gửi ban.dsDot = mọi lần đã lưu của MỌI tháng tới tháng đang xem
+ *  + lần còn thiếu của từng tháng (nhập bù lần cũ). Máy chủ cũ chưa có dsDot: lấy các lần suy ra được như trước.
+ *  Mỗi mục { thang, lan, daLuu }. */
 function cacDot(ban) {
   const t = $('thang').value, dsT = state.dm.thang, dsL = state.dm.lan, m = new Map();
-  const them = (thang, lan) => { if (thang && lan && dsT.indexOf(thang) <= dsT.indexOf(t)) m.set(thang + '|' + lan, { thang, lan }); };
+  const them = (thang, lan, daLuu = true) => {
+    if (thang && lan && dsT.indexOf(thang) <= dsT.indexOf(t) && !m.has(thang + '|' + lan)) m.set(thang + '|' + lan, { thang, lan, daLuu });
+  };
+  (ban.dsDot || []).forEach(x => them(x.thang, x.lan, !!x.daLuu));
   if (ban.dotTruoc) them(ban.dotTruoc.thang, ban.dotTruoc.lan);
   if (ban.dotGoc) them(ban.dotGoc.thang, ban.dotGoc.lan);
   (ban.hocSinh || []).forEach(h => Object.values(h.nguon || {}).forEach(n => them(n.thang, n.lan)));
-  cacLan(ban).forEach(l => them(t, l));
+  cacLan(ban).forEach(l => them(t, l, (ban.lanTrongThang || []).includes(l)));
   return [...m.values()].sort((a, b) => dsT.indexOf(a.thang) - dsT.indexOf(b.thang) || dsL.indexOf(a.lan) - dsL.indexOf(b.lan));
 }
 
@@ -275,7 +279,7 @@ async function layLan(lop, lan, thang) {
  *  Lượt đang chờ được giữ trong dsCache dạng Promise; dsCache bị thay mới (sau khi lưu) thì kết quả cũ bị bỏ. */
 function taiSanLan(ban, thang, lan) {
   const kho = state.dsCache;
-  cacDot(ban).filter(x => !(x.thang === thang && x.lan === lan)
+  cacDot(ban).filter(x => x.daLuu && !(x.thang === thang && x.lan === lan)
     && !(x.thang === $('thang').value && x.lan === lanMoi(ban))).slice(-3).forEach(x => {
     const k = khoaDot() + ban.lop + '|' + x.thang + '|' + x.lan;
     if (kho[k]) return;
@@ -287,21 +291,22 @@ function hienManNhap(ban, d, lan, thang) {
   state.lop = d;
   thang = thang || $('thang').value;
   const cungThang = thang === $('thang').value;
-  const daCo = !cungThang || (ban.lanTrongThang || []).includes(lan);
+  const dot = cacDot(ban).find(x => x.thang === thang && x.lan === lan);
+  const daCo = dot ? dot.daLuu : !cungThang || (ban.lanTrongThang || []).includes(lan);
   $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${thang} · ${lan}` + (d && laGoc(d) ? ' · Điểm gốc' : daCo ? ' (đã lưu)' : '');
   $('moTaNhap').textContent = d && laGoc(d)
     ? `Nhập điểm gốc (điểm kiểm tra đầu tiên) của ${d.hocSinh.length} học sinh. Chưa xong có thể lưu, lần sau mở lại nhập tiếp ô còn trống.`
     : daCo
     ? `"Lần trước" = điểm trước ${lan}. Ô đã điền là điểm đã lưu ở ${lan}: sửa hoặc nhập thêm môn, thêm em rồi bấm Lưu.`
-    : `"Lần trước" = lần kiểm tra gần nhất của từng em (ghi dưới điểm) — ${ban.soYeu} học sinh có môn dưới 5`
+    : `"Lần trước" = lần kiểm tra gần nhất của từng em (ghi dưới điểm) — ${(d && d.soYeu !== undefined ? d : ban).soYeu} học sinh có môn dưới 5`
       + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
   // Hộp chọn lần: lần đã lưu mở lại bảng kết quả lần đó để xem/bổ sung/sửa; lần mới để nhập tiếp
   $('chonLan').innerHTML = `<label for="lanKS">🔁 Lần khảo sát</label><select id="lanKS">${cacDot(ban).map(x => {
-    const da = x.thang !== $('thang').value || (ban.lanTrongThang || []).includes(x.lan);
-    return `<option value="${esc(x.thang + '|' + x.lan)}"${x.thang === thang && x.lan === lan ? ' selected' : ''}>${esc(x.thang)} · ${esc(x.lan)} (${da ? 'đã lưu' : 'nhập mới'})</option>`;
+    const moi = x.thang === $('thang').value ? 'nhập mới' : 'chưa nhập';
+    return `<option value="${esc(x.thang + '|' + x.lan)}"${x.thang === thang && x.lan === lan ? ' selected' : ''}>${esc(x.thang)} · ${esc(x.lan)} (${x.daLuu ? 'đã lưu' : moi})</option>`;
   }).join('')}</select>`;
   $('lanKS').onchange = e => { const [t, l] = e.target.value.split('|'); moLop(ban.lop, null, l, t); };
-  ganNgayNhap(daCo ? (d || {}) : ban);
+  ganNgayNhap(daCo || !cungThang ? (d || {}) : ban);
   // Lần đã lưu có ngày: giữ nguyên ngày (quản trị sửa ở mục Ngày khảo sát)
   const giuNgay = daCo && !!(d && d.ngayKS && d.ngayKS.khaoSat);
   $('ngayKS').disabled = giuNgay;
@@ -474,7 +479,7 @@ function ganNgayNhap(ban) {
 }
 function kiemNgayNhap(nguon) {
   const o = $('ngayKS'), g = $('ngayKSNguon');
-  const m = Number(($('thang').value.match(/\d+/) || [])[0]);
+  const m = Number((((state.lop && state.lop.thang) || $('thang').value).match(/\d+/) || [])[0]);
   const lech = o.value && m && Number(o.value.slice(5, 7)) !== m;
   g.className = !o.value || o.value > homNay() || lech ? 'warn' : '';
   g.textContent = !o.value ? 'Chưa chọn ngày' : o.value > homNay() ? 'Không được sau hôm nay'
@@ -603,7 +608,8 @@ async function luu() {
     if (typeof NK === 'object') NK.khoa = '';
     veBanDo();
     // Máy chủ gửi kèm bản đồ mới thì vẽ luôn, khỏi gọi lại (máy chủ cũ chưa gửi thì tải như trước)
-    if (Array.isArray(r.banDo)) { state.banDo = r.banDo; state.dsCache = {}; veTongQuan(); veLuoi(); nhoBanDo(); } else taiBanDo();
+    // Lần của tháng khác: bản đồ gửi kèm là của tháng đó, không dùng cho tháng đang xem
+    if (Array.isArray(r.banDo) && (!d.thang || d.thang === $('thang').value)) { state.banDo = r.banDo; state.dsCache = {}; veTongQuan(); veLuoi(); nhoBanDo(); } else taiBanDo();
   } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
   finally {
     btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = '💾 Lưu kết quả'; tai(false);
