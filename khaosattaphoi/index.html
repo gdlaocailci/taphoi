@@ -132,11 +132,18 @@
 
  <!-- Danh sách lớp: thêm, xoá học sinh; nhập danh sách toàn trường từ Excel -->
  <div id="tabLopHS" class="tabpane" hidden>
-   <div class="panel-head"><div><h2>Danh sách học sinh các lớp</h2><p id="lhMoTa" class="muted"></p></div>
-     <div class="dl-group"><label class="field sm"><span>Tháng</span><select id="lhThang"></select></label>
-     <button class="btn ghost" id="btnLhMau" title="Tải danh sách hiện có ra Excel, dùng làm mẫu để sửa rồi nhập lại">⬇ Tải danh sách mẫu</button>
-     <button class="btn primary" id="btnLhExcel">📥 Nhập từ Excel (toàn trường)</button>
-     <input type="file" id="lhTep" accept=".xlsx,.xls,.csv" hidden></div></div>
+   <div class="lh-thanh">
+     <div class="lh-tieude"><h2>Danh sách học sinh</h2><p id="lhMoTa" class="muted"></p></div>
+     <label class="lh-nhom"><span class="lh-nhan">Tháng</span><select id="lhThang"></select></label>
+     <div class="lh-nhom"><span class="lh-nhan">Tải xuống</span>
+       <select id="lhTaiPhamVi" aria-label="Phạm vi tải xuống"><option value="lop">Lớp đang chọn</option><option value="truong">Toàn trường</option></select>
+       <button class="btn ghost" id="btnLhMau" title="Tải danh sách ra Excel (dùng làm mẫu: sửa, thêm dòng rồi tải lên)">⬇ Excel</button></div>
+     <div class="lh-nhom" id="lhNhomLen"><span class="lh-nhan">Tải lên</span>
+       <select id="lhLenKieu" aria-label="Kiểu tải lên"><option value="lop">Vào lớp đang chọn</option><option value="moi">Lớp mới</option><option value="truong">Toàn trường (cột Lớp)</option></select>
+       <input id="lhLopMoi" maxlength="10" placeholder="Tên lớp, VD 3A2" aria-label="Tên lớp mới" hidden>
+       <button class="btn primary" id="btnLhExcel">📥 Chọn tệp</button>
+       <input type="file" id="lhTep" accept=".xlsx,.xls,.csv" hidden></div>
+   </div>
    <div id="lhKetQua"></div>
  </div>
 
