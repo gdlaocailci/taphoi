@@ -132,7 +132,7 @@ function apDungQuyen() {
       $('bangHS').before(note);
     }
     const lyDo = !AUTH.clientId ? 'Máy chủ chưa cấu hình đăng nhập Google (GOOGLE_CLIENT_ID trong Config.gs).'
-      : AUTH.email && AUTH.exp > Date.now() ? `Tài khoản <b>${esc(AUTH.email)}</b> chưa có trong danh sách được nhập điểm (Danh_Muc cột I). Liên hệ quản trị để được cấp quyền.`
+      : AUTH.email && AUTH.exp > Date.now() ? `Tài khoản <b>${esc(AUTH.email)}</b> chưa có trong danh sách tài khoản được nhập điểm. Liên hệ quản trị để được cấp quyền.`
       : AUTH.email ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
       : 'Chỉ giáo viên được cấp quyền mới nhập được điểm. Vui lòng <b>đăng nhập Google</b> bằng email đã đăng ký với nhà trường.';
     const daDN = AUTH.email && AUTH.exp > Date.now();
