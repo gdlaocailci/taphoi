@@ -63,10 +63,8 @@ async function nhanToken(resp, quaSSO) {
     const u = await api.post('xacThuc', { idToken: token });
     Object.assign(AUTH, { token, exp, email: u.email, ten: u.ten, vaiTro: u.vaiTro });
     sessionStorage.setItem('ksAuth', JSON.stringify({ token, exp, email: u.email, ten: u.ten, vaiTro: u.vaiTro }));
-    if (u.vaiTro) {
-      if (!$('nguoiNhap').value.trim() && u.ten) $('nguoiNhap').value = u.ten;
-      bao(`Đã đăng nhập${quaSSO ? ' qua trang chủ' : ''}: ${u.email} (${TEN_VAI_TRO[u.vaiTro]}).`);
-    } else bao(`Tài khoản ${u.email} chưa được cấp quyền nhập điểm. Liên hệ quản trị.`, 'warn');
+    // Không hiện thông báo quyền khi đăng nhập: vai trò đã hiện ở ô tài khoản góc trên
+    if (u.vaiTro && !$('nguoiNhap').value.trim() && u.ten) $('nguoiNhap').value = u.ten;
   } catch (e) {
     if (quaSSO) sessionStorage.setItem('ksBoQuaSSO', token); // token trang chủ không dùng được: không thử lại
     else bao(e.message, 'err');

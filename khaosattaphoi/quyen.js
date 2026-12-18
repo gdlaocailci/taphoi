@@ -63,7 +63,10 @@ function veQuyen() {
       d.admin.filter(e => !d.macDinh.includes(e)).map(e => dong(e, 'admin', e === toi ? 'bạn' : '', e === toi)).join(''),
       d.admin.filter(e => !d.macDinh.includes(e)).length)
     + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.',
-      gv.map(e => dong(e, 'gv', '', false)).join(''), d.gv.length);
+      gv.map(e => dong(e, 'gv', '', false)).join(''), d.gv.length)
+    // Máy chủ cũ chưa gửi d.tai thì không hiện thẻ này
+    + (Array.isArray(d.tai) ? the('tai', 'Email được tải đề', 'Chỉ dùng cho đề chọn hình thức tải "Email được chỉ định tải đề". Không gồm quyền nhập điểm.',
+      d.tai.map(e => dong(e, 'tai', '', false)).join(''), d.tai.length) : '');
 
   $('quyenKetQua').querySelectorAll('.q-them').forEach(f => f.onsubmit = ev => {
     ev.preventDefault();
@@ -75,7 +78,7 @@ function veQuyen() {
     guiQuyen('them', f.dataset.loai, ds, f.querySelector('button'));
   });
   $('quyenKetQua').querySelectorAll('.q-xoa').forEach(b => b.onclick = () => {
-    const ten = b.dataset.loai === 'admin' ? 'quản trị' : 'nhập điểm';
+    const ten = { admin: 'quản trị', gv: 'nhập điểm', tai: 'tải đề' }[b.dataset.loai];
     if (!confirm(`Xoá quyền ${ten} của ${b.dataset.email}?`)) return;
     guiQuyen('xoa', b.dataset.loai, [b.dataset.email], b);
   });
@@ -96,7 +99,7 @@ async function guiQuyen(thaoTac, loai, emails, btn) {
     QUYEN.d = r;
     if (thaoTac === 'them') xoaNhap('q_' + loai);
     veQuyen();
-    const ten = loai === 'admin' ? 'quản trị' : 'giáo viên';
+    const ten = { admin: 'quản trị', gv: 'giáo viên', tai: 'tải đề' }[loai];
     if (!r.thayDoi) bao('Không có thay đổi (email đã có sẵn hoặc không có trong danh sách).', 'warn');
     else bao(thaoTac === 'them' ? `Đã thêm ${r.thayDoi} email ${ten}.` : `Đã xoá quyền ${ten}: ${emails.join(', ')}.`);
   } catch (e) {
