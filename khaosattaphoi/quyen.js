@@ -52,6 +52,7 @@ function veQuyen() {
       <header><h3>${tieuDe} <span class="q-dem">${sl}</span></h3><p class="muted">${moTa}</p></header>
       <form class="q-them" data-loai="${loai}">
         <input type="text" name="email" placeholder="Nhập email, nhiều email cách nhau bằng dấu phẩy" autocomplete="off" aria-label="Email ${tieuDe}">
+        ${loai === 'tai' ? oPhamViTai() : ''}
         <button class="btn primary small" type="submit">💾 Lưu</button>
       </form>
       ${loai === 'gv' ? `<input class="q-tim" id="qTim" type="search" placeholder="🔎 Tìm email giáo viên" value="${esc(QUYEN.loc)}">` : ''}
@@ -65,8 +66,8 @@ function veQuyen() {
     + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.',
       gv.map(e => dong(e, 'gv', '', false)).join(''), d.gv.length)
     // Máy chủ cũ chưa gửi d.tai thì không hiện thẻ này
-    + (Array.isArray(d.tai) ? the('tai', 'Email được tải đề', 'Chỉ dùng cho đề chọn hình thức tải "Email được chỉ định tải đề". Không gồm quyền nhập điểm.',
-      d.tai.map(e => dong(e, 'tai', '', false)).join(''), d.tai.length) : '');
+    + (Array.isArray(d.tai) ? the('tai', 'Email được tải đề', 'Chỉ dùng cho đề chọn hình thức tải "Email được chỉ định tải đề". Không gồm quyền nhập điểm. Mỗi dòng là một phạm vi môn, khối, ngày thi; để trống là tất cả.',
+      d.tai.map(dongTai).join(''), d.tai.length) : '');
 
   $('quyenKetQua').querySelectorAll('.q-them').forEach(f => f.onsubmit = ev => {
     ev.preventDefault();
@@ -75,12 +76,14 @@ function veQuyen() {
     if (!ds.length) { inp.focus(); return; }
     const sai = ds.filter(e => !emailHopLe(e));
     if (sai.length) { bao('Email không hợp lệ: ' + sai.join(', '), 'err'); inp.focus(); return; }
-    guiQuyen('them', f.dataset.loai, ds, f.querySelector('button'));
+    const pv = f.dataset.loai === 'tai'
+      ? { mon: f.elements.mon.value.trim(), khoi: f.elements.khoi.value, ngay: f.elements.ngay.value } : {};
+    guiQuyen('them', f.dataset.loai, ds, f.querySelector('button'), pv);
   });
   $('quyenKetQua').querySelectorAll('.q-xoa').forEach(b => b.onclick = () => {
     const ten = { admin: 'quản trị', gv: 'nhập điểm', tai: 'tải đề' }[b.dataset.loai];
-    if (!confirm(`Xoá quyền ${ten} của ${b.dataset.email}?`)) return;
-    guiQuyen('xoa', b.dataset.loai, [b.dataset.email], b);
+    if (!confirm(`Xoá quyền ${ten} của ${b.dataset.email}${b.dataset.pv ? ' (' + b.dataset.pv + ')' : ''}?`)) return;
+    guiQuyen('xoa', b.dataset.loai, [b.dataset.email], b, b.dataset.khoa ? { khoa: [b.dataset.khoa] } : {});
   });
   $('quyenKetQua').querySelectorAll('.q-them').forEach(f => khoiPhucNhap(f, 'q_' + f.dataset.loai));
   const tim = $('qTim');
@@ -91,11 +94,29 @@ function veQuyen() {
   };
 }
 
-async function guiQuyen(thaoTac, loai, emails, btn) {
+/* Email tải đề: mỗi dòng một phạm vi { email, mon, khoi, ngay, khoa }; ô rỗng = tất cả.
+ * Máy chủ cũ trả chuỗi email: coi như tải được tất cả. */
+const moTaPhamVi = p => [p.mon || 'Mọi môn', p.khoi ? 'Khối ' + p.khoi : 'Mọi khối', p.ngay ? p.ngay.split('-').reverse().join('/') : 'Mọi ngày'].join(' · ');
+function dongTai(p) {
+  if (typeof p === 'string') p = { email: p };
+  const pv = moTaPhamVi(p);
+  return `<li><span class="q-av">${esc(p.email[0].toUpperCase())}</span>
+      <span class="q-mail">${esc(p.email)} <em class="q-pv">${esc(pv)}</em></span>
+      <button class="q-xoa" data-loai="tai" data-email="${esc(p.email)}" data-khoa="${esc(p.khoa || '')}" data-pv="${esc(pv)}" title="Xoá dòng này">✕</button></li>`;
+}
+function oPhamViTai() {
+  const mon = typeof DE_MON_GOI_Y !== 'undefined' ? DE_MON_GOI_Y : [];
+  return `<input type="text" name="mon" list="qMonTai" maxlength="40" placeholder="Môn (trống = tất cả)" autocomplete="off" aria-label="Môn được tải">
+    <datalist id="qMonTai">${mon.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+    <select name="khoi" aria-label="Khối được tải"><option value="">Mọi khối</option>${['1', '2', '3', '4', '5'].map(k => `<option value="${k}">Khối ${k}</option>`).join('')}</select>
+    <input type="date" name="ngay" aria-label="Ngày thi (trống = mọi ngày)" title="Ngày thi (để trống = mọi ngày)">`;
+}
+
+async function guiQuyen(thaoTac, loai, emails, btn, them = {}) {
   const cu = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
   try {
-    const r = await api.post('capNhatQuyen', { idToken: AUTH.token, thaoTac, loai, emails });
+    const r = await api.post('capNhatQuyen', { idToken: AUTH.token, thaoTac, loai, emails, ...them });
     QUYEN.d = r;
     if (thaoTac === 'them') xoaNhap('q_' + loai);
     veQuyen();
