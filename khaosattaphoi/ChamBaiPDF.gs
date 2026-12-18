@@ -19,7 +19,7 @@ function chamBaiPDF(b) {
   const u = xacThucToken_(b.idToken);
   if (!vaiTro_(u.email)) throw new Error('Tài khoản ' + u.email + ' chưa được cấp quyền nhập điểm. Liên hệ quản trị để thêm email vào Danh_Muc.');
   if (!b || !b.dapAn || !b.baiLam || !b.dapAn.data || !b.baiLam.data) throw new Error('Thiếu file đáp án hoặc file bài làm.');
-  if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE || b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('File quá lớn, hãy tách nhỏ.');
+  if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE || b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('Đoạn bài làm quá lớn, hãy tách nhỏ file.');
   var thang = Number(b.thangDiem) || 10;
   var dsTen = (b.dsHocSinh || []).slice(0, 80).map(String);
   var lenh = 'Bạn là giáo viên tiểu học đang chấm bài kiểm tra môn ' + String(b.mon || '') + ', lớp ' + String(b.lop || '') + '.\n'
@@ -31,10 +31,12 @@ function chamBaiPDF(b) {
     + '- Nếu tên đọc được trùng với một tên trong danh sách lớp dưới đây thì ghi đúng tên trong danh sách vào hoTenDoc; nếu không thì ghi nguyên văn tên đọc được.\n'
     + '- Không đọc được tên hoặc không chấm được thì diem = null và nêu lý do trong ghiChu.\n'
     + '- ghiChu: ngắn gọn, nêu các câu làm sai/thiếu (ví dụ "sai câu 3, 7").\n'
+    + (b.doan ? '- Tệp bài làm này CHỈ LÀ MỘT ĐOẠN ' + Number(b.doan.soTrang) + ' trang (từ trang ' + (Number(b.doan.tu) + 1) + ' của file gốc ' + Number(b.doan.tong) + ' trang). Chỉ chấm bài có TÊN ghi ở ' + Number(b.doan.soGan) + ' trang ĐẦU của đoạn (trang 1 đến ' + Number(b.doan.soGan) + '); các trang sau đó chỉ để đọc nốt bài đang dở. BỎ QUA: (a) các trang đầu đoạn không có tên (phần tiếp của bài trước), (b) bài mới bắt đầu sau trang ' + Number(b.doan.soGan) + ' (đoạn kế tiếp sẽ chấm).\n' : '')
+    + '- trangDau = số thứ tự trang TRONG TỆP NÀY (bắt đầu từ 1) nơi có tên học sinh. chiTiet = điểm từng câu theo đáp án; diem phải bằng tổng chiTiet.\n'
     + (b.ghiChu ? '- Lưu ý của giáo viên: ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
     + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
     + 'Chỉ trả về MỘT đối tượng JSON, không kèm chữ nào khác, theo mẫu:\n'
-    + '{"ketQua":[{"hoTenDoc":"","diem":0,"soCauDung":0,"tongSoCau":0,"doTinCay":"cao|trungbinh|thap","ghiChu":"","trang":"1-2"}],"canhBao":""}';
+    + '{"ketQua":[{"hoTenDoc":"","trangDau":1,"diem":0,"chiTiet":[{"cau":"1","diem":0}],"doTinCay":"cao|trungbinh|thap","ghiChu":""}],"canhBao":""}';
 
   var props = PropertiesService.getScriptProperties();
   var khoaClaude = props.getProperty('ANTHROPIC_API_KEY'), khoaGemini = props.getProperty('GEMINI_API_KEY');
@@ -49,12 +51,20 @@ function chamBaiPDF(b) {
   var j = tachJsonChamBai_(chu);
   var ds = (j.ketQua || []).map(function (x) {
     var d = (x.diem === null || x.diem === undefined || x.diem === '') ? null : Number(x.diem);
+    if (d !== null && isNaN(d)) d = null;
+    var ct = Array.isArray(x.chiTiet) ? x.chiTiet : [];
+    var tong = ct.reduce(function (t, c) { var v = Number(c && c.diem); return t + (isNaN(v) ? 0 : v); }, 0);
+    var tin = ['cao', 'trungbinh', 'thap'].indexOf(x.doTinCay) >= 0 ? x.doTinCay : 'thap';
+    var ghi = String(x.ghiChu || '');
+    // Điểm tổng AI ghi khác tổng điểm từng câu: tin tổng từng câu (kiểm tra chéo) và đánh dấu để giáo viên xem lại
+    if (ct.length && (d === null || Math.abs(tong - d) > 0.05)) {
+      d = Math.round(tong * 10) / 10; ghi = 'Điểm tính lại từ chi tiết từng câu. ' + ghi;
+      if (tin === 'cao') tin = 'trungbinh';
+    }
     return {
-      hoTenDoc: String(x.hoTenDoc || '').slice(0, 100),
-      diem: (d === null || isNaN(d)) ? null : Math.min(thang, Math.max(0, d)),
-      soCauDung: x.soCauDung === undefined ? null : x.soCauDung, tongSoCau: x.tongSoCau === undefined ? null : x.tongSoCau,
-      doTinCay: ['cao', 'trungbinh', 'thap'].indexOf(x.doTinCay) >= 0 ? x.doTinCay : 'thap',
-      ghiChu: String(x.ghiChu || '').slice(0, 200), trang: String(x.trang || '').slice(0, 20)
+      hoTenDoc: String(x.hoTenDoc || '').slice(0, 100), trangDau: Number(x.trangDau) || null,
+      diem: d === null ? null : Math.min(thang, Math.max(0, d)),
+      doTinCay: tin, ghiChu: ghi.slice(0, 200)
     };
   });
   if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
@@ -75,7 +85,7 @@ function goiClaudeChamBai_(khoa, model, b, lenh) {
     payload: JSON.stringify({
       model: model, max_tokens: 16000,
       messages: [{ role: 'user', content: [
-        { type: 'text', text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, khoiTaiLieuClaude_(b.dapAn),
+        { type: 'text', text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, Object.assign(khoiTaiLieuClaude_(b.dapAn), { cache_control: { type: 'ephemeral' } }),
         { type: 'text', text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, khoiTaiLieuClaude_(b.baiLam),
         { type: 'text', text: lenh }
       ] }]

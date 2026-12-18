@@ -6,8 +6,7 @@
  * Chỉ điền vào màn hình; điểm chỉ được ghi vào dữ liệu khi giáo viên bấm "Lưu kết quả".
  * Máy chủ: action 'chamBaiPDF' (xem ChamBaiPDF.gs).
  * ===================================================================== */
-const CB = { d: null, mon: '', dong: [] };
-const CB_TOI_DA_MB = 8; // mỗi file; file lớn hơn nên tách làm hai
+const CB = { d: null, mon: '', dong: [], doan: [], ctx: null, dung: false };
 
 /* ---- Khớp tên học sinh (bỏ dấu, không phân biệt hoa thường, chịu sai lệch chính tả nhỏ) ---- */
 const cbBoDau = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
@@ -58,7 +57,7 @@ function moChamBai(d) {
       <label>Môn <select id="cbMon">${mon.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>
       <label>Thang điểm của đề <input id="cbThang" type="number" min="1" max="100" step="1" value="10"></label>
       <label>File đáp án / hướng dẫn chấm (PDF hoặc ảnh) <input id="cbDapAn" type="file" accept="application/pdf,image/*"></label>
-      <label>File bài làm của cả lớp (PDF) <input id="cbBaiLam" type="file" accept="application/pdf"></label>
+      <label>File bài làm của cả lớp (PDF, 50–60 trang vẫn được: tự chia nhỏ để chấm) <input id="cbBaiLam" type="file" accept="application/pdf"></label>
       <label>Lưu ý khi chấm (không bắt buộc) <textarea id="cbGhiChu" rows="2" maxlength="500" placeholder="VD: câu 5 cho 0,5 điểm nếu đúng cách làm; làm tròn đến 0,5"></textarea></label>
     </div>
     <div class="cb-act"><button class="btn primary" id="cbCham">🤖 Chấm bài</button><span id="cbTrangThai" class="muted"></span></div>
@@ -67,36 +66,125 @@ function moChamBai(d) {
   $('cbCham').onclick = chayChamBai;
 }
 
+/* ---- Chia file lớn thành nhiều đoạn nhỏ chấm song song ----
+ * File cả lớp (50–60 trang) gửi một lần dễ quá thời gian 6 phút của Apps Script, bị cắt dở hoặc AI nhầm bài.
+ * Nên cắt thành đoạn CB_GAN trang; mỗi đoạn gác thêm CB_GAC trang ở cuối để đọc nốt bài đang dở
+ * (bài tối đa CB_GAC+1 trang). Đoạn chỉ chấm bài có tên ở CB_GAN trang đầu; phần gác do đoạn kế tiếp lo. */
+const CB_GAN = 8, CB_GAC = 3, CB_SONG_SONG = 2, CB_THU_LAI = 3, CB_TOI_DA_BAI_MB = 40;
+const cbNghi = ms => new Promise(r => setTimeout(r, ms));
+const CB_LOI_DUNG = /quyền|đăng nhập|không hợp lệ|Sai mã|khoá AI|API_KEY|phiên bản/i; // lỗi thử lại cũng vô ích
+
+/** Kế hoạch cắt: mỗi đoạn lấy trang [tu, den) (0-based), trong đó soGan trang đầu là phần được phân công. */
+function cbLapKeHoach(tong, gan = CB_GAN, gac = CB_GAC) {
+  const ds = [];
+  for (let tu = 0; tu < tong; tu += gan) {
+    const soGan = Math.min(gan, tong - tu);
+    ds.push({ k: ds.length, tu, soGan, den: Math.min(tong, tu + soGan + gac), tong });
+  }
+  return ds;
+}
+
+/** Gộp kết quả các đoạn: bỏ bài có tên nằm ngoài phần được phân công của đoạn (đoạn kế tiếp đã chấm), bỏ trùng. */
+function cbGopKetQua(dsDoan) {
+  const thay = new Set(), kq = [];
+  dsDoan.forEach(d => (d.kq || []).forEach(x => {
+    const t = Number(x.trangDau), coTrang = t >= 1;
+    if (coTrang && t > d.soGan) return;
+    const khoa = cbBoDau(x.hoTenDoc);
+    if (!coTrang && khoa && thay.has(khoa)) return; // thiếu số trang thì chống trùng theo tên
+    thay.add(khoa);
+    kq.push({ ...x, trang: coTrang ? String(d.tu + t) : (x.trang || ''), trangSo: coTrang ? d.tu + t : d.tu + 1 });
+  }));
+  return kq.sort((a, b) => a.trangSo - b.trangSo);
+}
+
 const cbDocFile = f => new Promise((ok, loi) => {
   const r = new FileReader();
   r.onload = () => ok({ mime: f.type || 'application/pdf', data: String(r.result).split(',')[1], ten: f.name });
   r.onerror = () => loi(new Error('Không đọc được tệp ' + f.name));
   r.readAsDataURL(f);
 });
+function cbBase64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+let cbPdfLibNap = null;
+const cbNapPdfLib = () => window.PDFLib ? Promise.resolve() : cbPdfLibNap || (cbPdfLibNap = new Promise((ok, loi) => {
+  const sc = document.createElement('script'); sc.src = 'pdf-lib.min.js';
+  sc.onload = ok; sc.onerror = () => { cbPdfLibNap = null; loi(new Error('Không nạp được bộ cắt PDF')); };
+  document.head.appendChild(sc);
+}));
+async function cbCatDoan(nguon, d) {
+  const nd = await PDFLib.PDFDocument.create();
+  const idx = Array.from({ length: d.den - d.tu }, (_, i) => d.tu + i);
+  (await nd.copyPages(nguon, idx)).forEach(p => nd.addPage(p));
+  return { mime: 'application/pdf', data: cbBase64(await nd.save()) };
+}
+
+/** Chấm một đoạn, tự thử lại (chờ 4s, 12s, 36s) khi quá tải/mạng lỗi; lỗi quyền/cấu hình thì dừng ngay. */
+async function cbChamMotDoan(d) {
+  const c = CB.ctx;
+  for (let lan = 0; ; lan++) {
+    try {
+      if (!d.tep) d.tep = d.nguon ? await cbCatDoan(d.nguon, d) : c.baiLamNguyen;
+      return await api.post('chamBaiPDF', {
+        namHoc: c.namHoc, lop: c.lop, mon: CB.mon, thangDiem: c.thang, ghiChu: c.ghiChu, dsHocSinh: c.dsTen,
+        dapAn: c.dapAn, baiLam: d.tep, doan: d.nguon ? { tu: d.tu, soGan: d.soGan, soTrang: d.den - d.tu, tong: d.tong } : null,
+        idToken: typeof AUTH === 'object' ? AUTH.token : ''
+      });
+    } catch (e) {
+      if (CB_LOI_DUNG.test(e.message)) { CB.dung = true; throw e; }
+      if (lan >= CB_THU_LAI || CB.dung) throw e;
+      d.lanThu = lan + 1; capNhatTienDoCB();
+      await cbNghi(4000 * 3 ** lan);
+    }
+  }
+}
+function capNhatTienDoCB() {
+  const ds = CB.doan, xong = ds.filter(d => d.kq).length, loi = ds.filter(d => d.loi).length, thu = ds.filter(d => d.lanThu && !d.kq && !d.loi).length;
+  const el = $('cbTrangThai');
+  if (el) el.textContent = `Đã chấm ${xong}/${ds.length} phần` + (thu ? ` · ${thu} phần đang thử lại` : '') + (loi ? ` · ${loi} phần lỗi` : '') + '…';
+}
+async function cbChayCacDoan(ds) {
+  let i = 0;
+  const lam = async () => {
+    while (i < ds.length && !CB.dung) {
+      const d = ds[i++];
+      d.loi = null; d.lanThu = 0;
+      try { d.kq = (await cbChamMotDoan(d)).ketQua || []; d.canhBao = ''; } catch (e) { d.loi = e.message; }
+      capNhatTienDoCB();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CB_SONG_SONG, ds.length) }, lam));
+}
 
 async function chayChamBai() {
   const d = CB.d, fa = $('cbDapAn').files[0], fb = $('cbBaiLam').files[0];
   if (!fa || !fb) { bao('Chọn đủ file đáp án và file bài làm.', 'warn'); return; }
-  if (fa.size > CB_TOI_DA_MB * 1048576 || fb.size > CB_TOI_DA_MB * 1048576) {
-    bao(`Mỗi file tối đa ${CB_TOI_DA_MB} MB. Tách file bài làm làm hai phần rồi chấm từng phần.`, 'warn'); return;
+  if (fa.size > 8 * 1048576 || fb.size > CB_TOI_DA_BAI_MB * 1048576) {
+    bao(`File đáp án tối đa 8 MB, file bài làm tối đa ${CB_TOI_DA_BAI_MB} MB.`, 'warn'); return;
   }
-  const thang = Number($('cbThang').value) || 10;
-  CB.mon = $('cbMon').value;
+  CB.mon = $('cbMon').value; CB.dung = false; CB.doan = [];
   const btn = $('cbCham');
-  btn.disabled = true; $('cbTrangThai').textContent = 'Đang chấm… có thể mất 1–3 phút, đừng đóng cửa sổ.'; tai(true);
+  btn.disabled = true; $('cbKetQua').innerHTML = ''; $('cbTrangThai').textContent = 'Đang chuẩn bị file…'; tai(true);
   try {
     const [dapAn, baiLam] = await Promise.all([cbDocFile(fa), cbDocFile(fb)]);
-    const r = await api.post('chamBaiPDF', {
-      namHoc: $('namHoc').value, lop: d.lop, mon: CB.mon, thangDiem: thang, ghiChu: $('cbGhiChu').value.trim(),
-      dsHocSinh: d.hocSinh.map(h => h.hoTen), dapAn, baiLam,
-      idToken: typeof AUTH === 'object' ? AUTH.token : ''
-    });
-    CB.dong = (r.ketQua || []).map(x => {
-      const diem = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Math.min(10, Math.max(0, Math.round(Number(x.diem) * 10 / thang * 10) / 10));
-      return { ...x, diem, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
-    });
-    $('cbTrangThai').textContent = '';
-    veKetQuaChamBai(r.canhBao);
+    CB.ctx = { namHoc: $('namHoc').value, lop: d.lop, thang: Number($('cbThang').value) || 10, ghiChu: $('cbGhiChu').value.trim(),
+      dsTen: d.hocSinh.map(h => h.hoTen), dapAn, baiLamNguyen: baiLam };
+    let nguon = null;
+    if (baiLam.mime === 'application/pdf') {
+      try {
+        await cbNapPdfLib();
+        nguon = await PDFLib.PDFDocument.load(Uint8Array.from(atob(baiLam.data), ch => ch.charCodeAt(0)), { ignoreEncryption: true });
+      } catch (e) { bao('Không cắt được file PDF, sẽ gửi cả file (chậm hơn, dễ lỗi với file dài).', 'warn'); }
+    }
+    CB.doan = nguon && nguon.getPageCount() > CB_GAN
+      ? cbLapKeHoach(nguon.getPageCount()).map(k => ({ ...k, nguon }))
+      : [{ k: 0, tu: 0, soGan: 1e9, den: 0, tong: 0, nguon: null }];
+    capNhatTienDoCB();
+    await cbChayCacDoan(CB.doan);
+    hoanTatChamBai();
   } catch (e) {
     $('cbTrangThai').textContent = '';
     const chuaCo = /action|không hợp lệ|unknown/i.test(e.message);
@@ -104,13 +192,36 @@ async function chayChamBai() {
   } finally { btn.disabled = false; tai(false); }
 }
 
+/** Gộp kết quả các đoạn đã xong, hiện bảng đối chiếu; đoạn lỗi được liệt kê kèm nút chấm lại. */
+function hoanTatChamBai() {
+  const d = CB.d, thang = CB.ctx.thang;
+  const dong = cbGopKetQua(CB.doan.filter(x => x.kq));
+  CB.dong = dong.map(x => {
+    const diem = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Math.min(10, Math.max(0, Math.round(Number(x.diem) * 10 / thang * 10) / 10));
+    return { ...x, diem, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
+  });
+  const loi = CB.doan.filter(x => x.loi);
+  $('cbTrangThai').textContent = '';
+  veKetQuaChamBai('', loi);
+  if (loi.length && !CB.dong.length) bao(loi[0].loi, 'err');
+}
+async function chamLaiDoanLoi() {
+  const ds = CB.doan.filter(x => x.loi);
+  if (!ds.length) return;
+  CB.dung = false; $('cbChamLai').disabled = true; $('cbTrangThai').textContent = 'Đang chấm lại các phần lỗi…'; tai(true);
+  try { await cbChayCacDoan(ds); } finally { tai(false); }
+  hoanTatChamBai();
+}
+
 /* ---- Bảng đối chiếu để giáo viên duyệt ---- */
-function veKetQuaChamBai(canhBao) {
+function veKetQuaChamBai(canhBao, loi = []) {
   const d = CB.d;
   const opt = i => `<option value="-1">— bỏ qua —</option>` + d.hocSinh.map((h, k) => `<option value="${k}"${k === i ? ' selected' : ''}>${esc(h.hoTen)}</option>`).join('');
   const nhan = { cao: 'Cao', trungbinh: 'Trung bình', thap: 'Thấp' };
   $('cbKetQua').innerHTML = `
     ${canhBao ? `<div class="empty">${esc(canhBao)}</div>` : ''}
+    ${loi.length ? `<div class="empty cb-loi">⚠ ${loi.length} phần chưa chấm được (${loi.map(x => x.nguon ? `trang ${x.tu + 1}–${x.tu + x.soGan}` : 'cả file').join('; ')}): ${esc(loi[0].loi)}<br>
+      <button class="btn small" id="cbChamLai">🔁 Chấm lại phần lỗi</button></div>` : ''}
     <p class="muted">AI nhận ${CB.dong.length} bài. Dòng <span class="cb-vang">vàng</span> cần xem lại (chưa khớp tên hoặc độ tin cậy thấp).</p>
     <table class="ll-bang cb-bang"><thead><tr><th>Tên trên bài</th><th>Học sinh trong lớp</th><th>Điểm</th><th>Tin cậy</th><th>Ghi chú</th></tr></thead>
     <tbody>${CB.dong.map((x, k) => `<tr data-k="${k}" class="${x.idx < 0 || x.doTinCay === 'thap' || x.diem === null ? 'cb-vang' : ''}">
@@ -118,7 +229,7 @@ function veKetQuaChamBai(canhBao) {
       <td><select class="cb-hs">${opt(x.idx)}</select></td>
       <td><input class="cb-diem" type="text" inputmode="decimal" size="4" value="${x.diem === null ? '' : x.diem}"></td>
       <td>${nhan[x.doTinCay] || '–'}</td>
-      <td class="muted">${esc(x.ghiChu || '')}${x.trang ? ` <small>(tr. ${esc(x.trang)})</small>` : ''}</td></tr>`).join('')}</tbody></table>
+      <td class="muted">${esc(x.ghiChu || '')}${x.trang ? ` <small>(trang ${esc(x.trang)})</small>` : ''}</td></tr>`).join('')}</tbody></table>
     <div id="cbThieu" class="muted"></div>
     <label class="cb-ghide"><input type="checkbox" id="cbTichThem" checked> Cả học sinh chưa tích chọn (đã đạt): tự tích chọn và điền điểm</label>
     <label class="cb-ghide"><input type="checkbox" id="cbGhiDe"> Ghi đè cả ô đã có điểm</label>
@@ -130,6 +241,7 @@ function veKetQuaChamBai(canhBao) {
     tr.querySelector('.cb-diem').oninput = e => { const v = docDiem(e.target.value); x.diem = v === null ? null : v; };
   });
   $('cbDien').onclick = dienDiemChamBai;
+  if ($('cbChamLai')) $('cbChamLai').onclick = chamLaiDoanLoi;
   capNhatThieuCB();
 }
 
