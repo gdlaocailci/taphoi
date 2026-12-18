@@ -390,6 +390,7 @@ body.khoa-nhap .entry-tbl input{background:#f1f5f9;cursor:not-allowed}
 @media (min-width:861px){
   .quyen-grid{align-items:stretch}
   .quyen-grid .q-card{display:flex;flex-direction:column}
+  .quyen-grid .q-tim{flex:none}
   .quyen-grid .q-card header p{line-height:1.4;min-height:2.8em}
   #tabQuyen #monKetQua .q-card{max-width:none}
 }
