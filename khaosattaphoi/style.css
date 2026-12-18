@@ -636,3 +636,13 @@ body.tab-quyen .filters{display:none}
 /* Điểm lần trước đã đạt (từ 5 trở lên): chữ đậm, màu xanh sẫm hơn cho dễ đọc, kể cả dòng không chọn */
 .entry-tbl td.prev-td.pass .prev{font-weight:800;color:#15803d}
 .entry-tbl tr.bo td.prev-td.pass{opacity:.8}
+
+/* Điểm gốc: lớp chưa có điểm (thẻ xanh dương), màn nhập không cột "Lần trước" */
+.card.blue::before{background:var(--blue)}
+.badge.blue{background:#dbeafe;color:var(--blue)}
+.card .meta.chua-diem{color:var(--blue);font-size:.78rem;margin-top:-2px}
+.lh-ngay{margin:0 0 10px}
+@media (max-width:720px){
+  .entry-tbl.goc td.in-td{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+  .entry-tbl.goc td.in-td::before{content:attr(data-mon);color:var(--muted);font-size:.88rem}
+}

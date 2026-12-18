@@ -88,6 +88,8 @@ function veLopHS() {
 
 const thamSoLH = () => ({ namHoc: $('namHoc').value, thang: $('lhThang').value, nguoiNhap: $('nguoiNhap').value,
   idToken: typeof AUTH === 'object' ? AUTH.token : '' });
+/** Môn đang khảo sát: cột điểm gốc trong tệp Excel */
+const monLH = () => (state.dm && (state.dm.monKS || state.dm.mon)) || [];
 
 function themMotHS() {
   const ten = chuanTen($('lhTen').value);
@@ -101,13 +103,13 @@ function themMotHS() {
 }
 
 /** Gửi danh sách (một hoặc nhiều lớp) lên máy chủ; máy chủ chỉ thêm em chưa có. */
-async function guiDanhSach(dsLop, btn, lopMoi) {
+async function guiDanhSach(dsLop, btn, lopMoi, ngayKS) {
   if (!coQuyenLH()) { bao('Cần đăng nhập bằng tài khoản được cấp quyền để cập nhật danh sách lớp.', 'err'); return false; }
   const k = khoaLH();
   if (btn) { btn.disabled = true; btn.classList.add('busy'); }
   tai(true);
   try {
-    const r = await api.post('capNhatDanhSach', { ...thamSoLH(), lop: dsLop, lopMoi: lopMoi ? { lop: lopMoi } : undefined });
+    const r = await api.post('capNhatDanhSach', { ...thamSoLH(), lop: dsLop, lopMoi: lopMoi ? { lop: lopMoi } : undefined, ngayKS: ngayKS || undefined });
     // Lớp mới vừa thêm vào Danh_Muc: cập nhật danh mục trên máy rồi chọn lớp đó
     if (r.lopMoi && !state.dm.lop.some(x => x.lop === r.lopMoi.lop)) state.dm.lop.push(r.lopMoi);
     if (r.lopMoi) { LH.lop = r.lopMoi.lop; $('lhLopMoi').value = ''; $('lhLenKieu').value = 'lop'; }
@@ -115,7 +117,10 @@ async function guiDanhSach(dsLop, btn, lopMoi) {
     const kq = r.ketQua || [], n = t => kq.reduce((s, x) => s + (x[t] || 0), 0);
     bao(`✅ Đã thêm ${n('them')} học sinh`
       + (n('khoiPhuc') ? `, khôi phục ${n('khoiPhuc')} em đã xoá` : '')
-      + (n('trung') ? ` · bỏ qua ${n('trung')} em đã có trong lớp` : '') + '.');
+      + (n('diem') ? ` · ghi ${n('diem')} điểm gốc` : '')
+      + (n('biChan') ? ` · bỏ qua ${n('biChan')} ô đã có điểm khác (cần quản trị ghi đè)` : '')
+      + (n('trung') ? ` · bỏ qua ${n('trung')} em đã có trong lớp` : '') + '.', n('biChan') ? 'warn' : undefined);
+    if (n('diem') && typeof NK === 'object') NK.khoa = '';
     if (typeof TK === 'object') TK.nam = null; // thống kê đọc lại dữ liệu mới khi mở
     return true;
   } catch (e) {
@@ -155,11 +160,13 @@ function docTrangHS(rows, tenTrang, lopCoDinh) {
   const h = rows[iHead].map(c), tim = re => h.findIndex(x => re.test(x));
   const cHoTen = tim(/^họ (và )?tên/), cHoDem = tim(/^họ (và )?đệm$|^họ$/), cTen = tim(/^tên$/);
   const cLop = tim(/^lớp$/), cStt = tim(/^(stt|tt|số tt|số thứ tự)$/);
+  const cMon = monLH().map(m => [m, h.indexOf(c(m))]).filter(x => x[1] >= 0); // cột điểm gốc (tiêu đề = tên môn)
   const lopTrang = state.dm.lop.find(x => chuanLop(x.lop) === chuanLop(tenTrang));
   return rows.slice(iHead + 1).map(r => {
     const ten = chuanTen(cHoTen >= 0 ? r[cHoTen] : `${cHoDem >= 0 ? r[cHoDem] ?? '' : ''} ${r[cTen] ?? ''}`);
     const lopGoc = lopCoDinh || (cLop >= 0 ? String(r[cLop] ?? '').trim() : (lopTrang ? lopTrang.lop : ''));
-    return { lopGoc, hoTen: ten, stt: Math.floor(Number(cStt >= 0 ? r[cStt] : '')) || 0 };
+    const diem = Object.fromEntries(cMon.map(([m, i]) => [m, String(r[i] ?? '').trim().replace(',', '.')]).filter(x => x[1] !== ''));
+    return { lopGoc, hoTen: ten, stt: Math.floor(Number(cStt >= 0 ? r[cStt] : '')) || 0, diem };
   }).filter(x => x.hoTen);
 }
 
@@ -185,28 +192,41 @@ function xemTruocNhap(ds, lopMoi) {
     if (!l) { loiLop.set(x.lopGoc || '(trống)', (loiLop.get(x.lopGoc || '(trống)') || 0) + 1); return; }
     if (!theoLop.has(l.lop)) theoLop.set(l.lop, new Map());
     const m = theoLop.get(l.lop), k = x.hoTen.toLowerCase();
-    if (!m.has(k)) m.set(k, { stt: x.stt, hoTen: x.hoTen });
+    if (!m.has(k)) m.set(k, { stt: x.stt, hoTen: x.hoTen, diem: x.diem || {} });
   });
+  const saiDiem = [];
   const dong = [...theoLop].map(([lop, m]) => {
     const cu = new Set((((LH.d || []).find(x => x.lop === lop) || {}).hocSinh || []).map(h => chuanTen(h.hoTen).toLowerCase()));
     const hs = [...m.values()], moi = hs.filter(h => !cu.has(h.hoTen.toLowerCase()));
-    return { lop, hs, moi };
+    const coDiem = hs.filter(h => Object.keys(h.diem).length);
+    coDiem.forEach(h => Object.entries(h.diem).forEach(([mon, v]) => {
+      const n = Number(v); if (isNaN(n) || n < 0 || n > 10) saiDiem.push(`${lop} – ${h.hoTen} – ${mon}: "${v}"`);
+    }));
+    return { lop, hs, moi, coDiem, gui: [...moi, ...coDiem.filter(h => !moi.includes(h))] };
   });
-  const tongMoi = dong.reduce((n, x) => n + x.moi.length, 0);
+  const tongMoi = dong.reduce((n, x) => n + x.moi.length, 0), tongDiem = dong.reduce((n, x) => n + x.coDiem.length, 0);
+  const guiDuoc = (tongMoi || tongDiem) && !saiDiem.length;
   $('hopNoiDung').innerHTML = `<h3>Tải lên danh sách · ${esc($('lhThang').value)}</h3>
     <p class="muted">${lopMoi && dsLopHopLe !== state.dm.lop ? `Tạo lớp mới <b>${esc(lopMoi)}</b> (thêm vào Danh_Muc). ` : ''}Chỉ thêm các em chưa có trong lớp; các em đã có được giữ nguyên.</p>
-    <div class="tablebox lh-xem"><table class="tbl"><thead><tr><th>Lớp</th><th>Trong tệp</th><th>Sẽ thêm</th><th>Đã có (bỏ qua)</th><th>Em mới</th></tr></thead>
-    <tbody>${dong.map(x => `<tr><td><b>${esc(x.lop)}</b></td><td>${x.hs.length}</td><td>${x.moi.length}</td><td>${x.hs.length - x.moi.length}</td>`
+    ${tongDiem ? `<p class="muted">Có <b>${tongDiem}</b> em kèm <b>điểm gốc</b> (cột ${esc(monLH().join(', '))}): ghi vào đợt đầu tháng của lớp, chỉ ghi ô còn trống;
+      ô đã có điểm khác chỉ quản trị ghi đè được.</p>
+      <div class="ngay-ks lh-ngay"><label for="lhNgay">📅 Ngày kiểm tra</label><input type="date" id="lhNgay"><small>dùng khi đợt chưa có ngày</small></div>` : ''}
+    ${saiDiem.length ? `<p class="bad">Có ${saiDiem.length} điểm không hợp lệ (phải từ 0 đến 10), sửa tệp rồi tải lên lại: ${esc(saiDiem.slice(0, 5).join('; '))}${saiDiem.length > 5 ? '…' : ''}</p>` : ''}
+    <div class="tablebox lh-xem"><table class="tbl"><thead><tr><th>Lớp</th><th>Trong tệp</th><th>Sẽ thêm</th><th>Đã có trong lớp</th>${tongDiem ? '<th>Có điểm gốc</th>' : ''}<th>Em mới</th></tr></thead>
+    <tbody>${dong.map(x => `<tr><td><b>${esc(x.lop)}</b></td><td>${x.hs.length}</td><td>${x.moi.length}</td><td>${x.hs.length - x.moi.length}</td>${tongDiem ? `<td>${x.coDiem.length}</td>` : ''}`
       + `<td class="lh-ten">${esc(x.moi.slice(0, 4).map(h => h.hoTen).join(', '))}${x.moi.length > 4 ? ` … (+${x.moi.length - 4})` : ''}</td></tr>`).join('')}
-    ${[...loiLop].map(([lop, n]) => `<tr class="lh-loi"><td><b>${esc(lop)}</b></td><td>${n}</td><td colspan="3">${lop === '(trống)'
+    ${[...loiLop].map(([lop, n]) => `<tr class="lh-loi"><td><b>${esc(lop)}</b></td><td>${n}</td><td colspan="${tongDiem ? 4 : 3}">${lop === '(trống)'
       ? 'Không xác định được lớp (tệp thiếu cột Lớp) nên bỏ qua' : 'Không có lớp này trong Danh_Muc nên bỏ qua'}</td></tr>`).join('')}</tbody></table></div>
     <div class="lh-nut"><button class="btn ghost" id="lhHuy">Huỷ</button>
-      <button class="btn primary" id="lhGui" ${tongMoi ? '' : 'disabled'}>💾 Thêm ${tongMoi} học sinh vào ${dong.filter(x => x.moi.length).length} lớp</button></div>`;
+      <button class="btn primary" id="lhGui" ${guiDuoc ? '' : 'disabled'}>💾 ${tongMoi ? `Thêm ${tongMoi} học sinh` : ''}${tongMoi && tongDiem ? ', ' : ''}${tongDiem ? `ghi điểm gốc ${tongDiem} em` : ''}${!tongMoi && !tongDiem ? 'Thêm 0 học sinh' : ''}</button></div>`;
   $('hopThoai').hidden = false;
+  if ($('lhNgay')) { $('lhNgay').value = $('lhNgay').max = homNay(); }
   $('lhHuy').onclick = () => $('hopThoai').hidden = true;
   $('lhGui').onclick = async () => {
-    const ok = await guiDanhSach(dong.filter(x => x.moi.length).map(x => ({ lop: x.lop, hocSinh: x.moi })), $('lhGui'),
-      lopMoi && dsLopHopLe !== state.dm.lop ? lopMoi : '');
+    const ngay = $('lhNgay') ? $('lhNgay').value : '';
+    if ($('lhNgay') && (!ngay || ngay > homNay())) { $('lhNgay').focus(); bao('Chọn ngày kiểm tra hợp lệ (không sau hôm nay).', 'err'); return; }
+    const ok = await guiDanhSach(dong.filter(x => x.gui.length).map(x => ({ lop: x.lop, hocSinh: x.gui })), $('lhGui'),
+      lopMoi && dsLopHopLe !== state.dm.lop ? lopMoi : '', ngay);
     if (ok) $('hopThoai').hidden = true;
   };
 }
@@ -216,11 +236,13 @@ async function taiMauLH() {
   try {
     const XLSX = await napXlsx();
     const caTruong = $('lhTaiPhamVi').value === 'truong';
-    const aoa = [['Lớp', 'STT', 'Họ và tên']];
+    // Cột môn để trống: điền điểm gốc (lần kiểm tra đầu tiên) rồi tải lên; bỏ trống thì chỉ cập nhật danh sách
+    const mon = monLH();
+    const aoa = [['Lớp', 'STT', 'Họ và tên', ...mon]];
     (LH.d || []).filter(l => caTruong || l.lop === LH.lop).forEach(l => (l.hocSinh || []).forEach(h => aoa.push([l.lop, h.stt || '', h.hoTen])));
     if (aoa.length === 1) aoa.push([LH.lop || (state.dm.lop[0] || {}).lop || '1A1', 1, 'Nguyễn Văn A']);
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 8 }, { wch: 6 }, { wch: 32 }];
+    ws['!cols'] = [{ wch: 8 }, { wch: 6 }, { wch: 32 }, ...mon.map(m => ({ wch: Math.max(8, m.length + 2) }))];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'DanhSach');
     XLSX.writeFile(wb, `DanhSach_${caTruong ? 'ToanTruong' : 'Lop' + LH.lop}_${$('namHoc').value}_${$('lhThang').value.replace(/\s+/g, '')}.xlsx`);

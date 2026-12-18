@@ -1,7 +1,7 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
  * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
-const PHIEN_BAN_CAN = '2026-12-18.9';
+const PHIEN_BAN_CAN = '2026-12-18.10';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
@@ -59,6 +59,7 @@ const fill = (sel, arr) => sel.innerHTML = arr.map(x => `<option>${esc(x)}</opti
 
 const TRANG_THAI = {
   CAN_KHAO_SAT: { ten: 'Cần khảo sát lại', mau: 'red' },
+  CHUA_CO_DIEM: { ten: 'Chưa có điểm gốc', mau: 'blue' },
   HET_LUOT: { ten: 'Đã đủ 3 lần/tháng', mau: 'amber' },
   DAT: { ten: 'Không có HS dưới 5', mau: 'green' },
   CHUA_CO_DU_LIEU: { ten: 'Chưa có dữ liệu', mau: 'gray' }
@@ -183,17 +184,22 @@ function veLuoi() {
     const coDL = !!l.dotTruoc;
     const daKS = coDL ? l.lanTrongThang.length : 0;
     const dots = [0, 1, 2].map(i => `<span class="dot ${i < daKS ? 'on' : ''}"></span>`).join('');
-    const can = l.trangThai === 'CAN_KHAO_SAT', click = can || daKS > 0;
+    const can = l.trangThai === 'CAN_KHAO_SAT', goc = l.trangThai === 'CHUA_CO_DIEM' && l.dotGoc, click = can || goc || daKS > 0;
     return `<${click ? 'button' : 'div'} class="card ${tt.mau}${click ? ' clickable' : ''}" data-lop="${esc(l.lop)}">
       <div class="card-top">
         <span class="lop">${esc(l.lop)}</span>
         ${l.uuTien ? `<span class="rank">Ưu tiên ${l.uuTien}</span>` : `<span class="badge ${tt.mau}">${tt.ten}</span>`}
       </div>
-      ${coDL ? `
+      ${goc ? `
+      <div class="ratio"><b>${l.soChuaDiem}</b> học sinh chưa có điểm</div>
+      <div class="meta"><span>Danh sách ${esc(l.dotGoc.thang)} · ${esc(l.dotGoc.lan)}</span></div>
+      <div class="cta">Nhập điểm gốc <span>→</span></div>`
+      : coDL ? `
       <div class="ratio"><b>${l.soYeu}</b>/${l.siSoDot} HS dưới 5 <span>${l.tyLeYeu}%</span></div>
       <div class="bar"><i style="width:${Math.min(l.tyLeYeu, 100)}%"></i></div>
       <div class="meta"><span>${esc(l.dotTruoc.thang)} · ${esc(l.dotTruoc.lan)}</span>
         <span class="dots" title="Số đợt đã khảo sát trong tháng">${dots}</span></div>
+      ${l.soChuaDiem && l.dotGoc ? `<div class="meta chua-diem">${l.soChuaDiem} em chưa có điểm gốc: chọn ${esc(l.dotGoc.thang)} · ${esc(l.dotGoc.lan)} ở ô Lần khảo sát</div>` : ''}
       ${can ? `<div class="cta">Nhập ${esc(l.lanTiepTheo)} <span>→</span></div>`
         : click ? `<div class="cta">Xem / bổ sung ${esc(cacLan(l).slice(-1)[0])} <span>→</span></div>` : ''}`
       : '<div class="meta muted">Chưa có kết quả khảo sát</div>'}
@@ -214,12 +220,18 @@ function cacLan(ban) {
   return moi && !da.includes(moi) ? [...da, moi] : da;
 }
 
+/** Em đã có ít nhất một điểm trước lần đang mở */
+const coDiemHS = h => Object.values(h.diemTruoc || {}).some(v => v !== null && v !== undefined);
+/** Màn nhập điểm gốc: cả lớp chưa có điểm nào trước lần đang mở */
+const laGoc = d => !!(d && d.hocSinh && d.hocSinh.length && !d.hocSinh.some(coDiemHS));
+
 /** Mọi lần chọn được trong hộp "Lần khảo sát": các lần của tháng đang xem + các lần đã lưu của tháng trước
  *  mà điểm "Lần trước" đang lấy từ đó (VD Tháng 11 · Lần 1) để nhập lại/bổ sung ngay, không phải đổi tháng. */
 function cacDot(ban) {
   const t = $('thang').value, dsT = state.dm.thang, dsL = state.dm.lan, m = new Map();
   const them = (thang, lan) => { if (thang && lan && dsT.indexOf(thang) <= dsT.indexOf(t)) m.set(thang + '|' + lan, { thang, lan }); };
   if (ban.dotTruoc) them(ban.dotTruoc.thang, ban.dotTruoc.lan);
+  if (ban.dotGoc) them(ban.dotGoc.thang, ban.dotGoc.lan);
   (ban.hocSinh || []).forEach(h => Object.values(h.nguon || {}).forEach(n => them(n.thang, n.lan)));
   cacLan(ban).forEach(l => them(t, l));
   return [...m.values()].sort((a, b) => dsT.indexOf(a.thang) - dsT.indexOf(b.thang) || dsL.indexOf(a.lan) - dsL.indexOf(b.lan));
@@ -230,6 +242,8 @@ function cacDot(ban) {
 async function moLop(lop, card, lan, thang) {
   if (card) card.classList.add('pressed');
   const ban = state.banDo.find(x => x.lop === lop);
+  // Lớp chưa có điểm: mở đợt gốc (đợt ghi danh sách) để nhập điểm gốc
+  if (!lan && ban.trangThai === 'CHUA_CO_DIEM' && ban.dotGoc) { lan = ban.dotGoc.lan; thang = ban.dotGoc.thang; }
   thang = thang || $('thang').value;
   const cungThang = thang === $('thang').value;
   lan = lan || lanMoi(ban) || cacLan(ban).slice(-1)[0];
@@ -255,8 +269,10 @@ function hienManNhap(ban, d, lan, thang) {
   thang = thang || $('thang').value;
   const cungThang = thang === $('thang').value;
   const daCo = !cungThang || (ban.lanTrongThang || []).includes(lan);
-  $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${thang} · ${lan}` + (daCo ? ' (đã lưu)' : '');
-  $('moTaNhap').textContent = daCo
+  $('tieuDeNhap').textContent = `Lớp ${ban.lop} · ${thang} · ${lan}` + (d && laGoc(d) ? ' · Điểm gốc' : daCo ? ' (đã lưu)' : '');
+  $('moTaNhap').textContent = d && laGoc(d)
+    ? `Nhập điểm gốc (điểm kiểm tra đầu tiên) của ${d.hocSinh.length} học sinh. Chưa xong có thể lưu, lần sau mở lại nhập tiếp ô còn trống.`
+    : daCo
     ? `"Lần trước" = điểm trước ${lan}. Ô đã điền là điểm đã lưu ở ${lan}: sửa hoặc nhập thêm môn, thêm em rồi bấm Lưu.`
     : `"Lần trước" = lần kiểm tra gần nhất của từng em (ghi dưới điểm) — ${ban.soYeu} học sinh có môn dưới 5`
       + (d && d.hocSinh.length > ban.soYeu ? ` · sĩ số ${d.hocSinh.length}` : '');
@@ -290,6 +306,7 @@ function veBangNhap(d) {
   // Hiện đủ các môn đang khảo sát, kể cả môn chưa có điểm (VD Tiếng Việt chưa nhập lần trước) để nhập bổ sung
   const coDiem = v => v !== null && v !== undefined;
   const mon = state.dm.monKS || state.dm.mon;
+  const goc = laGoc(d); // cả lớp chưa có điểm trước: bỏ cột "Lần trước", chỉ nhập điểm
   // Thanh chọn đối tượng nằm trong khung đầu cố định (#dauNhap), không cuộn theo bảng
   $('chonBar').innerHTML = `<span class="chon-lbl">Đối tượng khảo sát lại:</span>
       <button class="btn ghost small" data-chon="yeu">Chỉ HS có môn dưới 5</button>
@@ -297,23 +314,24 @@ function veBangNhap(d) {
       <button class="btn ghost small" data-chon="bo">Bỏ chọn</button>
       <span id="chonTomTat" class="chon-tt"></span>`;
   $('bangHS').innerHTML = `<div id="ghiChuLan" class="ghi-chu-lan" hidden></div>
-    <table class="entry-tbl">
-    <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => '<col class="c-prev"><col class="c-in">').join('')}</colgroup>
+    <table class="entry-tbl${goc ? ' goc' : ''}">
+    <colgroup><col class="c-stt"><col class="c-name">${mon.map(() => (goc ? '' : '<col class="c-prev">') + '<col class="c-in">').join('')}</colgroup>
     <thead>
-      <tr><th rowspan="2">STT</th><th rowspan="2" class="left">Họ và tên <small>(tích chọn để khảo sát lại)</small></th>${mon.map(m => `<th colspan="2" class="grp">${esc(m)}</th>`).join('')}</tr>
-      <tr>${mon.map(() => '<th class="subh">Lần trước</th><th class="subh">Lần này</th>').join('')}</tr>
+      <tr><th rowspan="2">STT</th><th rowspan="2" class="left">Họ và tên <small>(tích chọn để ${goc ? 'nhập điểm' : 'khảo sát lại'})</small></th>${mon.map(m => `<th colspan="${goc ? 1 : 2}" class="grp">${esc(m)}</th>`).join('')}</tr>
+      <tr>${mon.map(() => goc ? '<th class="subh">Điểm gốc</th>' : '<th class="subh">Lần trước</th><th class="subh">Lần này</th>').join('')}</tr>
     </thead>
     <tbody>${d.hocSinh.map((h, i) => `<tr data-i="${i}">
       <td class="stt">${i + 1}</td>
       <td class="name"><label class="chon-o"><input type="checkbox" class="chon-hs" aria-label="Chọn ${esc(h.hoTen)}">
-        <span>${esc(h.hoTen)}</span>${h.moi ? ' <em class="tag-moi">mới thêm</em>' : h.monYeu && h.monYeu.length ? '' : ' <em class="tag-dat">đã đạt</em>'}</label></td>
+        <span>${esc(h.hoTen)}</span>${h.moi ? ' <em class="tag-moi">mới thêm</em>' : h.monYeu && h.monYeu.length || goc ? ''
+          : coDiemHS(h) ? ' <em class="tag-dat">đã đạt</em>' : ' <em class="tag-moi">chưa có điểm</em>'}</label></td>
       ${mon.map(m => {
         const v = h.diemTruoc[m], luu = h.diemLan && h.diemLan[m];
         // Điểm đã lưu ở lần đang mở (bổ sung/sửa): điền sẵn, giữ nguyên thì không ghi lại
         const dl = coDiem(luu) ? ` data-luu="${luu}" value="${luu}"` : '';
         // Học sinh mới thêm hoặc môn chưa có điểm lần trước: nhập bổ sung được (không bắt buộc)
-        if (h.moi || !coDiem(v)) return `<td class="prev-td moi-td" data-mon="${esc(m)}"><span class="prev">–</span></td>
-           <td class="in-td"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}"${dl}
+        if (h.moi || !coDiem(v)) return (goc ? '' : `<td class="prev-td moi-td" data-mon="${esc(m)}"><span class="prev">–</span></td>`) + `
+           <td class="in-td" data-mon="${esc(m)}"><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-mon="${esc(m)}"${dl}
              class="moi" placeholder="Điểm" aria-label="${esc(h.hoTen)} – ${esc(m)}"></td>`;
         const yeu = h.monYeu.includes(m);
         return `<td class="prev-td ${yeu ? '' : 'pass'}" data-mon="${esc(m)}"><span class="prev">${fmt(v)}</span>${nhanNguon(h.nguon && h.nguon[m])}</td>
@@ -379,17 +397,25 @@ function cheDoLan(d) {
   return ngay && congNgay(ngay, d.hanBoSung || 7) >= homNay() ? 'bosung' : 'khoa';
 }
 /** Ô bị khoá theo quyền của lần đang mở (dùng cả ở apDungQuyen) */
-function oBiKhoa(i) { const c = cheDoLan(state.lop); return c === 'khoa' || (c === 'bosung' && i.dataset.luu !== undefined); }
+function oBiKhoa(i) {
+  const c = cheDoLan(state.lop), dauTien = i.classList.contains('moi') && i.dataset.luu === undefined; // ô điểm gốc: luôn nhập được
+  return (c === 'khoa' && !dauTien) || (c === 'bosung' && i.dataset.luu !== undefined);
+}
 function ghiChuLan(d) {
   const o = $('ghiChuLan'); if (!o) return;
   const c = cheDoLan(d), lan = d.lanTiepTheo, han = d.hanBoSung || 7, ngay = d.ngayKS && d.ngayKS.khaoSat;
   const dmy = iso => iso.split('-').reverse().join('/');
   o.hidden = c === 'moi';
-  o.className = 'ghi-chu-lan ' + c;
-  o.innerHTML = c === 'sua' ? `🔓 <b>${laQT_() ? 'Quản trị' : 'Được cấp quyền sửa lần đã qua'}</b>: được bổ sung và sửa mọi điểm của ${esc(lan)}. Mọi thay đổi được ghi nhật ký (điểm cũ → mới).`
+  o.className = 'ghi-chu-lan ' + (c === 'khoa' && laGoc(d) ? 'bosung' : c);
+  o.innerHTML = c === 'khoa' && laGoc(d) ? '✏️ <b>Điểm gốc</b>: giáo viên nhập được mọi ô còn trống; ô đã lưu chỉ quản trị sửa được.'
+    : c === 'sua' ? `🔓 <b>${laQT_() ? 'Quản trị' : 'Được cấp quyền sửa lần đã qua'}</b>: được bổ sung và sửa mọi điểm của ${esc(lan)}. Mọi thay đổi được ghi nhật ký (điểm cũ → mới).`
     : c === 'bosung' ? `✏️ <b>Giáo viên</b>: chỉ bổ sung ô còn trống của ${esc(lan)}, hạn đến hết ngày <b>${dmy(congNgay(ngay, han))}</b>. Ô đã có điểm bị khoá, cần quản trị sửa.`
-    : `🔒 ${esc(lan)} ${ngay ? `đã quá hạn bổ sung (${han} ngày sau ngày khảo sát ${dmy(ngay)})` : 'chưa có ngày khảo sát'}. Chỉ <b>quản trị</b> bổ sung hoặc sửa được; giáo viên vẫn xem được kết quả.`;
+    : `🔒 ${esc(lan)} ${ngay ? `đã quá hạn bổ sung (${han} ngày sau ngày khảo sát ${dmy(ngay)})` : 'chưa có ngày khảo sát'}. Chỉ <b>quản trị</b> bổ sung hoặc sửa được; giáo viên vẫn xem được kết quả`
+      + (d.hocSinh.some(h => h.moi || mon_(h).some(m => !coDiemO(h, m))) ? ' và nhập <b>điểm gốc</b> (ô của em chưa từng có điểm môn đó).' : '.');
 }
+
+const mon_ = () => (state.dm && (state.dm.monKS || state.dm.mon)) || [];
+const coDiemO = (h, m) => [h.diemTruoc && h.diemTruoc[m], h.diemLan && h.diemLan[m]].some(v => v !== null && v !== undefined);
 
 /** Vẽ lại bảng (ve) mà giữ điểm đã gõ, khớp theo họ tên + môn. */
 function giuDiemDaGo(d, ve) {
@@ -443,8 +469,9 @@ const khoaChon = d => khoaDot() + '|' + (d.thang || '') + '|' + d.lop + '|' + d.
 function boChon(d) {
   const k = khoaChon(d);
   // Mặc định: em có môn dưới 5 + em đã có điểm lưu ở lần đang mở (bổ sung/sửa)
+  // và em chưa có điểm nào (cần nhập điểm gốc)
   if (!state.chon[k]) state.chon[k] = new Set(d.hocSinh.filter(h => !h.monYeu || h.monYeu.length
-    || (h.diemLan && Object.keys(h.diemLan).length)).map(h => h.hoTen));
+    || (h.diemLan && Object.keys(h.diemLan).length) || !coDiemHS(h)).map(h => h.hoTen));
   return state.chon[k];
 }
 const hsDaChon = d => { const c = boChon(d); return d.hocSinh.filter(h => c.has(h.hoTen)); };
@@ -495,6 +522,13 @@ function capNhatTienDo() {
   const duoi = batBuoc.filter(x => x.classList.contains('down')).length;
   const tutLai = tuyChon.filter(x => x.classList.contains('down')).length;
   const seLuu = inputs.filter(x => x.value.trim() !== '' && !x.classList.contains('same') && !x.classList.contains('daluu') && !x.classList.contains('invalid')).length;
+  if (laGoc(state.lop)) { // màn điểm gốc: đếm ô đã có điểm
+    const co = inputs.filter(x => x.value.trim() !== '').length;
+    $('tienDo').innerHTML = `<b>${co}</b>/${inputs.length} ô điểm gốc đã nhập`;
+    $('tomTatLuu').innerHTML = `Điểm gốc: <b>${co}/${inputs.length}</b> ô · <span class="ok">${inputs.filter(x => x.classList.contains('up')).length} từ 5 trở lên</span>`
+      + ` · <span class="bad">${inputs.filter(x => x.classList.contains('down')).length} dưới 5</span> · Sẽ lưu: <b>${seLuu}</b> điểm`;
+    return;
+  }
   $('tienDo').innerHTML = `<b>${da}</b>/${batBuoc.length} môn dưới 5 đã nhập`;
   $('tomTatLuu').innerHTML = `Môn dưới 5: <b>${da}/${batBuoc.length}</b> · <span class="ok">${dat} đạt</span> · <span class="bad">${duoi} còn dưới 5</span>`
     + (tuyChon.length ? ` · Bền vững: <b>${tuyChon.length}</b> ô${tutLai ? ` (<span class="bad">${tutLai} tụt dưới 5</span>)` : ''}` : '')
