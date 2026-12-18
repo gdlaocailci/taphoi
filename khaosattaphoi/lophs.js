@@ -57,6 +57,7 @@ function veLopHS() {
   const coQ = coQuyenLH();
   $('lhMoTa').textContent = `${ds.length} lớp · ${tong} học sinh · ${$('lhThang').value}`;
   $('lhNhomLen').hidden = !coQ;
+  $('btnLenLop').hidden = !coQ || !laQT();
   $('lhLenKieu').querySelector('[value="moi"]').disabled = !laQT();
   if ($('lhLenKieu').value === 'moi' && !laQT()) $('lhLenKieu').value = 'lop';
   $('lhLopMoi').hidden = $('lhLenKieu').value !== 'moi';
@@ -268,3 +269,83 @@ $('lhTep').onchange = async e => {
   catch (err) { bao(err.message, 'err'); }
   finally { tai(false); }
 };
+
+/* ---------- Lên lớp: chuyển danh sách sang năm học mới (chỉ quản trị) ----------
+ * Lấy danh sách cuối năm cũ (tháng cuối trong Danh_Muc), ghép lớp cũ → lớp mới bằng cách tăng số khối
+ * (4A1 → 5A1), khối cuối (KHOI_CUOI) ra trường. Quản trị sửa tên lớp mới, bỏ tích em lưu ban/chuyển trường rồi gửi.
+ * Máy chủ lenLop: thêm năm học, lớp chưa có vào Danh_Muc, ghi danh sách vào đợt đầu tháng chọn; năm cũ giữ nguyên.
+ */
+const KHOI_CUOI = 5;
+const tangLop = l => { const m = String(l).match(/^(\d+)(.*)$/); if (!m) return ''; const k = +m[1] + 1; return k > KHOI_CUOI ? '' : k + m[2]; };
+const namSau = n => { const m = String(n).match(/^(\d{4})\s*-\s*(\d{4})$/); return m ? `${+m[1] + 1}-${+m[2] + 1}` : ''; };
+
+async function moLenLop() {
+  if (!laQT() || !coQuyenLH()) { bao('Chỉ quản trị mới được chuyển lên lớp.', 'err'); return; }
+  const namCu = $('namHoc').value, dsT = state.dm.thang;
+  let bd;
+  tai(true);
+  try { bd = await api.get('banDoKhaoSat', { namHoc: namCu, thang: dsT[dsT.length - 1], kemDanhSach: 1 }); }
+  catch (e) { bao(e.message, 'err'); return; }
+  finally { tai(false); }
+  const thuTu = Object.fromEntries(state.dm.lop.map((x, i) => [x.lop, i]));
+  const ds = bd.filter(l => (l.hocSinh || []).length).sort((a, b) => (thuTu[a.lop] ?? 999) - (thuTu[b.lop] ?? 999));
+  if (!ds.length) { bao(`Năm học ${namCu} chưa có danh sách lớp nào để chuyển.`, 'warn'); return; }
+  $('hopNoiDung').innerHTML = `<h3>🎓 Lên lớp · từ năm học ${esc(namCu)}</h3>
+    <p class="muted">Danh sách cuối năm ${esc(namCu)} được chép sang năm học mới (điểm để trống, nhập điểm gốc sau). Dữ liệu năm cũ giữ nguyên.
+      Ô lớp mới để trống = không chuyển (khối ${KHOI_CUOI} ra trường). Bỏ tích em lưu ban, chuyển trường; các em đó thêm sau ở tab này.</p>
+    <div class="ll-chon"><label>Năm học mới <input id="llNam" value="${esc(namSau(namCu))}" maxlength="9" placeholder="2027-2028"></label>
+      <label>Ghi vào <select id="llThang">${dsT.map(t => `<option>${esc(t)}</option>`).join('')}</select></label></div>
+    <div class="tablebox lh-xem"><table class="tbl ll-bang"><thead><tr><th>Lớp cũ</th><th>Sĩ số</th><th>Lớp mới</th><th>Học sinh chuyển</th></tr></thead>
+    <tbody>${ds.map((l, r) => `<tr data-r="${r}"><td><b>${esc(l.lop)}</b></td><td>${l.hocSinh.length}</td>
+      <td><input class="ll-lop" value="${esc(tangLop(l.lop))}" maxlength="10" placeholder="ra trường" aria-label="Lớp mới của ${esc(l.lop)}"></td>
+      <td><details><summary><span class="ll-dem">${l.hocSinh.length}</span> em · bỏ tích em không chuyển</summary><div class="ll-hs">${l.hocSinh.map((h, i) =>
+        `<label><input type="checkbox" checked data-i="${i}"> ${esc(h.stt || '')}. ${esc(h.hoTen)}</label>`).join('')}</div></details></td></tr>`).join('')}</tbody></table></div>
+    <div class="lh-nut"><button class="btn ghost" id="llHuy">Huỷ</button><button class="btn primary" id="llGui">🎓 Chuyển lên lớp</button></div>`;
+  $('hopThoai').hidden = false;
+  $('llHuy').onclick = () => $('hopThoai').hidden = true;
+  $('hopNoiDung').querySelectorAll('.ll-bang tbody tr').forEach(tr => tr.onchange = () => {
+    tr.querySelector('.ll-dem').textContent = tr.querySelectorAll('.ll-hs input:checked').length;
+  });
+  $('llGui').onclick = () => guiLenLop(namCu, ds);
+}
+
+async function guiLenLop(namCu, ds) {
+  const namMoi = $('llNam').value.trim().replace(/\s+/g, '');
+  if (!/^\d{4}-\d{4}$/.test(namMoi) || namMoi === namCu) { $('llNam').focus(); bao('Nhập năm học mới hợp lệ, khác năm cũ (ví dụ 2027-2028).', 'warn'); return; }
+  // Gom theo lớp mới (hai lớp cũ cùng vào một lớp mới thì ghép, đánh lại số thứ tự)
+  const theoLop = new Map();
+  let sai = '';
+  $('hopNoiDung').querySelectorAll('.ll-bang tbody tr').forEach(tr => {
+    const lop = chuanLop(tr.querySelector('.ll-lop').value);
+    if (!lop) return;
+    if (!/^[0-9A-Z]{1,10}$/.test(lop)) { sai = sai || lop; return; }
+    const l = ds[+tr.dataset.r], hs = [...tr.querySelectorAll('.ll-hs input:checked')].map(c => l.hocSinh[+c.dataset.i]);
+    if (!theoLop.has(lop)) theoLop.set(lop, []);
+    theoLop.get(lop).push(...hs.map(h => ({ stt: h.stt, hoTen: h.hoTen })));
+  });
+  if (sai) { bao(`Tên lớp mới "${sai}" không hợp lệ (chữ, số, ví dụ 5A1).`, 'warn'); return; }
+  const lop = [...theoLop].map(([ten, hs]) => {
+    const da = new Set(), ghep = hs.filter(h => { const k = chuanTen(h.hoTen).toLowerCase(); return !da.has(k) && da.add(k); });
+    const nhieuNguon = new Set(ghep.map(h => h.stt)).size < ghep.length;
+    return { lop: ten, hocSinh: nhieuNguon ? ghep.map((h, i) => ({ ...h, stt: i + 1 })) : ghep };
+  }).filter(l => l.hocSinh.length);
+  const tong = lop.reduce((n, l) => n + l.hocSinh.length, 0);
+  if (!tong) { bao('Chưa có học sinh nào được chuyển.', 'warn'); return; }
+  if (!confirm(`Chuyển ${tong} học sinh vào ${lop.length} lớp của năm học ${namMoi} (${$('llThang').value})?\nDữ liệu năm ${namCu} giữ nguyên.`)) return;
+  const btn = $('llGui');
+  btn.disabled = true; btn.classList.add('busy'); tai(true);
+  try {
+    const r = await api.post('lenLop', { namCu, namMoi, thang: $('llThang').value, lop, nguoiNhap: $('nguoiNhap').value,
+      idToken: typeof AUTH === 'object' ? AUTH.token : '' });
+    // Cập nhật danh mục trên máy: năm học mới, lớp mới
+    if (Array.isArray(r.namHoc)) { const cu = $('namHoc').value; state.dm.namHoc = r.namHoc; fill($('namHoc'), r.namHoc); $('namHoc').value = cu; }
+    lop.forEach(l => { if (!state.dm.lop.some(x => x.lop === l.lop)) state.dm.lop.push({ lop: l.lop, khoi: 'Khối ' + ((l.lop.match(/^\d+/) || [''])[0]) }); });
+    nhoBanDo();
+    const kq = r.ketQua || [], n = t => kq.reduce((s, x) => s + (x[t] || 0), 0);
+    $('hopThoai').hidden = true;
+    bao(`✅ Đã chuyển ${n('them') + n('khoiPhuc')} học sinh vào ${kq.length} lớp năm học ${namMoi}`
+      + (n('trung') ? ` (bỏ qua ${n('trung')} em đã có)` : '') + `. Chọn năm học ${namMoi} để xem và nhập điểm gốc.`);
+  } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
+  finally { tai(false); if (btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); } }
+}
+$('btnLenLop').onclick = moLenLop;
