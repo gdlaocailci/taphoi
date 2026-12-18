@@ -1,22 +1,23 @@
 /**
- * CHẤM BÀI TỪ PDF — máy chủ (Google Apps Script)
+ * CHẤM BÀI TỪ PDF — máy chủ (Google Apps Script), tệp thứ ba của dự án "KHẢO SÁT HỌC SINH".
  *
- * CÁCH GẮN VÀO DỰ ÁN APPS SCRIPT ĐANG CHẠY (Code.gs không nằm trong kho này nên cần làm tay):
- *  1) Tạo tệp mới ChamBaiPDF.gs trong dự án Apps Script, dán toàn bộ nội dung tệp này.
- *  2) Trong hàm xử lý action của Code.gs, ngay sau bước kiểm tra khoá API + quyền nhập điểm
- *     (đúng đoạn đang bảo vệ action 'luuKetQua'), thêm:
- *         case 'chamBaiPDF': return chamBaiPDF_(body);
- *     (dùng đúng tên biến chứa dữ liệu gửi lên và cách bọc kết quả {ok, data, v} như các action khác).
+ * CÁCH GẮN VÀO DỰ ÁN (chỉ sửa 2 chỗ nhỏ trong Code.gs, không cần dán lại cả tệp):
+ *  1) Tạo tệp mới ChamBaiPDF.gs, dán toàn bộ nội dung tệp này.
+ *  2) Trong Code.gs: đổi dòng  const PHIEN_BAN = '2026-12-18.13';  thành  '2026-12-18.14'
+ *     và thêm  chamBaiPDF  vào cuối danh sách routes (sau taiDeKiemTra):
+ *         dsDeKiemTra, themDeKiemTra, suaDeKiemTra, xoaDeKiemTra, taiDeKiemTra, chamBaiPDF };
  *  3) Cài đặt dự án > Thuộc tính tập lệnh: thêm MỘT trong hai khoá
  *         ANTHROPIC_API_KEY   (dùng Claude)   — tuỳ chọn ANTHROPIC_MODEL, mặc định 'claude-sonnet-5-5'
  *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-2.5-flash'
- *     Có cả hai thì dùng Claude. Tuyệt đối không dán khoá vào mã nguồn hay đưa lên GitHub.
- *  4) Triển khai > Quản lý triển khai > Sửa > Phiên bản mới.
+ *     Có cả hai thì dùng Claude. Không dán khoá vào mã nguồn hay đưa lên GitHub.
+ *  4) Triển khai > Quản lý triển khai > biểu tượng bút chì > Phiên bản mới > Triển khai (giữ nguyên URL).
  */
 
 var CHAM_BAI_TOI_DA_BYTE = 12 * 1024 * 1024; // sau khi giải mã base64
 
-function chamBaiPDF_(b) {
+function chamBaiPDF(b) {
+  const u = xacThucToken_(b.idToken);
+  if (!vaiTro_(u.email)) throw new Error('Tài khoản ' + u.email + ' chưa được cấp quyền nhập điểm. Liên hệ quản trị để thêm email vào Danh_Muc.');
   if (!b || !b.dapAn || !b.baiLam || !b.dapAn.data || !b.baiLam.data) throw new Error('Thiếu file đáp án hoặc file bài làm.');
   if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE || b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('File quá lớn, hãy tách nhỏ.');
   var thang = Number(b.thangDiem) || 10;
