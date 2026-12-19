@@ -6,7 +6,7 @@
  * Chỉ điền vào màn hình; điểm chỉ được ghi vào dữ liệu khi giáo viên bấm "Lưu kết quả".
  * Máy chủ: action 'chamBaiPDF' (xem ChamBaiPDF.gs).
  * ===================================================================== */
-const CB = { d: null, mon: '', dong: [], doan: [], ctx: null, dung: false };
+const CB = { d: null, mon: '', dong: [], doan: [], ctx: null, dung: false, nen: '' };
 
 /* ---- Khớp tên học sinh (bỏ dấu, không phân biệt hoa thường, chịu sai lệch chính tả nhỏ) ---- */
 const cbBoDau = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
@@ -56,8 +56,8 @@ function moChamBai(d) {
     <div class="cb-form">
       <label>Môn <select id="cbMon">${mon.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>
       <label>Thang điểm của đề <input id="cbThang" type="number" min="1" max="100" step="1" value="10"></label>
-      <label>File đáp án / hướng dẫn chấm (PDF hoặc ảnh) <input id="cbDapAn" type="file" accept="application/pdf,image/*"></label>
-      <label>File bài làm của cả lớp (PDF, 50–60 trang vẫn được: tự chia nhỏ để chấm) <input id="cbBaiLam" type="file" accept="application/pdf"></label>
+      <label>File đáp án / hướng dẫn chấm (PDF hoặc ảnh, tự nén nếu nặng) <input id="cbDapAn" type="file" accept="application/pdf,image/*"></label>
+      <label>File bài làm của cả lớp (PDF, 50–60 trang vẫn được: tự nén và chia nhỏ để chấm) <input id="cbBaiLam" type="file" accept="application/pdf"></label>
       <label>Lưu ý khi chấm (không bắt buộc) <textarea id="cbGhiChu" rows="2" maxlength="500" placeholder="VD: câu 5 cho 0,5 điểm nếu đúng cách làm; làm tròn đến 0,5"></textarea></label>
     </div>
     <div class="cb-act"><button class="btn primary" id="cbCham">🤖 Chấm bài</button><span id="cbTrangThai" class="muted"></span></div>
@@ -70,7 +70,9 @@ function moChamBai(d) {
  * File cả lớp (50–60 trang) gửi một lần dễ quá thời gian 6 phút của Apps Script, bị cắt dở hoặc AI nhầm bài.
  * Nên cắt thành đoạn CB_GAN trang; mỗi đoạn gác thêm CB_GAC trang ở cuối để đọc nốt bài đang dở
  * (bài tối đa CB_GAC+1 trang). Đoạn chỉ chấm bài có tên ở CB_GAN trang đầu; phần gác do đoạn kế tiếp lo. */
-const CB_GAN = 8, CB_GAC = 3, CB_SONG_SONG = 2, CB_THU_LAI = 3, CB_TOI_DA_BAI_MB = 40;
+const CB_GAN = 8, CB_GAC = 3, CB_SONG_SONG = 2, CB_THU_LAI = 3;
+const CB_TOI_DA_BAI_MB = 150, CB_TOI_DA_DA_MB = 30; // giới hạn tệp chọn (trước khi nén)
+const CB_DA_SAU_NEN_MB = 8;                         // đáp án gửi kèm mọi đoạn nên sau nén phải nhỏ
 const cbNghi = ms => new Promise(r => setTimeout(r, ms));
 const CB_LOI_DUNG = /quyền|đăng nhập|không hợp lệ|Sai mã|khoá AI|API_KEY|phiên bản/i; // lỗi thử lại cũng vô ích
 
@@ -98,12 +100,6 @@ function cbGopKetQua(dsDoan) {
   return kq.sort((a, b) => a.trangSo - b.trangSo);
 }
 
-const cbDocFile = f => new Promise((ok, loi) => {
-  const r = new FileReader();
-  r.onload = () => ok({ mime: f.type || 'application/pdf', data: String(r.result).split(',')[1], ten: f.name });
-  r.onerror = () => loi(new Error('Không đọc được tệp ' + f.name));
-  r.readAsDataURL(f);
-});
 function cbBase64(u8) {
   let s = '';
   for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
@@ -152,7 +148,7 @@ async function cbChayCacDoan(ds) {
     while (i < ds.length && !CB.dung) {
       const d = ds[i++];
       d.loi = null; d.lanThu = 0;
-      try { d.kq = (await cbChamMotDoan(d)).ketQua || []; d.canhBao = ''; } catch (e) { d.loi = e.message; }
+      try { const r = await cbChamMotDoan(d); d.kq = r.ketQua || []; d.canhBao = String(r.canhBao || '').trim(); } catch (e) { d.loi = e.message; }
       capNhatTienDoCB();
     }
   };
@@ -162,21 +158,30 @@ async function cbChayCacDoan(ds) {
 async function chayChamBai() {
   const d = CB.d, fa = $('cbDapAn').files[0], fb = $('cbBaiLam').files[0];
   if (!fa || !fb) { bao('Chọn đủ file đáp án và file bài làm.', 'warn'); return; }
-  if (fa.size > 8 * 1048576 || fb.size > CB_TOI_DA_BAI_MB * 1048576) {
-    bao(`File đáp án tối đa 8 MB, file bài làm tối đa ${CB_TOI_DA_BAI_MB} MB.`, 'warn'); return;
+  if (fa.size > CB_TOI_DA_DA_MB * 1048576 || fb.size > CB_TOI_DA_BAI_MB * 1048576) {
+    bao(`File đáp án tối đa ${CB_TOI_DA_DA_MB} MB, file bài làm tối đa ${CB_TOI_DA_BAI_MB} MB.`, 'warn'); return;
   }
-  CB.mon = $('cbMon').value; CB.dung = false; CB.doan = [];
+  CB.mon = $('cbMon').value; CB.dung = false; CB.doan = []; CB.nen = '';
   const btn = $('cbCham');
   btn.disabled = true; $('cbKetQua').innerHTML = ''; $('cbTrangThai').textContent = 'Đang chuẩn bị file…'; tai(true);
   try {
-    const [dapAn, baiLam] = await Promise.all([cbDocFile(fa), cbDocFile(fb)]);
+    // Nén lần lượt từng tệp (không song song để máy yếu, điện thoại đỡ hết bộ nhớ)
+    const trangThai = t => { $('cbTrangThai').textContent = t; };
+    const ta = await nenTep(fa, (i, n) => trangThai(`Đang nén file đáp án: trang ${i}/${n}…`));
+    if (ta.sau > CB_DA_SAU_NEN_MB * 1048576) throw new Error(`File đáp án sau khi nén vẫn nặng ${nenMB(ta.sau)} (tối đa ${CB_DA_SAU_NEN_MB} MB). Hãy chụp/scan lại ít trang hơn.`);
+    const tb = await nenTep(fb, (i, n) => trangThai(`Đang nén file bài làm: trang ${i}/${n}…`));
+    CB.nen = [['đáp án', ta], ['bài làm', tb]].filter(([, t]) => t.sau < t.truoc)
+      .map(([ten, t]) => `${ten} ${nenMB(t.truoc)} → ${nenMB(t.sau)}`).join('; ');
+    trangThai(CB.nen ? `Đã nén ${CB.nen}. Đang chia phần để chấm…` : 'Đang chia phần để chấm…');
+    const dapAn = { mime: ta.mime, data: cbBase64(ta.u8), ten: ta.ten };
+    const baiLam = { mime: tb.mime, data: cbBase64(tb.u8), ten: tb.ten };
     CB.ctx = { namHoc: $('namHoc').value, lop: d.lop, thang: Number($('cbThang').value) || 10, ghiChu: $('cbGhiChu').value.trim(),
       dsTen: d.hocSinh.map(h => h.hoTen), dapAn, baiLamNguyen: baiLam };
     let nguon = null;
     if (baiLam.mime === 'application/pdf') {
       try {
         await cbNapPdfLib();
-        nguon = await PDFLib.PDFDocument.load(Uint8Array.from(atob(baiLam.data), ch => ch.charCodeAt(0)), { ignoreEncryption: true });
+        nguon = await PDFLib.PDFDocument.load(tb.u8, { ignoreEncryption: true });
       } catch (e) { bao('Không cắt được file PDF, sẽ gửi cả file (chậm hơn, dễ lỗi với file dài).', 'warn'); }
     }
     CB.doan = nguon && nguon.getPageCount() > CB_GAN
@@ -201,8 +206,10 @@ function hoanTatChamBai() {
     return { ...x, diem, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
   });
   const loi = CB.doan.filter(x => x.loi);
+  // Cảnh báo máy chủ trả về (VD Claude lỗi nên đã chấm bằng Gemini, AI thấy trang mờ...): gộp, bỏ trùng
+  const canhBao = [...new Set(CB.doan.filter(x => x.kq && x.canhBao).map(x => x.canhBao))];
   $('cbTrangThai').textContent = '';
-  veKetQuaChamBai('', loi);
+  veKetQuaChamBai(canhBao, loi);
   if (loi.length && !CB.dong.length) bao(loi[0].loi, 'err');
 }
 async function chamLaiDoanLoi() {
@@ -214,14 +221,15 @@ async function chamLaiDoanLoi() {
 }
 
 /* ---- Bảng đối chiếu để giáo viên duyệt ---- */
-function veKetQuaChamBai(canhBao, loi = []) {
+function veKetQuaChamBai(canhBao = [], loi = []) {
   const d = CB.d;
   const opt = i => `<option value="-1">— bỏ qua —</option>` + d.hocSinh.map((h, k) => `<option value="${k}"${k === i ? ' selected' : ''}>${esc(h.hoTen)}</option>`).join('');
   const nhan = { cao: 'Cao', trungbinh: 'Trung bình', thap: 'Thấp' };
   $('cbKetQua').innerHTML = `
-    ${canhBao ? `<div class="empty">${esc(canhBao)}</div>` : ''}
+    ${canhBao.length ? `<div class="empty cb-canh-bao">⚠ ${canhBao.map(esc).join('<br>')}</div>` : ''}
     ${loi.length ? `<div class="empty cb-loi">⚠ ${loi.length} phần chưa chấm được (${loi.map(x => x.nguon ? `trang ${x.tu + 1}–${x.tu + x.soGan}` : 'cả file').join('; ')}): ${esc(loi[0].loi)}<br>
       <button class="btn small" id="cbChamLai">🔁 Chấm lại phần lỗi</button></div>` : ''}
+    ${CB.nen ? `<p class="muted">Đã nén trước khi gửi: ${esc(CB.nen)}.</p>` : ''}
     <p class="muted">AI nhận ${CB.dong.length} bài. Dòng <span class="cb-vang">vàng</span> cần xem lại (chưa khớp tên hoặc độ tin cậy thấp).</p>
     <table class="ll-bang cb-bang"><thead><tr><th>Tên trên bài</th><th>Học sinh trong lớp</th><th>Điểm</th><th>Tin cậy</th><th>Ghi chú</th></tr></thead>
     <tbody>${CB.dong.map((x, k) => `<tr data-k="${k}" class="${x.idx < 0 || x.doTinCay === 'thap' || x.diem === null ? 'cb-vang' : ''}">
