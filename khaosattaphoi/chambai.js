@@ -36,18 +36,35 @@ function cbKhop(ten, ds) {
   return caoNhat >= 0.85 && caoNhat - nhi >= 0.05 ? tot : -1;
 }
 
-/* ---- Nút trên màn nhập điểm (gọi từ veBangNhap) ---- */
-function ganNutChamBai(d) {
-  const bar = $('chonBar');
-  if (!bar || $('btnChamBai')) return;
-  const b = document.createElement('button');
-  b.id = 'btnChamBai'; b.className = 'btn ghost small'; b.textContent = '📄 Chấm bài từ PDF';
-  b.onclick = () => moChamBai(state.lop || d);
-  bar.appendChild(b);
+/* ---- Quyền dùng Chấm bài AI: quản trị luôn được; giáo viên nhập điểm phải được quản trị tích quyền ----
+ * Hỏi máy chủ một lần cho mỗi phiên đăng nhập (token). Máy chủ vẫn kiểm tra lại khi chấm. */
+const CBQ = { token: '', p: null };
+function cbCoQuyen() {
+  if (typeof AUTH !== 'object' || !AUTH.token || !AUTH.vaiTro || AUTH.exp < Date.now()) return Promise.resolve(false);
+  if (AUTH.vaiTro === 'admin') return Promise.resolve(true);
+  if (CBQ.token === AUTH.token && CBQ.p) return CBQ.p;
+  CBQ.token = AUTH.token;
+  return CBQ.p = api.post('quyenChamBai', { idToken: AUTH.token })
+    .then(r => !!(r && r.duoc))
+    .catch(() => { CBQ.token = ''; return false; }); // máy chủ cũ/mạng lỗi: ẩn nút, lần vẽ sau hỏi lại
 }
 
-function moChamBai(d) {
-  if (typeof coQuyen === 'function' && !coQuyen()) { bao('Cần đăng nhập bằng tài khoản được cấp quyền nhập điểm để chấm bài.', 'err'); return; }
+/* ---- Nút trên màn nhập điểm (gọi từ veBangNhap): chỉ hiện với người được dùng ---- */
+function ganNutChamBai(d) {
+  if (!$('chonBar')) return;
+  cbCoQuyen().then(duoc => {
+    const bar = $('chonBar'), cu = $('btnChamBai');
+    if (!duoc) { if (cu) cu.remove(); return; }
+    if (!bar || cu) return;
+    const b = document.createElement('button');
+    b.id = 'btnChamBai'; b.className = 'btn ghost small'; b.textContent = '📄 Chấm bài từ PDF';
+    b.onclick = () => moChamBai(state.lop || d);
+    bar.appendChild(b);
+  });
+}
+
+async function moChamBai(d) {
+  if (!(await cbCoQuyen())) { bao('Tài khoản này chưa được quản trị cấp quyền Chấm bài AI.', 'err'); const b = $('btnChamBai'); if (b) b.remove(); return; }
   CB.d = d; CB.dong = [];
   const mon = state.dm.monKS || state.dm.mon;
   $('hopNoiDung').innerHTML = `<h3>📄 Chấm bài từ PDF · Lớp ${esc(d.lop)}</h3>

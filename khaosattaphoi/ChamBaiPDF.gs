@@ -2,10 +2,10 @@
  * CHẤM BÀI TỪ PDF — máy chủ (Google Apps Script), tệp thứ ba của dự án "KHẢO SÁT HỌC SINH".
  *
  * CÁCH GẮN VÀO DỰ ÁN (chỉ sửa 2 chỗ nhỏ trong Code.gs, không cần dán lại cả tệp):
- *  1) Tạo tệp mới ChamBaiPDF.gs, dán toàn bộ nội dung tệp này.
- *  2) Trong Code.gs: đổi dòng  const PHIEN_BAN = '2026-12-18.13';  thành  '2026-12-18.14'
- *     và thêm  chamBaiPDF  vào cuối danh sách routes (sau taiDeKiemTra):
- *         dsDeKiemTra, themDeKiemTra, suaDeKiemTra, xoaDeKiemTra, taiDeKiemTra, chamBaiPDF };
+ *  1) Tạo tệp ChamBaiPDF.gs (hoặc mở tệp đã có), dán đè toàn bộ nội dung tệp này.
+ *  2) Trong Code.gs: đổi dòng  const PHIEN_BAN = '2026-12-18.14';  thành  '2026-12-18.15'
+ *     và thêm 4 tên vào cuối danh sách routes (sau taiDeKiemTra):
+ *         ..., taiDeKiemTra, chamBaiPDF, quyenChamBai, dsQuyenChamBai, capNhatQuyenChamBai };
  *  3) Cài đặt dự án > Thuộc tính tập lệnh: thêm MỘT trong hai khoá
  *         ANTHROPIC_API_KEY   (dùng Claude)   — tuỳ chọn ANTHROPIC_MODEL, mặc định 'claude-sonnet-5-5'
  *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-2.5-flash'
@@ -15,9 +15,54 @@
 
 var CHAM_BAI_TOI_DA_BYTE = 12 * 1024 * 1024; // sau khi giải mã base64
 
+/* ---------- Quyền dùng Chấm bài AI ----------
+ * Quản trị: luôn được dùng. Giáo viên nhập điểm: chỉ khi quản trị tích "Chấm bài AI" cho email đó
+ * ở trang Phân quyền. Danh sách lưu ở Thuộc tính tập lệnh CHAM_BAI_EMAILS (mảng JSON email),
+ * không đụng tới các cột của Danh_Muc. Email bị xoá khỏi danh sách nhập điểm thì cũng mất quyền này. */
+var CB_KHOA_QUYEN = 'CHAM_BAI_EMAILS';
+function dsEmailChamBai_() {
+  try { var a = JSON.parse(PropertiesService.getScriptProperties().getProperty(CB_KHOA_QUYEN) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function duocChamBai_(email) {
+  var vt = vaiTro_(email);
+  return vt === 'admin' || (vt === 'gv' && dsEmailChamBai_().indexOf(String(email).toLowerCase()) >= 0);
+}
+/** API: người đang đăng nhập có được dùng Chấm bài AI không (web dùng để hiện/ẩn nút). */
+function quyenChamBai(b) {
+  var u = xacThucToken_(b.idToken);
+  return { duoc: duocChamBai_(u.email) };
+}
+/** API (quản trị): danh sách email giáo viên được tích Chấm bài AI. */
+function dsQuyenChamBai(b) {
+  canQuanTri_(b);
+  return { emails: dsEmailChamBai_() };
+}
+/** API (quản trị): tích / bỏ tích Chấm bài AI cho email. b.thaoTac = 'them' | 'xoa', b.emails = [...] */
+function capNhatQuyenChamBai(b) {
+  var u = canQuanTri_(b);
+  var emails = [].concat(b.emails || []).map(function (x) { return String(x).trim().toLowerCase(); }).filter(Boolean);
+  if (!emails.length) throw new Error('Chưa chọn email.');
+  if (b.thaoTac !== 'them' && b.thaoTac !== 'xoa') throw new Error('Thao tác không hợp lệ.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var ds = dsEmailChamBai_(), truoc = ds.length;
+    if (b.thaoTac === 'them') emails.forEach(function (e) { if (ds.indexOf(e) < 0) ds.push(e); });
+    else ds = ds.filter(function (e) { return emails.indexOf(e) < 0; });
+    PropertiesService.getScriptProperties().setProperty(CB_KHOA_QUYEN, JSON.stringify(ds));
+    try { // ghi nhật ký như các thao tác phân quyền khác; lỗi ghi nhật ký không làm hỏng thao tác chính
+      var sh = ss_().getSheetByName(CFG.SHEET.NHAT_KY);
+      if (sh) sh.appendRow([Utilities.formatDate(new Date(), CFG.TIME_ZONE, 'dd/MM/yyyy HH:mm'), '', '', '', '', '',
+        (b.thaoTac === 'them' ? 'Cho phép' : 'Bỏ') + ' Chấm bài AI: ' + emails.join(', '), 'Phân quyền', u.email]);
+    } catch (e) { /* bỏ qua */ }
+    return { thayDoi: Math.abs(ds.length - truoc), emails: ds };
+  } finally { lock.releaseLock(); }
+}
+
 function chamBaiPDF(b) {
   const u = xacThucToken_(b.idToken);
   if (!vaiTro_(u.email)) throw new Error('Tài khoản ' + u.email + ' chưa được cấp quyền nhập điểm. Liên hệ quản trị để thêm email vào Danh_Muc.');
+  if (!duocChamBai_(u.email)) throw new Error('Tài khoản ' + u.email + ' chưa được cấp quyền Chấm bài AI. Liên hệ quản trị để được tích quyền ở trang Phân quyền.');
   if (!b || !b.dapAn || !b.baiLam || !b.dapAn.data || !b.baiLam.data) throw new Error('Thiếu file đáp án hoặc file bài làm.');
   if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE || b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('Đoạn bài làm quá lớn, hãy tách nhỏ file.');
   var thang = Number(b.thangDiem) || 10;

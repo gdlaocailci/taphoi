@@ -120,6 +120,7 @@ function apDungQuyen() {
   document.body.classList.toggle('khoa-nhap', !ok);
   document.querySelectorAll('#bangHS input[data-mon]').forEach(i => i.disabled = !ok || !!i.closest('tr.bo') || (typeof oBiKhoa === 'function' && oBiKhoa(i)));
   if (typeof ghiChuLan === 'function' && state.lop) ghiChuLan(state.lop);
+  if (typeof ganNutChamBai === 'function' && state.lop) ganNutChamBai(state.lop); // đổi tài khoản: hiện/ẩn nút Chấm bài
   const btn = $('btnLuu');
   if (btn && !btn.classList.contains('busy')) {
     btn.disabled = !ok;

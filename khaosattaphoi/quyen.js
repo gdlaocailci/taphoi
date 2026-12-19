@@ -3,7 +3,7 @@
  * Xem / thêm / xoá email quản trị (Danh_Muc cột H) và giáo viên (cột I).
  * Máy chủ kiểm tra lại vai trò quản trị qua Google ID token trước khi ghi.
  * ===================================================================== */
-const QUYEN = { d: null, loc: '' };
+const QUYEN = { d: null, loc: '', chamBai: null }; // chamBai: email GV được dùng Chấm bài AI (null = máy chủ cũ)
 
 /* Giữ nội dung đang nhập (chưa lưu) khi giao diện được vẽ lại, ví dụ khi đổi tab. Xoá khi lưu xong. */
 const NHAP_KEY = 'ks_nhap_';
@@ -31,7 +31,12 @@ async function moQuyen(lamMoi) {
   $('quyenKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(4);
   tai(true);
   moMon();
-  try { QUYEN.d = await api.post('dsQuyen', { idToken: AUTH.token }); veQuyen(); }
+  try {
+    const [d, cb] = await Promise.all([api.post('dsQuyen', { idToken: AUTH.token }),
+      api.post('dsQuyenChamBai', { idToken: AUTH.token }).catch(() => null)]); // máy chủ chưa có: ẩn ô tích
+    QUYEN.d = d; QUYEN.chamBai = cb && Array.isArray(cb.emails) ? cb.emails : null;
+    veQuyen();
+  }
   catch (e) {
     $('quyenKetQua').innerHTML = `<div class="empty">Không tải được danh sách: ${esc(e.message)}</div>`;
     bao(e.message, 'err'); xuLyLoiQuyen(e.message);
@@ -47,10 +52,13 @@ function veQuyen() {
   if (QUYEN.suaTai && !(d.tai || []).some(p => p.khoa === QUYEN.suaTai.khoa)) { QUYEN.suaTai = null; xoaNhap('q_tai'); }
   // Giáo viên: ô tích "Sửa lần đã qua" (máy chủ cũ chưa gửi d.suaLan thì không hiện)
   const suaLan = Array.isArray(d.suaLan) ? d.suaLan : null;
+  const chamBai = QUYEN.chamBai;
   const dong = (e, loai, ghiChu, khoa) => `<li><span class="q-av">${esc(e[0].toUpperCase())}</span>
       <span class="q-mail">${esc(e)}${ghiChu ? ` <em>${ghiChu}</em>` : ''}</span>
       ${loai === 'gv' && suaLan ? `<label class="q-sualan" title="Cho phép bổ sung và sửa điểm các lần khảo sát đã lưu (như quản trị)">
         <input type="checkbox" data-sualan="${esc(e)}"${suaLan.includes(e) ? ' checked' : ''}> Sửa lần đã qua</label>` : ''}
+      ${loai === 'gv' && chamBai ? `<label class="q-sualan" title="Cho phép dùng nút Chấm bài từ PDF (AI chấm) trên màn nhập điểm">
+        <input type="checkbox" data-chambai="${esc(e)}"${chamBai.includes(e) ? ' checked' : ''}> Chấm bài AI</label>` : ''}
       ${khoa ? '' : `<button class="q-xoa" data-loai="${loai}" data-email="${esc(e)}" title="Xoá quyền">✕</button>`}</li>`;
   const loc = QUYEN.loc.trim().toLowerCase();
   const gv = d.gv.filter(e => !loc || e.includes(loc));
@@ -66,11 +74,12 @@ function veQuyen() {
       <ul class="q-list">${ds || '<li class="muted q-trong">Chưa có email nào.</li>'}</ul>
     </section>`;
   $('quyenKetQua').innerHTML =
-    the('admin', 'Quản trị', 'Được nhập điểm và quản lý trang Phân quyền.',
+    the('admin', 'Quản trị', 'Được nhập điểm và quản lý trang Phân quyền.' + (chamBai ? ' Luôn được dùng Chấm bài AI.' : ''),
       // Quản trị mặc định (Config.gs) không hiển thị; máy chủ vẫn giữ quyền cho email này
       d.admin.filter(e => !d.macDinh.includes(e)).map(e => dong(e, 'admin', e === toi ? 'bạn' : '', e === toi)).join(''),
       d.admin.filter(e => !d.macDinh.includes(e)).length)
-    + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.' + (suaLan ? ' Tích "Sửa lần đã qua" để cho bổ sung, sửa điểm các lần đã lưu.' : ''),
+    + the('gv', 'Giáo viên nhập điểm', 'Được nhập và lưu điểm khảo sát.' + (suaLan ? ' Tích "Sửa lần đã qua" để cho bổ sung, sửa điểm các lần đã lưu.' : '')
+      + (chamBai ? ' Tích "Chấm bài AI" để hiện nút Chấm bài từ PDF cho email đó.' : ''),
       gv.map(e => dong(e, 'gv', '', false)).join(''), d.gv.length)
     // Máy chủ cũ chưa gửi d.tai thì không hiện thẻ này
     + (Array.isArray(d.tai) ? the('tai', 'Email được tải đề', 'Chỉ dùng cho đề chọn hình thức tải "Email được chỉ định tải đề". Không gồm quyền nhập điểm. Mỗi dòng là một phạm vi môn, khối, ngày thi; để trống là tất cả.',
@@ -95,6 +104,8 @@ function veQuyen() {
   });
   $('quyenKetQua').querySelectorAll('[data-sualan]').forEach(cb => cb.onchange = () =>
     guiQuyen(cb.checked ? 'them' : 'xoa', 'sualan', [cb.dataset.sualan], cb.closest('label')));
+  $('quyenKetQua').querySelectorAll('[data-chambai]').forEach(cb => cb.onchange = () =>
+    guiQuyenChamBai(cb.checked ? 'them' : 'xoa', cb.dataset.chambai, cb));
   $('quyenKetQua').querySelectorAll('.q-them').forEach(f => khoiPhucNhap(f, 'q_' + f.dataset.loai));
   $('quyenKetQua').querySelectorAll('.q-sua').forEach(b => b.onclick = () => batSuaTai(b.dataset.khoa));
   const huy = $('quyenKetQua').querySelector('.q-huy');
@@ -173,6 +184,17 @@ async function guiQuyen(thaoTac, loai, emails, btn, them = {}) {
     btn.disabled = false; btn.innerHTML = cu;
     if (loai === 'sualan') veQuyen(); // vẽ lại ô tích về trạng thái cũ, gắn lại sự kiện
   } finally { tai(false); }
+}
+
+/* Tích / bỏ tích quyền Chấm bài AI cho một email giáo viên (lưu ở máy chủ, xem ChamBaiPDF.gs). */
+async function guiQuyenChamBai(thaoTac, email, cb) {
+  cb.disabled = true; tai(true);
+  try {
+    const r = await api.post('capNhatQuyenChamBai', { idToken: AUTH.token, thaoTac, emails: [email] });
+    QUYEN.chamBai = r.emails;
+    bao(thaoTac === 'them' ? `Đã cho ${email} dùng Chấm bài AI.` : `Đã bỏ quyền Chấm bài AI của ${email}.`);
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); }
+  finally { tai(false); veQuyen(); } // vẽ lại theo dữ liệu máy chủ (lỗi thì ô tích trở về như cũ)
 }
 
 /* ---------- Danh mục môn khảo sát ---------- */
