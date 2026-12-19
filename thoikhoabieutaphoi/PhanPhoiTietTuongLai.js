@@ -86,7 +86,12 @@ window.canhBaoTietTuongLaiPPCT = window.canhBaoTietTuongLaiPPCT || [];
         const tuanHT = tuanHienTai();
         if (!Array.isArray(dsKhung) || !lopUpper || tuanSo <= tuanHT) return dsKhung;
 
-        const cuoi = layTietCuoiTheoMon(lopUpper, tuanHT);
+        // Mốc dùng đúng công thức đếm của Sổ đầu bài (tiết đã lưu tính đến hết tuần hiện tại),
+        // để số tiết tuần tương lai khớp với Sổ đầu bài. Thiếu hàm đếm thì dùng tiết cuối.
+        let cuoi = (typeof window.tinhBoDemTietPPCTTheoThuTu === 'function')
+            ? { ...window.tinhBoDemTietPPCTTheoThuTu(lopUpper, tuanHT + 1) }
+            : {};
+        if (Object.keys(cuoi).length === 0) cuoi = layTietCuoiTheoMon(lopUpper, tuanHT);
         if (Object.keys(cuoi).length === 0) {
             window.canhBaoTietTuongLaiPPCT.push(`Lớp ${lopUpper}: Sổ đầu bài tuần ${tuanHT} chưa có tiết PPCT, không tính được tuần ${tuanSo}.`);
             return dsKhung.map(s => ({ ...s, tietPpc: '' }));
