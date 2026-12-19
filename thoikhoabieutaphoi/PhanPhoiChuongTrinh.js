@@ -214,6 +214,8 @@ window.sangLocTkbTuanLopDaCo = function(tuanMucTieu, lopMucTieu) {
     let khoaCoDinhLop = window.khoaCoDinhLopPPCT(lopStr, tuanSo);
     if (tuanSo > tuanHT && window.khoTkbCoDinhLopPPCT[khoaCoDinhLop] && Array.isArray(window.khoTkbCoDinhLopPPCT[khoaCoDinhLop]) && window.khoTkbCoDinhLopPPCT[khoaCoDinhLop].length > 0) {
         let dsClone = saoChepDanhSachTkb(window.khoTkbCoDinhLopPPCT[khoaCoDinhLop], true);
+        // Tiết PPCT tuần tương lai: tịnh tiến từ tiết cuối của Sổ đầu bài tuần hiện tại (xem PhanPhoiTietTuongLai.js)
+        if (typeof window.tinhTietTuongLaiPPCT === 'function') dsClone = window.tinhTietTuongLaiPPCT(lopStr, tuanSo, dsClone);
         window.khoTkbTuanLopPPCT[khoaTkbLop] = dsClone;
         let daXacThuc = window.tapTkbCoDinhLopDaXacThucPhien.has(khoaCoDinhLop);
         if (daXacThuc) window.tapTkbTuanLopDaXacThucPhien.add(khoaTkbLop);
