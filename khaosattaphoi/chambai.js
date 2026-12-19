@@ -46,25 +46,35 @@ function cbCoQuyen() {
   CBQ.token = AUTH.token;
   return CBQ.p = api.post('quyenChamBai', { idToken: AUTH.token })
     .then(r => !!(r && r.duoc))
-    .catch(() => { CBQ.token = ''; return false; }); // máy chủ cũ/mạng lỗi: ẩn nút, lần vẽ sau hỏi lại
+    .catch(() => { CBQ.token = ''; return false; }); // máy chủ cũ/mạng lỗi: khoá nút, lần mở sau hỏi lại
 }
 
-/* ---- Nút trên màn nhập điểm (gọi từ veBangNhap): chỉ hiện với người được dùng ---- */
+/* ---- Nút trên màn nhập điểm (gọi từ veBangNhap): ai cũng thấy; quyền được xét khi bấm "Chấm bài" ---- */
 function ganNutChamBai(d) {
-  if (!$('chonBar')) return;
-  cbCoQuyen().then(duoc => {
-    const bar = $('chonBar'), cu = $('btnChamBai');
-    if (!duoc) { if (cu) cu.remove(); return; }
-    if (!bar || cu) return;
-    const b = document.createElement('button');
-    b.id = 'btnChamBai'; b.className = 'btn ghost small'; b.textContent = '📄 Chấm bài từ PDF';
-    b.onclick = () => moChamBai(state.lop || d);
-    bar.appendChild(b);
-  });
+  const bar = $('chonBar');
+  if (!bar || $('btnChamBai')) return;
+  const b = document.createElement('button');
+  b.id = 'btnChamBai'; b.className = 'btn ghost small'; b.textContent = '📄 Chấm bài từ PDF';
+  b.onclick = () => moChamBai(state.lop || d);
+  bar.appendChild(b);
 }
 
-async function moChamBai(d) {
-  if (!(await cbCoQuyen())) { bao('Tài khoản này chưa được quản trị cấp quyền Chấm bài AI.', 'err'); const b = $('btnChamBai'); if (b) b.remove(); return; }
+/** Chưa được cấp quyền Chấm bài AI: vẫn xem được hộp thoại, nhưng nút Chấm bài bị khoá kèm cảnh báo. */
+function cbKhoaNutCham(duoc) {
+  const btn = $('cbCham');
+  if (!btn) return;
+  btn.disabled = !duoc;
+  btn.title = duoc ? '' : 'Cần quản trị cấp quyền Chấm bài AI';
+  const cu = $('cbCanhBaoPhi');
+  if (duoc) { if (cu) cu.remove(); return; }
+  if (cu) return;
+  const el = document.createElement('div');
+  el.id = 'cbCanhBaoPhi'; el.className = 'cb-canh-bao-phi'; el.setAttribute('role', 'alert');
+  el.innerHTML = '⚠ <b>Cảnh báo: bạn cần phải trả phí AI để thực hiện chức năng này.</b><br><small>Liên hệ quản trị để được cấp quyền Chấm bài AI.</small>';
+  btn.closest('.cb-act').after(el);
+}
+
+function moChamBai(d) {
   CB.d = d; CB.dong = [];
   const mon = state.dm.monKS || state.dm.mon;
   $('hopNoiDung').innerHTML = `<h3>📄 Chấm bài từ PDF · Lớp ${esc(d.lop)}</h3>
@@ -81,6 +91,8 @@ async function moChamBai(d) {
     <div id="cbKetQua"></div>`;
   $('hopThoai').hidden = false;
   $('cbCham').onclick = chayChamBai;
+  $('cbCham').disabled = true; // khoá trong lúc hỏi máy chủ quyền Chấm bài AI
+  cbCoQuyen().then(duoc => { if (CB.d === d) cbKhoaNutCham(duoc); });
 }
 
 /* ---- Chia file lớn thành nhiều đoạn nhỏ chấm song song ----
@@ -173,6 +185,7 @@ async function cbChayCacDoan(ds) {
 }
 
 async function chayChamBai() {
+  if (!(await cbCoQuyen())) { cbKhoaNutCham(false); return; }
   const d = CB.d, fa = $('cbDapAn').files[0], fb = $('cbBaiLam').files[0];
   if (!fa || !fb) { bao('Chọn đủ file đáp án và file bài làm.', 'warn'); return; }
   if (fa.size > CB_TOI_DA_DA_MB * 1048576 || fb.size > CB_TOI_DA_BAI_MB * 1048576) {
@@ -211,7 +224,7 @@ async function chayChamBai() {
     $('cbTrangThai').textContent = '';
     const chuaCo = /action|không hợp lệ|unknown/i.test(e.message);
     bao(chuaCo ? 'Máy chủ chưa có chức năng chấm bài: dán ChamBaiPDF.gs vào Apps Script và triển khai phiên bản mới.' : e.message, 'err');
-  } finally { btn.disabled = false; tai(false); }
+  } finally { tai(false); cbCoQuyen().then(cbKhoaNutCham); }
 }
 
 /** Gộp kết quả các đoạn đã xong, hiện bảng đối chiếu; đoạn lỗi được liệt kê kèm nút chấm lại. */
