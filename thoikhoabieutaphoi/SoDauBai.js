@@ -947,7 +947,9 @@ window.veLaiGiuViTriCuonSDB = function(hamVe) {
         let bangMoi = vung.querySelector('.bang-so-dau-bai-container');
         if (bangMoi && cuonNgangBang) bangMoi.scrollLeft = cuonNgangBang;
     };
+    window._dangVeNgamSDB = true; // Báo cho hàm vẽ lưới biết đây là lần vẽ lại do tải ngầm
     try { hamVe(); } finally {
+        window._dangVeNgamSDB = false;
         traViTri();
         // Ô chữ tự giãn chiều cao sau setTimeout + requestAnimationFrame -> trả chiều cao và vị trí cuộn sau đó
         setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -3165,10 +3167,23 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             el.style.paddingBottom = '4px';
         });
     }
-    vungHienThi.innerHTML = theTrangThaiHtml + thanhCanhBaoRender + theHienThiQuyen + htmlBang + htmlChuKy;
-    vungHienThi.querySelectorAll('.bang-so-dau-bai-container table tbody tr').forEach(tr => {
-        if (typeof window.capNhatMauChuDongDaKy === 'function') window.capNhatMauChuDongDaKy(tr);
-    });
+    // [CHỐNG CHỚP KHI TẢI NGẦM]: Lưới mới giống hệt lưới đang hiện (dữ liệu đổi ở lớp/tuần khác) -> giữ nguyên, không vẽ lại
+    let htmlLuoiMoiSDB = theTrangThaiHtml + thanhCanhBaoRender + theHienThiQuyen + htmlBang + htmlChuKy;
+    let giuLuoiCuSDB = !!window._dangVeNgamSDB && !coThayDoiChuaLuu_SDB && vungHienThi._htmlLuoiDaVeSDB === htmlLuoiMoiSDB
+        && !!vungHienThi.querySelector('.bang-so-dau-bai-container');
+    if (!giuLuoiCuSDB) {
+        vungHienThi.innerHTML = htmlLuoiMoiSDB;
+        vungHienThi._htmlLuoiDaVeSDB = htmlLuoiMoiSDB;
+        vungHienThi.querySelectorAll('.bang-so-dau-bai-container table tbody tr').forEach(tr => {
+            if (typeof window.capNhatMauChuDongDaKy === 'function') window.capNhatMauChuDongDaKy(tr);
+        });
+        // Tải ngầm có dữ liệu mới: đặt ngay chiều cao ô chữ trước khi trình duyệt vẽ, tránh bảng co lại rồi giãn ra (chớp)
+        if (window._dangVeNgamSDB) {
+            let dsOChuNgam = vungHienThi.querySelectorAll('textarea');
+            dsOChuNgam.forEach(ta => { ta.style.height = 'auto'; });
+            dsOChuNgam.forEach(ta => { ta.style.height = ta.scrollHeight + 'px'; });
+        }
+    }
     
     // =========================================================================
     // [KHỐI MỚI 3]: KHÓA NÚT LƯU VÀ ĐỒNG BỘ NẾU TUẦN ĐÃ KHÓA
@@ -3197,7 +3212,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
     }
 
     setTimeout(() => {
-        let cacOVanBan = vungHienThi.querySelectorAll('textarea');
+        let cacOVanBan = giuLuoiCuSDB ? [] : vungHienThi.querySelectorAll('textarea');
         // Tối ưu hóa: Loại bỏ Layout Thrashing bằng cách tách pha style reset và đọc scrollHeight
         cacOVanBan.forEach(ta => {
             ta.style.height = 'auto';
