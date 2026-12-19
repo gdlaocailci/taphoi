@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta name="referrer" content="no-referrer">
-    <script src="ketnoi.js?v=1.1"></script>
+    <script src="ketnoi.js?v=1.2"></script>
     <script src="sso-client.js?v=1"></script>
     <link id="sys-favicon" rel="icon" href="">
     <meta charset="UTF-8">
@@ -37,7 +37,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
             if (typeof KETNOI !== 'undefined') {
                 if (KETNOI.TIEU_DE_TRANG) document.getElementById('sys-title').innerText = KETNOI.TIEU_DE_TRANG;
                 if (KETNOI.LINK_LOGO) {
-                    document.getElementById('sys-favicon').href = KETNOI.LINK_LOGO;
+                    document.getElementById('sys-favicon').href = 'icons/trangchu-192.png';
                     document.getElementById('sys-logo').src = KETNOI.LINK_LOGO;
                 }
                 if (KETNOI.LINK_YOUTUBE) {
@@ -171,7 +171,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}}</style>
         .taskbar { height: 48px; background: rgba(20, 20, 20, 0.75); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; align-items: center; padding: 0 15px; z-index: 1000; }
         .start-btn { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-radius: 6px; transition: background 0.2s; }
         .start-btn:hover { background: rgba(255, 255, 255, 0.15); }
-        .start-logo { height: 28px; filter: drop-shadow(0 0 2px rgba(255,255,255,0.5)); }
+        .start-logo { height: 28px; border-radius: 6px; filter: drop-shadow(0 0 2px rgba(255,255,255,0.5)); }
         .start-text { color: #ffffff; font-weight: 600; font-size: 14px; letter-spacing: 0.5px; }
         .system-tray { display: flex; align-items: center; gap: 10px; color: #ffffff; }
         .btn-taskbar { display: flex; align-items: center; gap: 5px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: #fff; border: none; border-radius: 5px; cursor: pointer; transition: background 0.2s; }
