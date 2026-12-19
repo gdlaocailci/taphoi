@@ -1213,6 +1213,9 @@ function chuyenDoiTrangThaiSuaPPCT() {
 function capNhatTrangThaiCacO() {
     const cacO = document.querySelectorAll('[data-loai="tietPpc"], [data-loai="tenBai"], [data-loai="dieuChinh"]');
     cacO.forEach(o => {
+        // [KHỚP SỔ ĐẦU BÀI]: Dòng tiết KT lấy từ Sổ đầu bài, không sửa và không ghi vào PPCT
+        const trKT = o.closest('tr[data-kt="1"]');
+        if (trKT) { o.contentEditable = "false"; return; }
         o.contentEditable = trangThaiChoPhepSua ? "true" : "false";
         
         // Luôn gỡ sự kiện cũ trước khi gắn mới để tránh lặp (Memory leak)
@@ -1516,6 +1519,90 @@ function demSoTietTheoMonTrongTuanPPCT(dsTkb) {
     return boDem;
 }
 
+// =====================================================================
+// [KHỚP SỔ ĐẦU BÀI]: Số tiết PPCT lấy theo Sổ đầu bài. Tiết KT (kiểm tra) trên Sổ đầu bài
+// không chiếm số PPCT nên không được đếm, để tên bài giữa PPCT và Sổ đầu bài luôn khớp.
+// =====================================================================
+function laTietKTPPCT(gia) {
+    if (typeof window.laTietKiemTraSDB === 'function') return window.laTietKiemTraSDB(gia);
+    return String(gia === undefined || gia === null ? '' : gia).trim().toUpperCase() === 'KT';
+}
+
+function coDuLieuSdbPPCT() {
+    return typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap) && duLieuTKBGopDaMap.length > 0;
+}
+
+function khoaSlotSdbPPCT(thu, buoi, tiet) {
+    let soThu = (String(thu || '').match(/[2-7]/) || [String(thu || '').trim().toLowerCase()])[0];
+    return `${soThu}|${/chi/i.test(String(buoi || '')) ? 'C' : 'S'}|${String(tiet || '').trim()}`;
+}
+
+// Các dòng Sổ đầu bài của 1 lớp trong 1 tuần, theo khóa (thứ|buổi|tiết|môn gốc)
+function layBangSdbTuanLopPPCT(tuan, lop) {
+    let tuanSo = parseInt(String(tuan || '').replace(/\D/g, ''), 10) || 0;
+    let lopUpper = String(lop || '').trim().toUpperCase();
+    let bang = {};
+    if (!tuanSo || !lopUpper || !coDuLieuSdbPPCT() || typeof window.layDsTietTheoTuanLopSDB !== 'function') return bang;
+    (window.layDsTietTheoTuanLopSDB(tuanSo, lopUpper) || []).forEach(d => {
+        let mGoc = chuanHoaTenMonGocPPCT(d['Môn Học']);
+        if (mGoc) bang[`${khoaSlotSdbPPCT(d['Thứ'], d['Buổi'], d['Tiết'])}|${mGoc}`] = d;
+    });
+    return bang;
+}
+
+// Hàm tra cứu dòng Sổ đầu bài đúng ô (thứ, buổi, tiết, môn) của lớp trong tuần; null nếu chưa có Sổ đầu bài
+function taoTraCuuSdbTuanLopPPCT(tuan, lop) {
+    let bang = layBangSdbTuanLopPPCT(tuan, lop);
+    if (Object.keys(bang).length === 0) return null;
+    return (thu, buoi, tiet, mon) => bang[`${khoaSlotSdbPPCT(thu, buoi, tiet)}|${chuanHoaTenMonGocPPCT(mon)}`] || null;
+}
+
+// Tiết đã lưu số PPCT trên Sổ đầu bài thì bộ đếm PPCT nhận đúng số đó, các tiết sau nối tiếp
+function dongBoTrackerTheoSdbPPCT(track, dongSdb) {
+    if (!track || !dongSdb || dongSdb.DaLuu !== true) return;
+    let so = parseInt(String(dongSdb['TietPPCT_Thuc'] || '').replace(/\D/g, ''), 10) || 0;
+    if (so > 0) {
+        track.tietPpcAuto = so;
+        track.chiSoPpctTuDong = so - 1;
+    }
+}
+
+// Số tiết KT theo môn gốc trên Sổ đầu bài của 1 lớp trong 1 tuần
+function demTietKTSdbTuanLopPPCT(tuan, lop) {
+    let dem = {};
+    let bang = layBangSdbTuanLopPPCT(tuan, lop);
+    Object.keys(bang).forEach(k => {
+        if (!laTietKTPPCT(bang[k]['TietPPCT_Thuc'])) return;
+        let mGoc = k.split('|')[3];
+        dem[mGoc] = (dem[mGoc] || 0) + 1;
+    });
+    return dem;
+}
+
+// Số tiết PPCT đã học trước tuầnSo đếm đúng như Sổ đầu bài (bỏ tiết KT).
+// Trả về null khi Sổ đầu bài chưa đủ dữ liệu cho lớp này (khi đó giữ cách đếm theo TKB như cũ).
+function layBoDemSdbTruocTuanPPCT(lopUpper, tuanSo) {
+    if (tuanSo <= 1 || !lopUpper || !coDuLieuSdbPPCT() || typeof window.tinhBoDemTietPPCTTheoThuTu !== 'function') return null;
+    let luyKeTheoTuan = window.ppctLuyKeTheoTuanSDB && window.ppctLuyKeTheoTuanSDB[tuanSo] && window.ppctLuyKeTheoTuanSDB[tuanSo][lopUpper];
+    let tuanCuaSo = (window.daLocGanDaySDB && window.tuanCuaSoDaTaiSDB && window.tuanCuaSoDaTaiSDB.tu > 1) ? window.tuanCuaSoDaTaiSDB.tu : 1;
+    let luyKeTruocCuaSo = (tuanCuaSo > 1 && window.ppctLuyKeTruocCuaSoSDB) ? window.ppctLuyKeTruocCuaSoSDB[lopUpper] : null;
+    if (!luyKeTheoTuan && tuanCuaSo > 1 && (tuanSo < tuanCuaSo || !luyKeTruocCuaSo)) return null;
+
+    let coTietDaLuu = !!luyKeTheoTuan || (luyKeTruocCuaSo && Object.keys(luyKeTruocCuaSo).length > 0) ||
+        duLieuTKBGopDaMap.some(d => d && d.DaLuu === true &&
+            (d._lopUpper || String(d['Mã Lớp'] || '').trim().toUpperCase()) === lopUpper &&
+            (d._tuanSo || parseInt(String(d['Tuần'] || '').replace(/\D/g, ''), 10) || 0) < tuanSo);
+    if (!coTietDaLuu) return null;
+
+    let kq = {};
+    let boDem = window.tinhBoDemTietPPCTTheoThuTu(lopUpper, tuanSo) || {};
+    Object.keys(boDem).forEach(m => {
+        let mGoc = chuanHoaTenMonGocPPCT(m);
+        if (mGoc) kq[mGoc] = (kq[mGoc] || 0) + (parseInt(boDem[m], 10) || 0);
+    });
+    return kq;
+}
+
 // Thuật toán đếm số tiết tích lũy thực tế từ Tuần 1 đến hết Tuần (tuan - 1) giống hệt Tab Sổ đầu bài
 // [NÂNG CẤP]: Tự động tịnh tiến chính xác số tiết cho các tuần tương lai (> tuanHienTaiHeThong)
 window.layBoDemTichLuyChuanSoDauBai = function(lopMucTieu, tuanMucTieu, dsTkbTuanHienHanh) {
@@ -1663,6 +1750,13 @@ window.layBoDemTichLuyChuanSoDauBai = function(lopMucTieu, tuanMucTieu, dsTkbTua
         boDemTichLuy[mGoc] = Math.max(soTietTkb, soTietSdb);
     });
 
+    // [KHỚP SỔ ĐẦU BÀI]: Sổ đầu bài đã đủ dữ liệu thì dùng đúng số đếm của Sổ đầu bài (bỏ tiết KT)
+    let boDemSdb = layBoDemSdbTruocTuanPPCT(lopUpper, tuanMocLichSu);
+    if (boDemSdb) {
+        boDemTichLuy = boDemSdb;
+        coLichSuLop = true;
+    }
+
     // =====================================================================
     // [THUẬT TOÁN TỊNH TIẾN TUẦN TƯƠNG LAI]:
     // Khi người dùng xem tuần tương lai (tuanSo > tuanHienTaiHeThong),
@@ -1703,6 +1797,12 @@ window.layBoDemTichLuyChuanSoDauBai = function(lopMucTieu, tuanMucTieu, dsTkbTua
                 if (soTietW > 0) {
                     boDemTichLuy[mGoc] = (boDemTichLuy[mGoc] || 0) + soTietW;
                 }
+            });
+
+            // [KHỚP SỔ ĐẦU BÀI]: Tiết KT đã đặt trên Sổ đầu bài của tuần w không chiếm số PPCT
+            let demKTTuanW = demTietKTSdbTuanLopPPCT(w, lopUpper);
+            Object.keys(demKTTuanW).forEach(mGoc => {
+                if (boDemTichLuy[mGoc]) boDemTichLuy[mGoc] = Math.max(0, boDemTichLuy[mGoc] - demKTTuanW[mGoc]);
             });
 
             // Nếu ở tuần hiện tại (w === tuanHienTaiHeThong) giáo viên đã lưu Tiết PPCT thực tế trên Sổ đầu bài thì đồng bộ mốc đó
@@ -2293,6 +2393,7 @@ function veBangGvbmPPCT(monDangChon) {
         });
 
         const { boDemTichLuy, coLichSuLop } = window.layBoDemTichLuyChuanSoDauBai(lopItem, tuan, goi.dsTkb);
+        const traSdb = taoTraCuuSdbTuanLopPPCT(tuan, lopItem); // [KHỚP SỔ ĐẦU BÀI]
         let trackerPpct = {};
         let tongTietNhom = {};
         let soTietTrenLuoiTuan = demSoTietTheoMonTrongTuanPPCT(goi.dsTkb);
@@ -2347,7 +2448,13 @@ function veBangGvbmPPCT(monDangChon) {
                     let track = trackerPpct[monTkbGoc];
                     let valTietPPC = '';
                     let chiSoHienTai = 0;
-                    if (track) {
+                    // [KHỚP SỔ ĐẦU BÀI]: tiết KT không chiếm số; tiết đã lưu trên Sổ đầu bài lấy đúng số đã lưu
+                    let dongSdb = traSdb ? traSdb(thu, buoi, tiet, tenMonTkb) : null;
+                    let laTietKT = !!dongSdb && laTietKTPPCT(dongSdb['TietPPCT_Thuc']);
+                    if (!laTietKT) dongBoTrackerTheoSdbPPCT(track, dongSdb);
+                    if (laTietKT) {
+                        valTietPPC = 'KT';
+                    } else if (track) {
                         valTietPPC = track.tietPpcAuto;
                         chiSoHienTai = track.chiSoPpctTuDong;
                         track.chiSoPpctTuDong++;
@@ -2370,7 +2477,9 @@ function veBangGvbmPPCT(monDangChon) {
                     let ppctCuaMon = layPpctChoKhoiMon(goi.khoi, goi.dsPpct, tenMonTkb);
                     let valTenBai = '';
                     let valDieuChinh = '';
-                    if (valTietPPC !== '') {
+                    if (laTietKT) {
+                        valTenBai = String(dongSdb['TenBai_Thuc'] || '').trim() || 'Kiểm tra';
+                    } else if (valTietPPC !== '') {
                         let baiGoc = ppctCuaMon.find(b => {
                             let tGoc = String(b.tietPpc || b.tiet || '').trim();
                             if (tGoc === String(valTietPPC).trim()) return true;
@@ -2404,7 +2513,8 @@ function veBangGvbmPPCT(monDangChon) {
                         monHoc: tenMonTkb,
                         valTietPPC: valTietPPC,
                         valTenBai: valTenBai,
-                        valDieuChinh: valDieuChinh
+                        valDieuChinh: valDieuChinh,
+                        laTietKT: laTietKT
                     });
                 });
             });
@@ -2448,7 +2558,7 @@ function veBangGvbmPPCT(monDangChon) {
 
         html += `<tr class="bg-white hover:bg-slate-50 transition-colors border-b border-gray-300"
                      data-lop="${row.lop}" data-khoi="${row.khoi}" data-mon="${row.monHoc}"
-                     data-thu="${row.thu}" data-buoi="${row.buoi}" data-tiet="${row.tiet}">`;
+                     data-thu="${row.thu}" data-buoi="${row.buoi}" data-tiet="${row.tiet}"${row.laTietKT ? ' data-kt="1"' : ''}>`;
 
         if (sapXepGvbmPPCT === 'lop') {
             if (!lopDaIn.has(row.lop)) {
@@ -2471,7 +2581,7 @@ function veBangGvbmPPCT(monDangChon) {
                 <div class="text-xs font-semibold text-blue-800 mt-0.5">${row.buoi} - Tiết ${row.tiet}</div>
                 ${badgeMon}
             </td>
-            <td class="border-r border-gray-300 align-middle text-center p-3 font-extrabold text-red-600 whitespace-normal" data-ppct-id="${idKhoa}" data-loai="tietPpc" data-tiet-ppc-goc="${row.valTietPPC}">${row.valTietPPC}</td>
+            <td class="border-r border-gray-300 align-middle text-center p-3 font-extrabold ${row.laTietKT ? 'text-amber-700' : 'text-red-600'} whitespace-normal" data-ppct-id="${idKhoa}" data-loai="tietPpc" data-tiet-ppc-goc="${row.valTietPPC}"${row.laTietKT ? ' title="Tiết kiểm tra trên Sổ đầu bài: không chiếm số tiết PPCT"' : ''}>${row.valTietPPC}</td>
             <td class="border-r border-gray-300 align-middle text-left p-3 leading-relaxed vung-badge-sua" style="white-space: normal !important; min-width: 220px; max-width: 360px; word-wrap: break-word; word-break: break-word;">
                 <div class="flex items-start justify-between gap-2">
                     <span class="font-semibold text-slate-900 flex-1 whitespace-normal break-words" style="word-break: break-word;" data-ppct-id="${idKhoa}" data-loai="tenBai">${row.valTenBai}</span>
@@ -2551,6 +2661,7 @@ function veBangKhungLichPPCT(monDangChon) {
     // - Các tuần tương lai (tuan > tuanHienTaiHeThong): Tự động tịnh tiến nối tiếp từ mốc lịch sử qua từng tuần tương lai.
     // =====================================================================
     const { boDemTichLuy, coLichSuLop } = window.layBoDemTichLuyChuanSoDauBai(lop, tuan, duLieuTkbTuan);
+    const traSdb = taoTraCuuSdbTuanLopPPCT(tuan, lop); // [KHỚP SỔ ĐẦU BÀI]
     let trackerPpct = {};
     let tongTietNhom = {};
     let soTietTrenLuoiTuan = demSoTietTheoMonTrongTuanPPCT(duLieuTkbTuan);
@@ -2671,7 +2782,13 @@ function veBangKhungLichPPCT(monDangChon) {
 
                         // Luôn ưu tiên tính từ bộ đếm tích lũy thực tế chuẩn Sổ đầu bài & tịnh tiến tuần tương lai
                         let track = trackerPpct[monTkbGoc];
-                        if (track) {
+                        // [KHỚP SỔ ĐẦU BÀI]: tiết KT không chiếm số; tiết đã lưu trên Sổ đầu bài lấy đúng số đã lưu
+                        let dongSdb = traSdb ? traSdb(thu, buoi, tiet, tenMonTkb) : null;
+                        let laTietKT = !!dongSdb && laTietKTPPCT(dongSdb['TietPPCT_Thuc']);
+                        if (!laTietKT) dongBoTrackerTheoSdbPPCT(track, dongSdb);
+                        if (laTietKT) {
+                            valTietPPC = 'KT';
+                        } else if (track) {
                             valTietPPC = track.tietPpcAuto;
                             chiSoHienTai = track.chiSoPpctTuDong;
                             track.chiSoPpctTuDong++;
@@ -2682,7 +2799,9 @@ function veBangKhungLichPPCT(monDangChon) {
 
                         let valTenBai = ''; let valDieuChinh = '';
                         
-                        if (valTietPPC !== '') {
+                        if (laTietKT) {
+                            valTenBai = String(dongSdb['TenBai_Thuc'] || '').trim() || 'Kiểm tra';
+                        } else if (valTietPPC !== '') {
                             let baiGoc = ppctCuaMon.find(b => {
                                 let tGoc = String(b.tietPpc || b.tiet || '').trim();
                                 if (tGoc === String(valTietPPC).trim()) return true;
@@ -2704,7 +2823,7 @@ function veBangKhungLichPPCT(monDangChon) {
                             }
                         }
 
-                        html += `<tr class="bg-white hover:bg-slate-50 transition-colors border-b border-gray-300">`;
+                        html += `<tr class="bg-white hover:bg-slate-50 transition-colors border-b border-gray-300"${laTietKT ? ' data-kt="1"' : ''}>`;
                         if (!daInCotThu) {
                             let theDuKien = isTuongLai ? `<div class="text-[10px] font-bold text-orange-600 uppercase mb-0.5 tracking-wider">(Dự kiến)</div>` : '';
                             html += `<td rowspan="${dsTietCuaThu.length}" class="border-r border-gray-400 bg-white align-middle text-center">
@@ -2724,7 +2843,7 @@ function veBangKhungLichPPCT(monDangChon) {
                         html += `
                             <td class="border-r border-gray-400 align-middle font-extrabold text-slate-800 text-center">${tiet}</td>
                             <td class="border-r border-gray-300 align-middle text-center font-bold text-blue-800 whitespace-normal" data-loai="mon">${tenMonTkb}</td>
-                            <td class="border-r border-gray-300 align-middle text-center p-3 font-extrabold text-red-600 whitespace-normal" data-ppct-id="${idKhoa}" data-loai="tietPpc" data-tiet-ppc-goc="${valTietPPC}">${valTietPPC}</td>
+                            <td class="border-r border-gray-300 align-middle text-center p-3 font-extrabold ${laTietKT ? 'text-amber-700' : 'text-red-600'} whitespace-normal" data-ppct-id="${idKhoa}" data-loai="tietPpc" data-tiet-ppc-goc="${valTietPPC}"${laTietKT ? ' title="Tiết kiểm tra trên Sổ đầu bài: không chiếm số tiết PPCT"' : ''}>${valTietPPC}</td>
 
                           <td class="border-r border-gray-300 align-middle text-left p-3 leading-relaxed" style="white-space: normal !important; min-width: 200px; max-width: 300px; word-wrap: break-word; word-break: break-word;">
                                 <div class="flex items-start justify-between gap-2">
@@ -2813,7 +2932,7 @@ function xuLyXuatExcelPPCT() {
     const cacOInputTiet = document.querySelectorAll('[data-loai="tietPpc"]');
     cacOInputTiet.forEach(inp => {
         let valTiet = inp.innerText.trim();
-        if (valTiet !== '') {
+        if (valTiet !== '' && !laTietKTPPCT(valTiet)) {
             let tr = inp.closest('tr');
             let idKhoa = inp.getAttribute('data-ppct-id');
             let theMonTrenLuoi = tr.querySelector('[data-loai="mon"]');
@@ -3009,7 +3128,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
             let inp = tr.querySelector('[data-loai="tietPpc"]');
             if (!inp) return;
             let valTiet = inp.innerText.trim();
-            if (valTiet === '') return;
+            if (valTiet === '' || laTietKTPPCT(valTiet)) return;
 
             let valTietGoc = (inp.getAttribute('data-tiet-ppc-goc') || valTiet).trim();
             let idKhoa = inp.getAttribute('data-ppct-id');
@@ -3177,7 +3296,7 @@ async function luuDuLieuPPCTLenMayChu(event) {
         let laDongDaSua = tr.getAttribute('data-da-sua') === 'true'; 
         
         let valTiet = inp.innerText.trim();
-        if (valTiet !== '') {
+        if (valTiet !== '' && !laTietKTPPCT(valTiet)) { // [KHỚP SỔ ĐẦU BÀI]: tiết KT không ghi vào PPCT
             let idKhoa = inp.getAttribute('data-ppct-id');
             let parts = idKhoa.split('_'); 
             
