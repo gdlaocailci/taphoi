@@ -667,5 +667,6 @@ body.tab-quyen .filters{display:none}
 .cb-bang select{max-width:190px}
 .cb-bang .cb-diem{width:60px;text-align:center}
 .cb-vang{background:#fef3c7}
+.cb-canh-bao{text-align:left;padding:10px 12px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;margin-bottom:8px}
 .cb-ghide{display:flex;gap:6px;align-items:center;font-size:.9rem;margin-top:8px}
 .entry-tbl input.cb-moi{background:#dcfce7!important;box-shadow:0 0 0 3px #86efac;transition:box-shadow .3s}
