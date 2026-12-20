@@ -8,6 +8,7 @@ let cheDoXemPPCT = 'lop'; // 'lop' (Theo Lớp - GVCN) | 'gvbm' (Theo Môn - GVB
 let sapXepGvbmPPCT = 'lop'; // 'lop' (Gom theo Tên lớp) | 'ngay' (Theo Ngày dạy)
 let duLieuGvbmTheoLop = {}; // { [maLop]: { khoi, dsTkb, dsPpct } }
 let _tuanDangHienThiGvbmPPCT = '';
+let _lopDaChonThuCongPPCT = false; // true khi người dùng tự chọn lớp: không tự đổi về lớp được phân công nữa
 
 // =========================================================================
 // [NÂNG CẤP HIỆU NĂNG]: KHO BỘ NHỚ ĐỆM SÀNG LỌC THÔNG MINH CHO PPCT & TKB (0ms)
@@ -1302,6 +1303,7 @@ function moTabPhanPhoiChuongTrinh() {
     if (khungPPCT) { khungPPCT.classList.remove('hidden'); khungPPCT.classList.add('flex'); }
 
     // 5. Nạp dữ liệu vào ô lọc và tự động kết xuất ngay lập tức (0ms nếu đã có trong bộ nhớ)
+    _lopDaChonThuCongPPCT = false; // Mỗi lần mở tab: ưu tiên lớp được phân công dạy
     bomDuLieuVaoBoLoc();
     if (typeof tuanDangXem !== 'undefined' && (!trangThaiDaTaiGiaoDienPPCT || _tuanDangXemDongBoCuoiPPCT !== tuanDangXem)) {
         let theTuanUI = document.getElementById('locTuanUI');
@@ -1339,10 +1341,13 @@ function bomDuLieuVaoBoLoc(tuDongTaiKhiThayDoi = false) {
 
         let dsLopHienThi = dsLopToanTruong;
         let daLocLopTheoPhanCong = false;
+        let dsLopPhanCong = [];
 
-        if (daDangNhap && !laQuanTri) {
-            let { dsLop: dsLopPhanCong } = layDanhSachLopPhanCongGvbmPPCT(tuan, '');
-            if (Array.isArray(dsLopPhanCong) && dsLopPhanCong.length > 0) {
+        // Quản trị/BGH vẫn thấy toàn trường, nhưng nếu có tiết dạy thì mặc định mở lớp mình dạy (bỏ qua khi đã tự chọn lớp)
+        if (daDangNhap && (!laQuanTri || !_lopDaChonThuCongPPCT)) {
+            let kqPhanCong = layDanhSachLopPhanCongGvbmPPCT(tuan, '');
+            if (kqPhanCong && Array.isArray(kqPhanCong.dsLop) && !kqPhanCong.laCheDoAdminFallback) dsLopPhanCong = kqPhanCong.dsLop;
+            if (!laQuanTri && dsLopPhanCong.length > 0) {
                 dsLopHienThi = dsLopPhanCong;
                 daLocLopTheoPhanCong = true;
             }
@@ -1367,8 +1372,10 @@ function bomDuLieuVaoBoLoc(tuDongTaiKhiThayDoi = false) {
         if (inputLop && dsLopHienThi.length > 0 && document.activeElement !== inputLop) {
             let lopHienTaiUpper = inputLop.value.trim().toUpperCase();
             let lopHopLe = lopHienTaiUpper !== '' && (!daLocLopTheoPhanCong || dsLopHienThi.some(l => String(l).trim().toUpperCase() === lopHienTaiUpper));
-            if (!lopHopLe) {
-                inputLop.value = dsLopHienThi[0];
+            let canMoLopPhanCong = !_lopDaChonThuCongPPCT && dsLopPhanCong.length > 0
+                && !dsLopPhanCong.some(l => String(l).trim().toUpperCase() === lopHienTaiUpper);
+            if (!lopHopLe || canMoLopPhanCong) {
+                inputLop.value = dsLopPhanCong[0] || dsLopHienThi[0];
                 tuDongTinhKhoiLop();
                 daDoiGiaTriTuDong = true;
             }
@@ -1429,6 +1436,7 @@ function xuLyThayDoiBoLocPPCT(loaiThayDoi) {
     }
     const tuan = document.getElementById('locTuanUI') ? document.getElementById('locTuanUI').value.trim() : '';
     const mon = document.getElementById('locMonPPCT') ? document.getElementById('locMonPPCT').value.trim() : 'Tất cả';
+    if (loaiThayDoi === 'lop') _lopDaChonThuCongPPCT = true;
 
     if (cheDoXemPPCT === 'gvbm') {
         if (!tuan) return;
@@ -3420,6 +3428,7 @@ function xoDuLieuTraCuuPPCTOnUI() {
 
     const inputLop = document.getElementById('locLopPPCT');
     if (inputLop) inputLop.value = "";
+    _lopDaChonThuCongPPCT = false;
 
     const inputKhoi = document.getElementById('locKhoiPPCT');
     if (inputKhoi) {
