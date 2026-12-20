@@ -1421,9 +1421,9 @@ window.moModalXemGiaoAnSDB = function(giaoAnId, monFocus, choPhepDuyet = false, 
             <div class="flex gap-1.5">
                 <select id="chonNhaCungCapAIGA" onchange="luuNhaCungCapAIGA(this.value)" title="Chọn AI dùng để duyệt giáo án (Claude cần khóa CLAUDE_API_KEY trên máy chủ)" class="flex-none border border-indigo-300 rounded px-1.5 text-xs font-bold text-indigo-900 bg-white outline-none cursor-pointer">
                     
-                    <option value="gemini" ${window.layNhaCungCapAIGA() === 'gemini' ? 'selected' : ''}>Gemini</option>
-                    <option value="claude" ${window.layNhaCungCapAIGA() === 'claude' ? 'selected' : ''}>Claude</option>
-                </select>
+               <option value="gemini" ${window.layNhaCungCapAIGA() === 'gemini' ? 'selected' : ''}>Gemini</option>
+<!-- <option value="claude" ${window.layNhaCungCapAIGA() === 'claude' ? 'selected' : ''}>Claude</option> -->
+            </select>
                 <button type="button" id="btnChayAiDuyetGA" onclick="chayAiDuyetGiaoAnGA('${ga.id.replace(/'/g, "\\'")}')" class="flex-1 min-w-0 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded shadow cursor-pointer transition flex items-center justify-center gap-1.5">
                     <span>✨ AI duyệt giáo án</span>
                 </button>
