@@ -4867,6 +4867,11 @@ async function dongBoDuLieuNgamToanCuc() {
         }
 
         // Sổ đầu bài đã tự tải ngầm riêng (SoDauBai.js); không bật thông báo "Đang đồng bộ" khi không có việc gì để chạy
+        // [CHỐNG CHỚP MỖI PHÚT]: làm mới qua cơ chế tải ngầm của SoDauBai.js (3 tuần gần nhất, chỉ thay dòng đổi, không bật thông báo)
+        if (typeof window.lamMoiNenSoDauBaiNeuCu === 'function') {
+            window.lamMoiNenSoDauBaiNeuCu(THOI_GIAN_DONG_BO - 5000);
+            return;
+        }
         if (typeof thucThiLamMoiNgam !== 'function') return;
 
         hienThiThongBaoTaiNgam(true);

@@ -958,6 +958,45 @@ window.veLaiGiuViTriCuonSDB = function(hamVe) {
         })), 0);
     }
 };
+// [CHỐNG CHỚP KHI TẢI NGẦM CÓ DỮ LIỆU MỚI]: Chỉ thay đúng dòng tiết / khối thật sự đổi, giữ nguyên phần còn lại của lưới
+// (thay cả lưới làm mất nút gợi ý, chiều cao ô chữ... trong tích tắc -> bảng co lại rồi giãn ra = chớp màn hình).
+// Trả về danh sách nút vừa thay, hoặc null nếu cấu trúc khác (số dòng/khung bảng đổi) -> nơi gọi vẽ lại cả lưới như cũ.
+window.vaLuoiSDBTheoPhanDoi = function(vung, htmlCu, htmlMoi) {
+    if (!vung || typeof htmlCu !== 'string' || !htmlCu || typeof htmlMoi !== 'string') return null;
+    const dungKhung = (html) => { let t = document.createElement('template'); t.innerHTML = html; return t.content; };
+    const htmlNut = (n) => n.nodeType === 1 ? n.outerHTML : n.textContent;
+    const layDong = (goc) => Array.from(goc.querySelectorAll('table > tbody > tr'));
+    const khungNgoai = (goc) => { let x = goc.cloneNode(true); layDong(x).forEach(tr => tr.remove()); return x.outerHTML; };
+    let dsDangHien = Array.from(vung.childNodes);
+    let dsCu = Array.from(dungKhung(htmlCu).childNodes);
+    let dsMoi = Array.from(dungKhung(htmlMoi).childNodes);
+    if (dsDangHien.length !== dsCu.length || dsCu.length !== dsMoi.length) return null;
+    for (let i = 0; i < dsCu.length; i++) {
+        if (dsDangHien[i].nodeName !== dsCu[i].nodeName || dsCu[i].nodeName !== dsMoi[i].nodeName) return null;
+    }
+    let dsThay = [];
+    for (let i = 0; i < dsCu.length; i++) {
+        let a = dsDangHien[i], c = dsCu[i], m = dsMoi[i];
+        if (htmlNut(c) === htmlNut(m)) continue;
+        if (c.nodeType !== 1) { a.textContent = m.textContent; continue; }
+        if (c.matches('.bang-so-dau-bai-container') && a.matches('.bang-so-dau-bai-container')) {
+            let dc = layDong(c), dm = layDong(m), da = layDong(a);
+            if (dc.length > 0 && dc.length === dm.length && dm.length === da.length && khungNgoai(c) === khungNgoai(m)) {
+                for (let j = 0; j < dc.length; j++) {
+                    if (dc[j].outerHTML === dm[j].outerHTML) continue;
+                    let trMoi = document.importNode(dm[j], true);
+                    da[j].replaceWith(trMoi);
+                    dsThay.push(trMoi);
+                }
+                continue;
+            }
+        }
+        let nutMoi = document.importNode(m, true);
+        a.replaceWith(nutMoi);
+        dsThay.push(nutMoi);
+    }
+    return dsThay;
+};
 window.lamMoiNenSoDauBaiNeuCu = function(soMsToiThieu) {
     let nguong = (typeof soMsToiThieu === 'number') ? soMsToiThieu : SDB_KHOANG_CACH_LAM_MOI_TOI_THIEU_MS;
     if (!daTaiDuLieuSoDauBai || dangTaiDuLieuSoDauBai || coThayDoiChuaLuu_SDB) return false;
@@ -3177,7 +3216,30 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
     let htmlLuoiMoiSDB = theTrangThaiHtml + thanhCanhBaoRender + theHienThiQuyen + htmlBang + htmlChuKy;
     let giuLuoiCuSDB = !!window._dangVeNgamSDB && !coThayDoiChuaLuu_SDB && vungHienThi._htmlLuoiDaVeSDB === htmlLuoiMoiSDB
         && !!vungHienThi.querySelector('.bang-so-dau-bai-container');
-    if (!giuLuoiCuSDB) {
+    // Tải ngầm có dữ liệu mới: chỉ thay dòng/khối thật sự đổi (lưới cũ còn trên màn hình, không gõ dở)
+    let dsNutThayNgamSDB = null;
+    if (!giuLuoiCuSDB && window._dangVeNgamSDB && !coThayDoiChuaLuu_SDB && vungHienThi.querySelector('.bang-so-dau-bai-container')) {
+        try { dsNutThayNgamSDB = window.vaLuoiSDBTheoPhanDoi(vungHienThi, vungHienThi._htmlLuoiDaVeSDB, htmlLuoiMoiSDB); } catch (eVa) { dsNutThayNgamSDB = null; }
+    }
+    if (dsNutThayNgamSDB) {
+        vungHienThi._htmlLuoiDaVeSDB = htmlLuoiMoiSDB;
+        let dsDongThay = [];
+        dsNutThayNgamSDB.forEach(n => {
+            if (n.matches('tr')) dsDongThay.push(n);
+            else n.querySelectorAll('table tbody tr').forEach(tr => dsDongThay.push(tr));
+        });
+        dsDongThay.forEach(tr => {
+            if (typeof window.capNhatMauChuDongDaKy === 'function') window.capNhatMauChuDongDaKy(tr);
+        });
+        // Đặt ngay chiều cao ô chữ và nút gợi ý nhận xét của phần vừa thay, trước khi trình duyệt vẽ
+        let dsOChuNgam = [];
+        dsNutThayNgamSDB.forEach(n => n.querySelectorAll('textarea').forEach(ta => dsOChuNgam.push(ta)));
+        dsOChuNgam.forEach(ta => { ta.style.height = 'auto'; });
+        dsOChuNgam.forEach(ta => { ta.style.height = ta.scrollHeight + 'px'; });
+        if (window.goiYNhanXetSDB && typeof window.goiYNhanXetSDB.capNhatNut === 'function') {
+            dsDongThay.forEach(tr => { try { window.goiYNhanXetSDB.capNhatNut(tr); } catch (eNut) {} });
+        }
+    } else if (!giuLuoiCuSDB) {
         vungHienThi.innerHTML = htmlLuoiMoiSDB;
         vungHienThi._htmlLuoiDaVeSDB = htmlLuoiMoiSDB;
         vungHienThi.querySelectorAll('.bang-so-dau-bai-container table tbody tr').forEach(tr => {
@@ -3188,6 +3250,10 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             let dsOChuNgam = vungHienThi.querySelectorAll('textarea');
             dsOChuNgam.forEach(ta => { ta.style.height = 'auto'; });
             dsOChuNgam.forEach(ta => { ta.style.height = ta.scrollHeight + 'px'; });
+            // Gắn ngay nút gợi ý nhận xét (không chờ 150ms) để dòng không co lại rồi giãn ra
+            if (window.goiYNhanXetSDB && typeof window.goiYNhanXetSDB.capNhatNut === 'function') {
+                vungHienThi.querySelectorAll('.bang-so-dau-bai-container table tbody tr').forEach(tr => { try { window.goiYNhanXetSDB.capNhatNut(tr); } catch (eNut) {} });
+            }
         }
     }
     
@@ -3218,7 +3284,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
     }
 
     setTimeout(() => {
-        let cacOVanBan = giuLuoiCuSDB ? [] : vungHienThi.querySelectorAll('textarea');
+        let cacOVanBan = (giuLuoiCuSDB || dsNutThayNgamSDB) ? [] : vungHienThi.querySelectorAll('textarea');
         // Tối ưu hóa: Loại bỏ Layout Thrashing bằng cách tách pha style reset và đọc scrollHeight
         cacOVanBan.forEach(ta => {
             ta.style.height = 'auto';

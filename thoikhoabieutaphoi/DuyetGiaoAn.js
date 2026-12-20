@@ -539,7 +539,9 @@ window.taiDanhSachGiaoAnTuMayChu = async function(buocTaiMoi = false, tuanLoc = 
         if (khungSDB && !khungSDB.classList.contains('hidden')) {
             let dangGoTrongSDB = !!(document.activeElement && khungSDB.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/i.test(document.activeElement.tagName));
             if (!dangGoTrongSDB && typeof thucThiKetXuatSoDauBaiLenLuoi === 'function') {
-                thucThiKetXuatSoDauBaiLenLuoi();
+                // Danh sách giáo án tải xong ngầm: chỉ thay phần lưới thật sự đổi, không vẽ lại cả lưới (chống chớp)
+                if (typeof window.veLaiGiuViTriCuonSDB === 'function') window.veLaiGiuViTriCuonSDB(() => thucThiKetXuatSoDauBaiLenLuoi());
+                else thucThiKetXuatSoDauBaiLenLuoi();
             }
         }
         if (typeof window.kiemTraVaHienCanhBaoGiaoAnCaNhanGA === 'function') {

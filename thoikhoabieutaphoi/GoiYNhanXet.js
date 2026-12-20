@@ -333,6 +333,6 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', batDauTheoDoi);
     else batDauTheoDoi();
 
-    // Dùng cho kiểm thử
-    window.goiYNhanXetSDB = { layDanhSachCau: layDanhSachCau, layNguCanh: layNguCanh, layKhoaNhom: function (m) { return layKhoaNhom(m, layBoCau()); }, damBaoSanSang: damBaoSanSang };
+    // Dùng cho kiểm thử; SoDauBai.js gọi capNhatNut ngay khi tải ngầm thay dòng (tránh dòng co lại rồi giãn ra)
+    window.goiYNhanXetSDB = { layDanhSachCau: layDanhSachCau, layNguCanh: layNguCanh, capNhatNut: capNhatNut, layKhoaNhom: function (m) { return layKhoaNhom(m, layBoCau()); }, damBaoSanSang: damBaoSanSang };
 })();
