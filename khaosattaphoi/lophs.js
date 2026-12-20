@@ -1,6 +1,7 @@
 /* =====================================================================
  * TAB DANH SÁCH LỚP: xem, thêm, xoá học sinh từng lớp; nhập danh sách toàn trường từ Excel.
- * Máy chủ: banDoKhaoSat (kemDanhSach), capNhatDanhSach (chỉ thêm em chưa có), xoaHocSinh (ẩn em từ tháng đang chọn).
+ * Máy chủ: banDoKhaoSat (kemDanhSach), capNhatDanhSach (chỉ thêm em chưa có), xoaHocSinh (ẩn em từ tháng đang chọn),
+ *   xoaLop (quản trị xoá lớp chưa có dữ liệu khỏi Danh_Muc).
  * Dùng chung: state, api, napXlsx (taids.js), chuanTen (app.js), hopThoai.
  * ===================================================================== */
 const LH = { d: null, khoa: '', lop: '' };
@@ -73,7 +74,8 @@ function veLopHS() {
       <div class="lh-dau"><h3>Lớp ${esc(LH.lop)} <span class="muted">· ${hs.length} học sinh</span></h3>
         ${coQ ? `<div class="lh-them"><input id="lhTen" autocomplete="off" maxlength="100" placeholder="Họ và tên học sinh mới" aria-label="Họ và tên học sinh cần thêm">
           <input id="lhStt" type="number" min="1" step="1" inputmode="numeric" placeholder="STT" aria-label="Số thứ tự">
-          <button class="btn primary" id="btnLhThem">➕ Thêm</button></div>` : ''}</div>
+          <button class="btn primary" id="btnLhThem">➕ Thêm</button></div>` : ''}
+        ${coQ && laQT() && LH.lop ? `<button class="btn ghost lh-xoa-lop" id="btnLhXoaLop" ${hs.length ? 'disabled title="Lớp còn học sinh: xoá hết học sinh trước"' : `title="Xoá lớp ${esc(LH.lop)} khỏi danh mục (chỉ lớp chưa có dữ liệu)"`}>🗑 Xoá lớp</button>` : ''}</div>
       ${hs.length ? `<ol class="lh-luoi">${hs.map((h, i) => `<li><span class="lh-stt">${esc(h.stt || '')}</span><span class="lh-ten" title="${esc(h.hoTen)}">${esc(h.hoTen)}</span>`
         + (coQ ? `<button class="lh-xoa" data-i="${i}" title="Xoá ${esc(h.hoTen)} khỏi lớp" aria-label="Xoá ${esc(h.hoTen)}">🗑</button>` : '') + '</li>').join('')}</ol>`
         : `<p class="lh-trong">Lớp chưa có học sinh trong ${esc($('lhThang').value)}. Thêm từng em ở trên hoặc chọn "Tải lên".</p>`}
@@ -83,6 +85,7 @@ function veLopHS() {
   $('lhKetQua').querySelectorAll('.lh-xoa').forEach(b => b.onclick = () => xoaMotHS(+b.dataset.i));
   if (coQ) {
     $('btnLhThem').onclick = themMotHS;
+    if ($('btnLhXoaLop')) $('btnLhXoaLop').onclick = xoaLopHS;
     $('lhTen').onkeydown = $('lhStt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); themMotHS(); } };
   }
 }
@@ -148,6 +151,26 @@ async function xoaMotHS(i) {
     bao(`Đã xoá "${h.hoTen}" khỏi lớp ${l.lop}.`);
   } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
   finally { tai(false); }
+}
+
+/** Xoá lớp khỏi Danh_Muc (chỉ quản trị). Máy chủ từ chối nếu lớp đã có dữ liệu ở bất kỳ năm học nào. */
+async function xoaLopHS() {
+  const lop = LH.lop, btn = $('btnLhXoaLop');
+  if (!lop || !laQT() || !coQuyenLH()) { bao('Chỉ quản trị mới được xoá lớp.', 'err'); return; }
+  if (!confirm(`Xoá lớp ${lop} khỏi danh mục (Danh_Muc) cho MỌI năm học?\n\n`
+    + 'Chỉ xoá được lớp chưa có dữ liệu điểm, danh sách ở bất kỳ năm học nào. Muốn có lại: tải lên với kiểu "Lớp mới".')) return;
+  const k = khoaLH();
+  btn.disabled = true; btn.classList.add('busy'); tai(true);
+  try {
+    const r = await api.post('xoaLop', { ...thamSoLH(), lop });
+    state.dm.lop = r.lop || state.dm.lop.filter(x => x.lop !== lop);
+    LH.lop = '';
+    if (r.banDo) ganLH(r.banDo, k, true); else LH.d = (LH.d || []).filter(x => x.lop !== lop);
+    nhoBanDo(); veLopHS();
+    if (typeof TK === 'object') TK.nam = null;
+    bao(`Đã xoá lớp ${lop} khỏi danh mục.`);
+  } catch (e) { bao(e.message, 'err'); if (typeof xuLyLoiQuyen === 'function') xuLyLoiQuyen(e.message); }
+  finally { tai(false); if (btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); } }
 }
 
 /* ---------- Nhập từ Excel (toàn trường) ----------
