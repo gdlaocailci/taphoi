@@ -887,8 +887,13 @@ function layDanhSachLopPhanCongGvbmPPCT(tuanMucTieu, monMucTieu = '') {
     }
 
     if (typeof window.mapTkbToanTap === 'object' && window.mapTkbToanTap) {
+        // mapTkbToanTap chứa nhiều tuần: chỉ lấy đúng tuần đang xem (tránh nhận nhầm lớp dạy ở tuần khác)
         let dsMap = Object.values(window.mapTkbToanTap);
-        quetDanhSachTkb(dsMap, false);
+        let dsMapDungTuan = dsMap.filter(d => {
+            let tD = parseInt(String(d['Tuần'] !== undefined ? d['Tuần'] : (d.tuan || '')).replace(/\D/g, ''), 10) || 0;
+            return tD === 0 || tD === tuanSo;
+        });
+        quetDanhSachTkb(dsMapDungTuan.length > 0 ? dsMapDungTuan : dsMap, false);
     }
 
     // 2. Bổ sung từ bảng Phân công chuyên môn (PHAN_CONG) nếu có
