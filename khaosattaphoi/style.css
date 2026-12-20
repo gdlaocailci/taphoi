@@ -589,6 +589,9 @@ body.tab-quyen .filters{display:none}
 .lh-xoa{flex:none;border:0;background:none;cursor:pointer;color:#94a3b8;border-radius:6px;padding:3px 6px;font-size:.9rem;opacity:.55}
 .lh-luoi li:hover .lh-xoa,.lh-xoa:focus-visible{opacity:1}
 .lh-xoa:hover{background:var(--red-bg);color:var(--red)}
+.lh-xoa-lop{color:var(--red);border-color:#fecaca}
+.lh-xoa-lop:hover:not(:disabled){background:var(--red-bg)}
+.lh-xoa-lop:disabled{opacity:.45;cursor:not-allowed}
 .lh-trong{color:var(--muted);padding:18px 4px}
 .lh-xem{max-height:50vh;margin:10px 0 14px}
 .lh-xem td.lh-ten{white-space:normal;color:var(--muted);font-size:.85rem}
