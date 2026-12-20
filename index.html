@@ -3000,9 +3000,10 @@ function toggleFolderMaximize() {
                 .then(function (kq) {
                     if (!kq || kq.status !== 'success') throw new Error((kq && kq.message) || 'Máy chủ không lưu được trạng thái.');
                     trangThaiMayChu = kq.trangThai === 'tat' ? 'tat' : 'bat';
-                    try { if (kq.lucDoi) localStorage.setItem(KHOA_DA_XEM_GIA_HAN, String(kq.lucDoi)); } catch (e) {}
                     dongHop();
                     capNhatNutQuanTri();
+                    /* Vừa tắt: cho quản trị thấy ngay thông báo "đã gia hạn" như mọi người. */
+                    if (trangThaiMayChu === 'tat') hienThongBaoDaGiaHan(String(kq.lucDoi || ''));
                 })
                 .catch(function (loi) {
                     oLoi.textContent = (loi && loi.message) || 'Không kết nối được máy chủ.';
