@@ -2855,6 +2855,10 @@ function toggleFolderMaximize() {
     #cbhdl-dong:hover { background: rgba(26,115,232,0.08); }
     #cbhdl-lienhe { background: #1a73e8; color: #fff; }
     #cbhdl-lienhe:hover { background: #1765cc; box-shadow: 0 1px 2px rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15); }
+    #cbhdl-hop .cbhdl-chinh { background: #1a73e8; color: #fff; }
+    #cbhdl-hop .cbhdl-chinh:disabled { opacity: 0.6; cursor: default; }
+    #cbhdl-congtac { position: fixed; left: 12px; bottom: 60px; z-index: 2147483001; font-family: 'Google Sans', Roboto, 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 16px; border: 1px solid #d93025; background: #fce8e6; color: #d93025; cursor: pointer; box-shadow: 0 1px 2px rgba(60,64,67,0.3); }
+    #cbhdl-congtac.cbhdl-tat { border-color: #188038; background: #e6f4ea; color: #188038; }
 </style>
 <script id="canhBaoHetDungLuong">
 (function () {
@@ -2898,8 +2902,130 @@ function toggleFolderMaximize() {
         };
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hienCanhBao);
-    else hienCanhBao();
+    /* ---- CÔNG TẮC BẬT/TẮT (lưu ở Script Properties máy chủ) ----
+       Máy chủ cần có thao tác "layTrangThaiCanhBao" và "datTrangThaiCanhBao" (khối Apps Script CONG-TAC-CANH-BAO-HET-DUNG-LUONG).
+       Không đọc được trạng thái (mất mạng, máy chủ chưa dán mã) thì vẫn hiện cảnh báo như trước.
+       Chỉ EMAIL_QUAN_TRI thấy nút công tắc; máy chủ kiểm tra lại email trước khi ghi. */
+    var EMAIL_QUAN_TRI = 'hoangngoclamlc@gmail.com';
+    var KHOA_DA_XEM_GIA_HAN = 'canhBaoHetDungLuong_daXemGiaHan';
+    var trangThaiMayChu = 'bat';
+
+    function goiMayChu(duLieu) {
+        if (typeof KETNOI === 'undefined' || !KETNOI.WEB_APP_URL) return Promise.reject(new Error('Thiếu WEB_APP_URL'));
+        return fetch(KETNOI.WEB_APP_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(duLieu) })
+            .then(function (r) { return r.text(); })
+            .then(function (t) { return JSON.parse(t); });
+    }
+
+    function dongHop() { var nen = document.getElementById('cbhdl-nen'); if (nen) nen.remove(); }
+
+    function moHop(mauBieuTuong, mauNenBieuTuong, tieuDe, noiDungHtml, nutHtml) {
+        dongHop();
+        var nen = document.createElement('div');
+        nen.id = 'cbhdl-nen';
+        nen.innerHTML =
+            '<div id="cbhdl-hop" role="dialog" aria-modal="true" aria-labelledby="cbhdl-tieude">' +
+                '<div class="cbhdl-dau">' +
+                    '<div class="cbhdl-bieutuong" style="background:' + mauNenBieuTuong + '"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="' + mauBieuTuong + '" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div>' +
+                    '<h2 id="cbhdl-tieude">' + tieuDe + '</h2>' +
+                '</div>' + noiDungHtml +
+                '<div class="cbhdl-nut">' + nutHtml + '</div>' +
+            '</div>';
+        document.body.appendChild(nen);
+        return nen;
+    }
+
+    /* Hiện 1 lần trên mỗi máy sau mỗi lần quản trị tắt cảnh báo (thay cho cảnh báo). */
+    function hienThongBaoDaGiaHan(lucDoi) {
+        if (!lucDoi) return;
+        try { if (localStorage.getItem(KHOA_DA_XEM_GIA_HAN) === lucDoi) return; } catch (e) { return; }
+        var nen = moHop('#188038', '#e6f4ea', 'Ứng dụng đã được gia hạn',
+            '<p>Dung lượng lưu trữ đã được gia hạn. Thầy/Cô tiếp tục nhập và cập nhật dữ liệu bình thường.</p>',
+            '<button type="button" class="cbhdl-chinh" id="cbhdl-dahieu">Đã hiểu</button>');
+        nen.querySelector('#cbhdl-dahieu').onclick = function () {
+            try { localStorage.setItem(KHOA_DA_XEM_GIA_HAN, lucDoi); } catch (e) {}
+            dongHop();
+        };
+    }
+
+    function apDungTrangThai(kq) {
+        if (kq && kq.status === 'success' && kq.trangThai === 'tat') {
+            trangThaiMayChu = 'tat';
+            dongHop();
+            hienThongBaoDaGiaHan(String(kq.lucDoi || ''));
+        } else {
+            trangThaiMayChu = 'bat';
+            hienCanhBao();
+        }
+        capNhatNutQuanTri();
+    }
+
+    function emailDangNhap() {
+        try { var u = window.HT_SSO && HT_SSO.getUser(); return u && u.email ? String(u.email).toLowerCase() : ''; } catch (e) { return ''; }
+    }
+
+    function capNhatNutQuanTri() {
+        var nut = document.getElementById('cbhdl-congtac');
+        if (emailDangNhap() !== EMAIL_QUAN_TRI) { if (nut) nut.remove(); return; }
+        if (!nut) {
+            nut = document.createElement('button');
+            nut.type = 'button';
+            nut.id = 'cbhdl-congtac';
+            nut.onclick = moBangQuanTri;
+            document.body.appendChild(nut);
+        }
+        nut.textContent = 'Cảnh báo dung lượng: ' + (trangThaiMayChu === 'tat' ? 'TẮT' : 'BẬT');
+        nut.className = trangThaiMayChu === 'tat' ? 'cbhdl-tat' : '';
+    }
+
+    function moBangQuanTri() {
+        var dangBat = trangThaiMayChu !== 'tat';
+        var nen = moHop('#1a73e8', '#e8f0fe', 'Công tắc cảnh báo dung lượng',
+            '<p>Trạng thái hiện tại: <b>' + (dangBat ? 'ĐANG BẬT' : 'ĐANG TẮT') + '</b>.</p>' +
+            '<p>' + (dangBat ? 'Tắt khi đã gia hạn xong: mọi người sẽ thấy thông báo "Ứng dụng đã được gia hạn" một lần thay cho cảnh báo.'
+                             : 'Bật lại để mọi người thấy cảnh báo "Ứng dụng cần gia hạn" khi mở trang chủ.') + '</p>' +
+            '<div class="cbhdl-sodo" id="cbhdl-loi" style="display:none"></div>',
+            '<button type="button" id="cbhdl-dong">Huỷ</button>' +
+            '<button type="button" class="cbhdl-chinh" id="cbhdl-doi">' + (dangBat ? 'Tắt cảnh báo (đã gia hạn)' : 'Bật lại cảnh báo') + '</button>');
+        nen.querySelector('#cbhdl-dong').onclick = dongHop;
+        var nutDoi = nen.querySelector('#cbhdl-doi');
+        nutDoi.onclick = function () {
+            var oLoi = nen.querySelector('#cbhdl-loi');
+            nutDoi.disabled = true;
+            nutDoi.textContent = 'Đang lưu...';
+            oLoi.style.display = 'none';
+            var khoa = '';
+            try { khoa = localStorage.getItem(PREFIX_MEM + 'session') || ''; } catch (e) {}
+            goiMayChu({ action: 'datTrangThaiCanhBao', trangThai: dangBat ? 'tat' : 'bat', khoaBaoMat: khoa })
+                .then(function (kq) {
+                    if (!kq || kq.status !== 'success') throw new Error((kq && kq.message) || 'Máy chủ không lưu được trạng thái.');
+                    trangThaiMayChu = kq.trangThai === 'tat' ? 'tat' : 'bat';
+                    try { if (kq.lucDoi) localStorage.setItem(KHOA_DA_XEM_GIA_HAN, String(kq.lucDoi)); } catch (e) {}
+                    dongHop();
+                    capNhatNutQuanTri();
+                })
+                .catch(function (loi) {
+                    oLoi.textContent = (loi && loi.message) || 'Không kết nối được máy chủ.';
+                    oLoi.style.display = 'block';
+                    nutDoi.disabled = false;
+                    nutDoi.textContent = dangBat ? 'Tắt cảnh báo (đã gia hạn)' : 'Bật lại cảnh báo';
+                });
+        };
+    }
+
+    function khoiDong() {
+        var daCoKetQua = false;
+        /* Máy chủ chậm quá 10 giây thì hiện cảnh báo trước; nếu sau đó máy chủ báo TẮT thì tự đóng. */
+        var henGio = setTimeout(function () { if (!daCoKetQua) hienCanhBao(); }, 10000);
+        goiMayChu({ action: 'layTrangThaiCanhBao' })
+            .then(function (kq) { daCoKetQua = true; clearTimeout(henGio); apDungTrangThai(kq); })
+            .catch(function () { daCoKetQua = true; clearTimeout(henGio); apDungTrangThai(null); });
+        /* Quản trị có thể đăng nhập sau khi trang đã mở: kiểm tra lại định kỳ để hiện/ẩn nút công tắc. */
+        setInterval(capNhatNutQuanTri, 3000);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', khoiDong);
+    else khoiDong();
 })();
 </script>
 <!-- ===== END CANH-BAO-HET-DUNG-LUONG ===== -->
