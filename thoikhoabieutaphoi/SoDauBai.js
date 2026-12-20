@@ -2834,7 +2834,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
     }
     let htmlBadgeKySoSDB = (typeof window.taoHtmlBadgeKySoSDB === 'function') ? window.taoHtmlBadgeKySoSDB(maxTuanChon, lopChon) : '';
     let htmlNutGiaoAnTuan = [htmlNutGiaoAnCaNhan, htmlNutGiaoAnLop, htmlBadgeKySoSDB].filter(Boolean).join('');
-    let theHienThiQuyen = `<div class="mb-1.5 px-2.5 py-1.5 bg-blue-50 border border-blue-300 shadow-sm text-xs rounded flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 animate-pulse-once"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-blue-800">Giáo viên:</span> <span class="text-blue-700 font-extrabold">${madinhdanhGV || 'Chưa nhận diện'}</span>${htmlNutGiaoAnTuan}</div><div class="text-left sm:text-right sm:max-w-[60%]"><span class="font-bold text-blue-800">Được phân công dạy:</span> <span class="text-blue-700 font-semibold italic">${chuoiMonDay}</span></div></div>`;
+    let theHienThiQuyen = `<div class="mb-1.5 px-2.5 py-1.5 bg-blue-50 border border-blue-300 shadow-sm text-xs rounded flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 animate-pulse-once"><div class="flex flex-wrap items-center gap-1.5"><span class="font-bold text-blue-800">Giáo viên:</span> <span class="text-blue-700 font-extrabold">${madinhdanhGV || 'Chưa nhận diện'}</span><!--NUT_TIET_CUA_TOI-->${htmlNutGiaoAnTuan}</div><div class="text-left sm:text-right sm:max-w-[60%]"><span class="font-bold text-blue-800">Được phân công dạy:</span> <span class="text-blue-700 font-semibold italic">${chuoiMonDay}</span></div></div>`;
 
     let danhSachThu = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6"];
     if (coDayBuThu7) danhSachThu.push("Thứ 7");
@@ -2890,6 +2890,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                 <tbody>
     `;
 
+    let demTietCuaToiSDB = 0; // Số tiết của GV đang đăng nhập trong tuần (nút "Tiết của tôi")
     danhSachThu.forEach(thu => {
         let ngayCuaThu = mienNgayHienTai ? tinhNgayTuInputDate(mienNgayHienTai, thu) : '';
         let hienThiThu = ngayCuaThu ? `<span style="display: block;">${thu}</span><span style="display: block; font-size: 11pt; font-weight: normal;">${ngayCuaThu}</span>` : `<span style="display: block;">${thu}</span>`;
@@ -2931,6 +2932,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                 }
                 
                 let thuocVeGvHienTai = quyenNhapThuCong && !quyenQuanTri;
+                if (thuocVeGvHienTai) demTietCuaToiSDB++;
                 let cssTenBai = ""; let theTenBai = "";
                 let theNhanXet = ""; let theXepLoai = ""; let theChuKy = ""; let theChuyenCan = ""; 
                 let theTietPPCT = ""; 
@@ -2996,7 +2998,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                 let strThayDoi = isThayDoiRow ? "true" : "false";
                 let iconSuaChua = isThayDoiRow ? `<svg class="icon-sua-chua w-4 h-4 inline-block ml-1 text-amber-600 animate-pulse pointer-events-none drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Dòng dữ liệu này đang được chỉnh sửa hoặc vừa đồng bộ TKB"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>` : '';
 
-                htmlBang += `<tr class="hover:bg-slate-50 transition-colors duration-150 group" data-buoi="${buoiObj.dataBuoi}" data-daluu="${isDaLuu}" data-thaydoi="${strThayDoi}">`;
+                htmlBang += `<tr class="hover:bg-slate-50 transition-colors duration-150 group" data-buoi="${buoiObj.dataBuoi}" data-daluu="${isDaLuu}" data-thaydoi="${strThayDoi}"${thuocVeGvHienTai ? ' data-cuatoi="true"' : ''}>`;
                 
                 if (!daInCotThu) {
                     htmlBang += `<td class="text-center font-bold uppercase leading-tight bg-white group-hover:bg-slate-50" style="border: 1px solid #6b7280 !important; border-bottom: 2px solid #6b7280 !important;" rowspan="${tongDongTrongNgay}">${hienThiThu}</td>`;
@@ -3167,6 +3169,10 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             el.style.paddingBottom = '4px';
         });
     }
+    // [TIẾT CỦA TÔI]: Nút cuộn nhanh tới tiết của GV đang đăng nhập (ưu tiên tiết chưa ký)
+    theHienThiQuyen = theHienThiQuyen.replace('<!--NUT_TIET_CUA_TOI-->', demTietCuaToiSDB > 0
+        ? `<button type="button" onclick="window.denTietCuaToiSDB(this)" class="nut-tiet-cua-toi-sdb hide-on-print px-2.5 py-0.5 rounded border text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-xs" title="Bấm để cuộn tới tiết của bạn (ưu tiên tiết chưa ký); bấm tiếp để sang tiết sau">📍 <span data-nhan>Tiết của tôi (${demTietCuaToiSDB})</span></button>`
+        : '');
     // [CHỐNG CHỚP KHI TẢI NGẦM]: Lưới mới giống hệt lưới đang hiện (dữ liệu đổi ở lớp/tuần khác) -> giữ nguyên, không vẽ lại
     let htmlLuoiMoiSDB = theTrangThaiHtml + thanhCanhBaoRender + theHienThiQuyen + htmlBang + htmlChuKy;
     let giuLuoiCuSDB = !!window._dangVeNgamSDB && !coThayDoiChuaLuu_SDB && vungHienThi._htmlLuoiDaVeSDB === htmlLuoiMoiSDB
@@ -6834,4 +6840,32 @@ window.luuVaKySoYKienTuModal = async function () {
             }
         }
     });
+};
+
+// =========================================================================
+// [TIẾT CỦA TÔI]: Cuộn lần lượt tới các tiết của GV đang đăng nhập (dòng tr[data-cuatoi])
+// Có tiết chưa ký thì chỉ đi qua các tiết chưa ký; ký hết thì đi qua tất cả.
+// =========================================================================
+window.denTietCuaToiSDB = function(nut) {
+    let vung = document.getElementById('vungHienThiSoDauBai');
+    if (!vung) return;
+    let tatCa = Array.from(vung.querySelectorAll('.bang-so-dau-bai-container tbody tr[data-cuatoi="true"]'));
+    let nhan = nut ? nut.querySelector('[data-nhan]') : null;
+    if (tatCa.length === 0) {
+        if (nhan) nhan.textContent = 'Không có tiết của bạn';
+        return;
+    }
+    let chuaKy = tatCa.filter(tr => tr.getAttribute('data-daky') !== 'true');
+    let ds = chuaKy.length > 0 ? chuaKy : tatCa;
+    let viTri = (window._viTriTietCuaToiSDB || 0) % ds.length;
+    window._viTriTietCuaToiSDB = viTri + 1;
+
+    let tr = ds[viTri];
+    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    vung.querySelectorAll('tr.sdb-nhay-tiet-cua-toi').forEach(d => d.classList.remove('sdb-nhay-tiet-cua-toi'));
+    tr.classList.add('sdb-nhay-tiet-cua-toi');
+    setTimeout(() => tr.classList.remove('sdb-nhay-tiet-cua-toi'), 1800);
+    if (nhan) nhan.textContent = chuaKy.length > 0
+        ? `Chưa ký ${viTri + 1}/${ds.length}`
+        : `Đã ký hết · ${viTri + 1}/${ds.length}`;
 };
