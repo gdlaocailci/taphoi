@@ -80,13 +80,14 @@ function chamBaiPDF(b) {
     + '- Câu TỰ LUẬN (trả lời bằng câu/đoạn văn, bài giải, giải thích): chấm theo từng Ý trong đáp án, mỗi ý đúng được điểm của ý đó; cho điểm từng phần, không cho điểm tối đa khi mới đúng một phần ý. Nếu đáp án không chia điểm ý thì chia đều điểm câu cho các ý.\n'
     + '- Tự luận: chấp nhận cách diễn đạt khác của học sinh nếu ĐÚNG Ý theo đáp án; không đòi giống từng chữ. Không trừ điểm vì chữ xấu, gạch xoá hay lỗi chính tả nhẹ, trừ khi đáp án có tiêu chí riêng về chính tả/trình bày/chữ viết thì chấm đúng tiêu chí đó. Không cho điểm ý mà học sinh không viết, không tự thêm ý ngoài đáp án.\n'
     + '- NGUYÊN TẮC "LÀM ĐẾN ĐÂU ĐƯỢC ĐIỂM ĐẾN ĐÓ": với mỗi câu, trước hết xác định điểm tối đa (diemToiDa) rồi CHIA điểm câu đó thành các PHẦN theo đáp án/biểu điểm (mỗi ý, mỗi phép tính, mỗi bước giải, đáp số...). Học sinh làm đúng phần nào được điểm phần đó. Chỉ TRỪ điểm của đúng phần bị lỗi, không trừ cả câu, không trừ phần làm đúng. Mỗi lần trừ ghi vào "tru" của câu đó: phan (phần nào), lyDo (lỗi gì), diemTru. diem của câu = diemToiDa trừ tổng diemTru; câu bỏ trắng thì diem = 0 và ghi một mục tru bằng cả diemToiDa (lyDo "không làm").\n'
-    + '- Cách chia điểm trong một câu: nếu đáp án/biểu điểm đã ghi điểm từng phần thì theo đúng biểu điểm. Nếu chỉ ghi điểm cả câu thì chia đều cho các phần (mỗi ý / mỗi phép tính / mỗi bước giải) và làm tròn đến 0,25. Ghi rõ trong canhBao một lần nếu phải tự chia điểm vì đáp án không có biểu điểm chi tiết.\n'
+    + '- Cách chia điểm trong một câu: nếu đáp án/biểu điểm đã ghi điểm từng phần thì theo đúng biểu điểm. Nếu chỉ ghi điểm cả câu thì chia đều cho các phần (mỗi ý / mỗi phép tính / mỗi bước giải) và làm tròn đến 0,25. Tự chia điểm là việc bình thường, KHÔNG ghi gì về việc này vào canhBao hay ghiChu.\n'
     + '- Môn Toán, câu tính (đặt tính rồi tính, tính nhẩm, điền số): mỗi phép tính là một phần; sai kết quả phép nào chỉ mất điểm phép đó.\n'
     + '- Môn Toán, bài toán có lời văn: mỗi bước giải gồm câu lời giải + phép tính + kết quả + danh số (đơn vị); đáp số là một phần riêng nếu biểu điểm có. Trong một bước: phép tính và kết quả ĐÚNG nhưng danh số/đơn vị SAI hoặc THIẾU (ví dụ diện tích ghi cm thay vì cm²) thì chỉ trừ phần danh số (nếu biểu điểm không ghi thì trừ 0,25 điểm, không quá một nửa điểm của bước), giữ điểm phép tính. Thiếu hoặc sai câu lời giải nhưng phép tính đúng thì chỉ trừ phần lời giải (tương tự 0,25). Phép tính đúng nhưng tính sai kết quả thì trừ phần kết quả, giữ điểm phần phép tính đúng.\n'
     + '- Không trừ dây chuyền: bước sau dùng kết quả sai của bước trước nhưng cách làm và phép tính của bước sau đúng thì vẫn cho điểm bước sau (chỉ trừ ở bước gây ra lỗi). Đáp số sai chỉ vì kéo theo kết quả sai trước đó thì trừ phần đáp số theo biểu điểm, không trừ lại các bước.\n'
     + '- Làm đúng cách giải khác mà đáp án chưa nêu thì vẫn cho điểm phần đó, ghi rõ vào ghiChu và đặt doTinCay = "trungbinh".\n'
     + '- Tự luận mà chữ khó đọc, hoặc có thể hiểu theo hai cách, hoặc không chắc đúng ý: cho điểm phần chắc chắn, đặt doTinCay = "thap" và ghi rõ trong ghiChu để giáo viên xem lại.\n'
     + '- ghiChu: ngắn gọn, chỉ ghi điều giáo viên cần biết thêm (chữ khó đọc, cách giải khác, nghi ngờ...); KHÔNG cần liệt kê lại các lỗi đã ghi trong "tru" vì hệ thống tự tóm tắt.\n'
+    + '- canhBao: để trống "" nếu không có vấn đề. Chỉ ghi khi giáo viên cần xử lý: trang mờ/thiếu trang, bài không đọc được, không thấy tên, file không đúng môn/đề. Không mô tả cách chấm hay cách chia điểm.\n'
     + (b.doan ? '- Tệp bài làm này CHỈ LÀ MỘT ĐOẠN ' + Number(b.doan.soTrang) + ' trang (từ trang ' + (Number(b.doan.tu) + 1) + ' của file gốc ' + Number(b.doan.tong) + ' trang). Chỉ chấm bài có TÊN ghi ở ' + Number(b.doan.soGan) + ' trang ĐẦU của đoạn (trang 1 đến ' + Number(b.doan.soGan) + '); các trang sau đó chỉ để đọc nốt bài đang dở. BỎ QUA: (a) các trang đầu đoạn không có tên (phần tiếp của bài trước), (b) bài mới bắt đầu sau trang ' + Number(b.doan.soGan) + ' (đoạn kế tiếp sẽ chấm).\n' : '')
     + '- trangDau = số thứ tự trang TRONG TỆP NÀY (bắt đầu từ 1) nơi có tên học sinh. chiTiet = từng câu theo đáp án (diemToiDa, diem, tru); tổng diemToiDa các câu bằng ' + thang + '; diem của học sinh phải bằng tổng diem các câu.\n'
     + (b.ghiChu ? '- Lưu ý của giáo viên: ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
@@ -98,10 +99,10 @@ function chamBaiPDF(b) {
   var khoaClaude = props.getProperty('ANTHROPIC_API_KEY'), khoaGemini = props.getProperty('GEMINI_API_KEY');
   if (!khoaClaude && !khoaGemini) throw new Error('Máy chủ chưa có khoá AI (ANTHROPIC_API_KEY hoặc GEMINI_API_KEY) trong Thuộc tính tập lệnh.');
   // Ưu tiên Claude; Claude lỗi (hết tiền, quá tải, khoá sai...) mà có khoá Gemini thì tự chuyển sang Gemini
-  var chu = null, loiClaude = '';
+  var chu = null;
   if (khoaClaude) {
     try { chu = goiClaudeChamBai_(khoaClaude, props.getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', b, lenh); }
-    catch (e) { if (!khoaGemini) throw e; loiClaude = String(e.message || e); }
+    catch (e) { if (!khoaGemini) throw e; } // Claude lỗi: chuyển sang Gemini, không báo
   }
   if (chu === null) chu = goiGeminiChamBai_(khoaGemini, props.getProperty('GEMINI_MODEL') || CB_GEMINI_MAC_DINH, b, lenh);
   var j = tachJsonChamBai_(chu);
@@ -112,10 +113,8 @@ function chamBaiPDF(b) {
     var ghi = String(x.ghiChu || '');
     // Làm đến đâu được điểm đến đó: điểm câu = điểm tối đa − tổng điểm trừ của đúng phần lỗi
     var ct = (Array.isArray(x.chiTiet) ? x.chiTiet : []).map(function (c) { return chuanHoaCauChamBai_(c); });
-    if (ct.some(function (c) { return c.lech; })) {
-      ghi = 'Điểm câu tính lại theo phần bị trừ. ' + ghi;
-      if (tin === 'cao') tin = 'trungbinh';
-    }
+    // AI ghi điểm câu lệch với phần bị trừ: tự tính lại, chỉ hạ độ tin cậy, không ghi chú thêm
+    if (ct.some(function (c) { return c.lech; }) && tin === 'cao') tin = 'trungbinh';
     var tomTat = ct.filter(function (c) { return c.tru.length; }).map(function (c) {
       return 'Câu ' + c.cau + ': ' + c.tru.map(function (t) {
         return '−' + soVN_(t.diemTru) + ' ' + [t.phan, t.lyDo].filter(Boolean).join(' – ');
@@ -125,7 +124,9 @@ function chamBaiPDF(b) {
     var tong = ct.reduce(function (t, c) { return t + (c.diem === null ? 0 : c.diem); }, 0);
     // Điểm tổng AI ghi khác tổng điểm từng câu: tin tổng từng câu (kiểm tra chéo) và đánh dấu để giáo viên xem lại
     if (ct.length && (d === null || Math.abs(tong - d) > 0.05)) {
-      d = Math.round(tong * 10) / 10; ghi = 'Điểm tính lại từ chi tiết từng câu. ' + ghi;
+      // Chỉ báo giáo viên khi lệch lớn (từ 1 điểm hoặc AI không ghi tổng); lệch nhỏ thì sửa âm thầm
+      if (d === null || Math.abs(tong - d) >= 1) ghi = 'Điểm tổng AI ghi lệch tổng các câu, đã tính lại; nên xem lại. ' + ghi;
+      d = Math.round(tong * 10) / 10;
       if (tin === 'cao') tin = 'trungbinh';
     }
     return {
@@ -138,7 +139,6 @@ function chamBaiPDF(b) {
   });
   if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
   var canhBao = String(j.canhBao || '').slice(0, 300);
-  if (loiClaude) canhBao = ('Claude không dùng được (' + loiClaude.slice(0, 120) + ') nên đã chấm bằng Gemini, nên kiểm tra kỹ hơn. ' + canhBao).trim();
   return { ketQua: ds, canhBao: canhBao };
 }
 

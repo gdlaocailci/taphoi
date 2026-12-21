@@ -269,7 +269,7 @@ function hoanTatChamBai() {
   });
   CB.luc = new Date();
   const loi = CB.doan.filter(x => x.loi);
-  // Cảnh báo máy chủ trả về (VD Claude lỗi nên đã chấm bằng Gemini, AI thấy trang mờ...): gộp, bỏ trùng
+  // Cảnh báo máy chủ trả về (VD AI thấy trang mờ, không đọc được bài...): gộp, bỏ trùng
   const canhBao = [...new Set(CB.doan.filter(x => x.kq && x.canhBao).map(x => x.canhBao))];
   $('cbTrangThai').textContent = '';
   veKetQuaChamBai(canhBao, loi);
