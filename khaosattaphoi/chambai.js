@@ -166,6 +166,8 @@ function cbChoKeo() {
 const CB_GAN = 8, CB_GAC = 3, CB_SONG_SONG = 2, CB_THU_LAI = 3;
 const CB_TOI_DA_BAI_MB = 150, CB_TOI_DA_DA_MB = 30; // giới hạn tệp chọn (trước khi nén)
 const CB_DA_SAU_NEN_MB = 8;                         // đáp án gửi kèm mọi đoạn nên sau nén phải nhỏ
+// Mức chấm: đổi khi đổi quy tắc chấm để biểu điểm/điểm lần trước (lưu ở máy) theo quy tắc cũ không còn được dùng làm mốc
+const CB_MUC_CHAM = 'nghiem-1';
 const cbNghi = ms => new Promise(r => setTimeout(r, ms));
 const CB_LOI_DUNG = /quyền|đăng nhập|không hợp lệ|Sai mã|khoá AI|API_KEY|phiên bản/i; // lỗi thử lại cũng vô ích
 
@@ -370,7 +372,7 @@ async function chayChamBai() {
       dsTen: d.hocSinh.map(h => h.hoTen), dapAn, baiLamNguyen: baiLam, haiLuot: $('cbHaiLuot').checked, ai: '', bieuDiem: null };
     // Nhận ra cùng đáp án / cùng file bài làm giữa các lần chấm (băm tệp gốc, không phụ thuộc cách nén)
     try {
-      const bamDA = await cbBam(fa, CB.ctx.thang, CB.mon, CB.ctx.ghiChu);
+      const bamDA = await cbBam(fa, CB.ctx.thang, CB.mon, CB.ctx.ghiChu, CB_MUC_CHAM);
       CB.ctx.khoaKQ = 'cbKQ:' + await cbBam(bamDA, fb, d.lop);
       trangThai('Đang lập biểu điểm chuẩn từ đáp án…');
       await cbLapBieuDiem(CB.ctx, 'cbBD:' + bamDA);
