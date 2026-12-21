@@ -6,7 +6,7 @@
  * Chỉ điền vào màn hình; điểm chỉ được ghi vào dữ liệu khi giáo viên bấm "Lưu kết quả".
  * Máy chủ: action 'chamBaiPDF' (xem ChamBaiPDF.gs).
  * ===================================================================== */
-const CB = { d: null, mon: '', dong: [], doan: [], ctx: null, dung: false, nen: '' };
+const CB = { d: null, mon: '', dong: [], doan: [], ctx: null, dung: false, nen: '', bu: [], dangChay: null };
 
 /* ---- Khớp tên học sinh (bỏ dấu, không phân biệt hoa thường, chịu sai lệch chính tả nhỏ) ---- */
 const cbBoDau = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
@@ -146,16 +146,38 @@ function cbLapKeHoach(tong, gan = CB_GAN, gac = CB_GAC) {
   return ds;
 }
 
-/** Gộp kết quả các đoạn: bỏ bài có tên nằm ngoài phần được phân công của đoạn (đoạn kế tiếp đã chấm), bỏ trùng. */
+/** Kế hoạch cắt lệch nửa đoạn (dùng khi chấm lại học sinh còn thiếu): chỗ chia đoạn cũ nay nằm giữa đoạn mới. */
+function cbLapKeHoachLech(tong, gan = CB_GAN, gac = CB_GAC) {
+  const lech = Math.floor(gan / 2), ds = [];
+  for (let tu = 0; tu < tong; tu = tu === 0 ? lech : tu + gan) {
+    const soGan = Math.min(tu === 0 ? lech : gan, tong - tu);
+    ds.push({ k: ds.length, tu, soGan, den: Math.min(tong, tu + soGan + gac), tong });
+  }
+  return ds;
+}
+
+const CB_HANG_TIN = { cao: 3, trungbinh: 2, thap: 1 };
+/** Gộp kết quả các đoạn: bỏ bài có tên nằm ngoài phần được phân công của đoạn (đoạn kế tiếp đã chấm), bỏ trùng.
+ *  Cùng một tên do hai đoạn liền nhau cùng chấm (AI đếm nhầm trang ở chỗ chia đoạn): giữ bài tin cậy hơn, đánh dấu xem lại. */
 function cbGopKetQua(dsDoan) {
-  const thay = new Set(), kq = [];
+  const thay = new Map(), kq = [];
   dsDoan.forEach(d => (d.kq || []).forEach(x => {
     const t = Number(x.trangDau), coTrang = t >= 1;
     if (coTrang && t > d.soGan) return;
     const khoa = cbBoDau(x.hoTenDoc);
-    if (!coTrang && khoa && thay.has(khoa)) return; // thiếu số trang thì chống trùng theo tên
-    thay.add(khoa);
-    kq.push({ ...x, trang: coTrang ? String(d.tu + t) : (x.trang || ''), trangSo: coTrang ? d.tu + t : d.tu + 1 });
+    const moi = { ...x, trang: coTrang ? String(d.tu + t) : (x.trang || ''), trangSo: coTrang ? d.tu + t : d.tu + 1, doanK: d.k };
+    const cu = khoa ? thay.get(khoa) : null;
+    if (cu && (!coTrang || (cu.doanK !== d.k && Math.abs(cu.trangSo - moi.trangSo) <= CB_GAC + 1))) {
+      if (!coTrang) return; // thiếu số trang thì chống trùng theo tên như trước
+      const diemHai = [cu.diem, moi.diem].map(v => v === null || v === undefined ? '?' : String(v).replace('.', ','));
+      const giu = (CB_HANG_TIN[moi.doTinCay] || 0) > (CB_HANG_TIN[cu.doTinCay] || 0) ? moi : cu;
+      giu.xemLai = true;
+      if (diemHai[0] !== diemHai[1]) giu.ghiChu = `Bài ở chỗ chia phần được chấm 2 lần (${diemHai.join(' và ')} điểm), đã giữ một kết quả; nên xem lại. ` + (giu.ghiChu || '');
+      kq[kq.indexOf(cu)] = giu; thay.set(khoa, giu);
+      return;
+    }
+    if (khoa) thay.set(khoa, moi);
+    kq.push(moi);
   }));
   return kq.sort((a, b) => a.trangSo - b.trangSo);
 }
@@ -187,6 +209,7 @@ async function cbChamMotDoan(d) {
       return await api.post('chamBaiPDF', {
         namHoc: c.namHoc, lop: c.lop, mon: CB.mon, thangDiem: c.thang, ghiChu: c.ghiChu, dsHocSinh: c.dsTen,
         dapAn: c.dapAn, baiLam: d.tep, doan: d.nguon ? { tu: d.tu, soGan: d.soGan, soTrang: d.den - d.tu, tong: d.tong } : null,
+        chiCham: d.chiCham || null,
         idToken: typeof AUTH === 'object' ? AUTH.token : ''
       });
     } catch (e) {
@@ -198,12 +221,12 @@ async function cbChamMotDoan(d) {
   }
 }
 function capNhatTienDoCB() {
-  const ds = CB.doan, xong = ds.filter(d => d.kq).length, loi = ds.filter(d => d.loi).length, thu = ds.filter(d => d.lanThu && !d.kq && !d.loi).length;
+  const ds = CB.dangChay || CB.doan, xong = ds.filter(d => d.kq).length, loi = ds.filter(d => d.loi).length, thu = ds.filter(d => d.lanThu && !d.kq && !d.loi).length;
   const el = $('cbTrangThai');
   if (el) el.textContent = `Đã chấm ${xong}/${ds.length} phần` + (thu ? ` · ${thu} phần đang thử lại` : '') + (loi ? ` · ${loi} phần lỗi` : '') + '…';
 }
 async function cbChayCacDoan(ds) {
-  let i = 0;
+  let i = 0; CB.dangChay = ds;
   const lam = async () => {
     while (i < ds.length && !CB.dung) {
       const d = ds[i++];
@@ -212,7 +235,8 @@ async function cbChayCacDoan(ds) {
       capNhatTienDoCB();
     }
   };
-  await Promise.all(Array.from({ length: Math.min(CB_SONG_SONG, ds.length) }, lam));
+  try { await Promise.all(Array.from({ length: Math.min(CB_SONG_SONG, ds.length) }, lam)); }
+  finally { CB.dangChay = null; }
 }
 
 async function chayChamBai() {
@@ -222,7 +246,7 @@ async function chayChamBai() {
   if (fa.size > CB_TOI_DA_DA_MB * 1048576 || fb.size > CB_TOI_DA_BAI_MB * 1048576) {
     bao(`File đáp án tối đa ${CB_TOI_DA_DA_MB} MB, file bài làm tối đa ${CB_TOI_DA_BAI_MB} MB.`, 'warn'); return;
   }
-  CB.mon = $('cbMon').value; CB.dung = false; CB.doan = []; CB.nen = '';
+  CB.mon = $('cbMon').value; CB.dung = false; CB.doan = []; CB.nen = ''; CB.bu = [];
   const btn = $('cbCham');
   btn.disabled = true; $('cbKetQua').innerHTML = ''; $('cbTrangThai').textContent = 'Đang chuẩn bị file…'; tai(true);
   try {
@@ -261,12 +285,11 @@ async function chayChamBai() {
 /** Gộp kết quả các đoạn đã xong, hiện bảng đối chiếu; đoạn lỗi được liệt kê kèm nút chấm lại. */
 function hoanTatChamBai() {
   const d = CB.d, thang = CB.ctx.thang;
-  const dong = cbGopKetQua(CB.doan.filter(x => x.kq));
-  CB.dong = dong.map(x => {
-    const diem = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Math.min(10, Math.max(0, Math.round(Number(x.diem) * 10 / thang * 10) / 10));
-    const diemDe = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Number(x.diem); // điểm AI theo thang đề (cho Excel)
-    return { ...x, diem, diemDe, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
-  });
+  CB.dong = cbGopKetQua(CB.doan.filter(x => x.kq)).map(x => cbThanhDong(x, d, thang));
+  // Bài tìm thêm khi "Chấm lại học sinh còn thiếu": giữ lại nếu lần chấm chính vẫn chưa có học sinh đó
+  const co = new Set(CB.dong.filter(x => x.idx >= 0).map(x => x.idx));
+  CB.bu.forEach(x => { if (!co.has(x.idx)) { CB.dong.push({ ...x }); co.add(x.idx); } });
+  CB.dong.sort((a, b) => a.trangSo - b.trangSo);
   CB.luc = new Date();
   const loi = CB.doan.filter(x => x.loi);
   // Cảnh báo máy chủ trả về (VD AI thấy trang mờ, không đọc được bài...): gộp, bỏ trùng
@@ -275,6 +298,42 @@ function hoanTatChamBai() {
   veKetQuaChamBai(canhBao, loi);
   if (loi.length && !CB.dong.length) bao(loi[0].loi, 'err');
 }
+/** Một bài AI trả về -> một dòng của bảng đối chiếu (điểm quy về thang 10, khớp tên trong lớp). */
+function cbThanhDong(x, d, thang) {
+  const so = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Number(x.diem);
+  const diem = so === null ? null : Math.min(10, Math.max(0, Math.round(so * 10 / thang * 10) / 10));
+  // Bài chưa hết ở trang cuối của phần gửi đi: có thể thiếu trang sau, đánh dấu xem lại
+  const ghiChu = x.baiDo ? 'Bài có thể bị cắt (còn trang sau chưa đọc được), nên xem lại. ' + (x.ghiChu || '') : x.ghiChu;
+  return { ...x, ghiChu, xemLai: x.xemLai || !!x.baiDo, diem, diemDe: so, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
+}
+
+/** Học sinh trong lớp chưa có bài trong bảng đối chiếu (theo lựa chọn hiện tại của giáo viên). */
+function cbHocSinhThieu() {
+  const co = new Set(CB.dong.filter(x => x.idx >= 0).map(x => x.idx));
+  return CB.d.hocSinh.map((h, i) => i).filter(i => !co.has(i));
+}
+
+/** Chấm lại riêng học sinh còn thiếu: cắt file lệch nửa đoạn để chỗ chia đoạn cũ nằm giữa đoạn mới, AI chỉ chấm các tên này. */
+async function chamLaiHocSinhThieu() {
+  const d = CB.d, thieu = cbHocSinhThieu();
+  if (!thieu.length) return;
+  const nguon = (CB.doan.find(x => x.nguon) || {}).nguon || null;
+  const ten = thieu.map(i => d.hocSinh[i].hoTen);
+  const ds = (nguon ? cbLapKeHoachLech(nguon.getPageCount()) : [{ k: 0, tu: 0, soGan: 1e9, den: 0, tong: 0 }])
+    .map(k => ({ ...k, nguon, chiCham: ten }));
+  CB.dung = false; $('cbChamThieu').disabled = true; $('cbTrangThai').textContent = 'Đang tìm bài của học sinh còn thiếu…'; tai(true);
+  try { await cbChayCacDoan(ds); } finally { tai(false); }
+  const canTim = new Set(thieu);
+  const them = cbGopKetQua(ds.filter(x => x.kq)).map(x => cbThanhDong(x, d, CB.ctx.thang))
+    .filter(x => canTim.has(x.idx) && canTim.delete(x.idx)).map(x => ({ ...x, xemLai: true }));
+  CB.bu.push(...them);
+  $('cbTrangThai').textContent = '';
+  hoanTatChamBai();
+  const loi = ds.filter(x => x.loi).length;
+  bao(them.length ? `Đã tìm thêm bài của ${them.length} học sinh (đánh dấu vàng để xem lại).` + (loi ? ` ${loi} phần bị lỗi.` : '')
+    : 'Không tìm thấy thêm bài của học sinh còn thiếu' + (loi ? ` (${loi} phần bị lỗi, thử lại sau).` : '. Có thể các em vắng hoặc bài chưa được scan.'), them.length ? 'ok' : 'warn');
+}
+
 async function chamLaiDoanLoi() {
   const ds = CB.doan.filter(x => x.loi);
   if (!ds.length) return;
@@ -321,12 +380,14 @@ function veKetQuaChamBai(canhBao = [], loi = []) {
 
 const CB_NHAN_TIN = { cao: 'Cao', trungbinh: 'Trung bình', thap: 'Thấp' };
 const cbRutGon = s => { s = String(s || ''); return s.length > 220 ? s.slice(0, 220) + '…' : s; };
-const cbCanXem = x => x.idx < 0 || x.doTinCay === 'thap' || x.diem === null;
+const cbCanXem = x => x.idx < 0 || x.doTinCay === 'thap' || x.diem === null || !!x.xemLai;
 
 function capNhatThieuCB() {
   const co = new Set(CB.dong.filter(x => x.idx >= 0).map(x => x.idx));
   const thieu = CB.d.hocSinh.filter((_, i) => !co.has(i)).map(h => h.hoTen);
-  $('cbThieu').innerHTML = thieu.length ? `Chưa thấy bài của ${thieu.length} học sinh: ${esc(thieu.join(', '))}` : 'Đã có bài của mọi học sinh trong lớp.';
+  $('cbThieu').innerHTML = thieu.length ? `Chưa thấy bài của ${thieu.length} học sinh: ${esc(thieu.join(', '))}`
+    + ` <button class="btn small" id="cbChamThieu">🔎 Chấm lại học sinh còn thiếu</button>` : 'Đã có bài của mọi học sinh trong lớp.';
+  if ($('cbChamThieu')) $('cbChamThieu').onclick = () => chamLaiHocSinhThieu().catch(e => { tai(false); bao(e.message, 'err'); });
 }
 
 /* ---- Điền điểm vào đúng ô (môn, học sinh): cột "Lần này" của môn đã chọn (ô nhập có data-mon + data-i) ---- */
