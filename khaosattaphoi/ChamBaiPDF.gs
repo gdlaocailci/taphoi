@@ -113,7 +113,12 @@ function chamBaiPDF(b) {
     return {
       hoTenDoc: String(x.hoTenDoc || '').slice(0, 100), trangDau: Number(x.trangDau) || null,
       diem: d === null ? null : Math.min(thang, Math.max(0, d)),
-      doTinCay: tin, ghiChu: ghi.slice(0, 200)
+      doTinCay: tin, ghiChu: ghi.slice(0, 1000),
+      // Điểm từng câu: web hiện trong tệp Excel đối chiếu (máy chủ cũ không trả thì web để trống cột này)
+      chiTiet: ct.slice(0, 60).map(function (c) {
+        var v = (c && c.diem !== null && c.diem !== '') ? Number(c.diem) : NaN;
+        return { cau: String((c && c.cau) || '').slice(0, 20), diem: isNaN(v) ? null : v };
+      })
     };
   });
   if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
