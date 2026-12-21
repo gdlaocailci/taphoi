@@ -77,7 +77,7 @@ function cbKhoaNutCham(duoc) {
 function moChamBai(d) {
   CB.d = d; CB.dong = [];
   const mon = state.dm.monKS || state.dm.mon;
-  $('hopNoiDung').innerHTML = `<h3>📄 Chấm bài từ PDF · Lớp ${esc(d.lop)}</h3>
+  $('hopNoiDung').innerHTML = `<h3 class="cb-keo" title="Giữ chuột vào đây để kéo hộp chấm bài">📄 Chấm bài từ PDF · Lớp ${esc(d.lop)}</h3>
     <p class="muted">Tải đáp án và file bài làm của cả lớp (một file là một môn, học sinh được chụp/scan lần lượt, tên ghi trên bài).
       AI chấm theo đáp án, bạn <b>kiểm tra lại</b> rồi mới điền vào bảng. Chữ viết tay và câu tự luận có thể chấm lệch, nên các dòng độ tin cậy thấp được đánh dấu.</p>
     <div class="cb-form">
@@ -90,9 +90,40 @@ function moChamBai(d) {
     <div class="cb-act"><button class="btn primary" id="cbCham">🤖 Chấm bài</button><span id="cbTrangThai" class="muted"></span></div>
     <div id="cbKetQua"></div>`;
   $('hopThoai').hidden = false;
+  cbChoKeo();
   $('cbCham').onclick = chayChamBai;
   $('cbCham').disabled = true; // khoá trong lúc hỏi máy chủ quyền Chấm bài AI
   cbCoQuyen().then(duoc => { if (CB.d === d) cbKhoaNutCham(duoc); });
+}
+
+/* ---- Kéo hộp Chấm bài bằng thanh tiêu đề (chuột + cảm ứng) để xem bảng nhập điểm phía sau ----
+ * Dịch .modal-box bằng transform; đóng hộp (mọi cách) thì trả về giữa để các hộp thoại khác dùng chung không bị lệch. */
+function cbChoKeo() {
+  const hop = $('hopThoai'), box = hop.querySelector('.modal-box'), tay = hop.querySelector('.cb-keo');
+  if (!box || !tay) return;
+  box.style.transform = '';
+  if (!hop.dataset.cbKeo) {
+    hop.dataset.cbKeo = '1';
+    new MutationObserver(() => { if (hop.hidden) box.style.transform = ''; }).observe(hop, { attributes: true, attributeFilter: ['hidden'] });
+    // Thả chuột ra ngoài hộp sau khi kéo thì trình duyệt sinh "click" lên nền: chặn để hộp không bị đóng
+    hop.addEventListener('click', e => { if (hop.dataset.vuaKeo) { delete hop.dataset.vuaKeo; e.stopImmediatePropagation(); } }, true);
+  }
+  let x0 = 0, y0 = 0, dx = 0, dy = 0, r0 = null, keo = false;
+  tay.onpointerdown = e => {
+    if (e.button !== 0) return;
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(box.style.transform) || [0, 0, 0];
+    dx = +m[1]; dy = +m[2]; x0 = e.clientX - dx; y0 = e.clientY - dy; r0 = box.getBoundingClientRect(); keo = false;
+    tay.setPointerCapture(e.pointerId);
+  };
+  tay.onpointermove = e => {
+    if (!r0) return;
+    // giữ lại ít nhất 80px tiêu đề trong màn hình để luôn kéo về được
+    const nx = Math.min(innerWidth - 80 - (r0.left - dx), Math.max(80 - (r0.right - dx), e.clientX - x0));
+    const ny = Math.min(innerHeight - 40 - (r0.top - dy), Math.max(-(r0.top - dy), e.clientY - y0));
+    if (!keo && Math.abs(nx - dx) + Math.abs(ny - dy) < 4) return;
+    keo = true; box.style.transform = `translate(${nx}px, ${ny}px)`;
+  };
+  tay.onpointerup = tay.onpointercancel = () => { if (keo) { hop.dataset.vuaKeo = '1'; setTimeout(() => delete hop.dataset.vuaKeo, 300); } r0 = null; };
 }
 
 /* ---- Chia file lớn thành nhiều đoạn nhỏ chấm song song ----
@@ -233,8 +264,10 @@ function hoanTatChamBai() {
   const dong = cbGopKetQua(CB.doan.filter(x => x.kq));
   CB.dong = dong.map(x => {
     const diem = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Math.min(10, Math.max(0, Math.round(Number(x.diem) * 10 / thang * 10) / 10));
-    return { ...x, diem, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
+    const diemDe = x.diem === null || x.diem === undefined || isNaN(Number(x.diem)) ? null : Number(x.diem); // điểm AI theo thang đề (cho Excel)
+    return { ...x, diem, diemDe, idx: cbKhop(x.hoTenDoc, d.hocSinh) };
   });
+  CB.luc = new Date();
   const loi = CB.doan.filter(x => x.loi);
   // Cảnh báo máy chủ trả về (VD Claude lỗi nên đã chấm bằng Gemini, AI thấy trang mờ...): gộp, bỏ trùng
   const canhBao = [...new Set(CB.doan.filter(x => x.kq && x.canhBao).map(x => x.canhBao))];
@@ -254,7 +287,8 @@ async function chamLaiDoanLoi() {
 function veKetQuaChamBai(canhBao = [], loi = []) {
   const d = CB.d;
   const opt = i => `<option value="-1">— bỏ qua —</option>` + d.hocSinh.map((h, k) => `<option value="${k}"${k === i ? ' selected' : ''}>${esc(h.hoTen)}</option>`).join('');
-  const nhan = { cao: 'Cao', trungbinh: 'Trung bình', thap: 'Thấp' };
+  const nhan = CB_NHAN_TIN;
+  CB.xuat = { canhBao, loi };
   $('cbKetQua').innerHTML = `
     ${canhBao.length ? `<div class="empty cb-canh-bao">⚠ ${canhBao.map(esc).join('<br>')}</div>` : ''}
     ${loi.length ? `<div class="empty cb-loi">⚠ ${loi.length} phần chưa chấm được (${loi.map(x => x.nguon ? `trang ${x.tu + 1}–${x.tu + x.soGan}` : 'cả file').join('; ')}): ${esc(loi[0].loi)}<br>
@@ -262,16 +296,17 @@ function veKetQuaChamBai(canhBao = [], loi = []) {
     ${CB.nen ? `<p class="muted">Đã nén trước khi gửi: ${esc(CB.nen)}.</p>` : ''}
     <p class="muted">AI nhận ${CB.dong.length} bài. Dòng <span class="cb-vang">vàng</span> cần xem lại (chưa khớp tên hoặc độ tin cậy thấp).</p>
     <table class="ll-bang cb-bang"><thead><tr><th>Tên trên bài</th><th>Học sinh trong lớp</th><th>Điểm</th><th>Tin cậy</th><th>Ghi chú</th></tr></thead>
-    <tbody>${CB.dong.map((x, k) => `<tr data-k="${k}" class="${x.idx < 0 || x.doTinCay === 'thap' || x.diem === null ? 'cb-vang' : ''}">
+    <tbody>${CB.dong.map((x, k) => `<tr data-k="${k}" class="${cbCanXem(x) ? 'cb-vang' : ''}">
       <td>${esc(x.hoTenDoc)}</td>
       <td><select class="cb-hs">${opt(x.idx)}</select></td>
       <td><input class="cb-diem" type="text" inputmode="decimal" size="4" value="${x.diem === null ? '' : x.diem}"></td>
       <td>${nhan[x.doTinCay] || '–'}</td>
-      <td class="muted">${esc(x.ghiChu || '')}${x.trang ? ` <small>(trang ${esc(x.trang)})</small>` : ''}</td></tr>`).join('')}</tbody></table>
+      <td class="muted"${(x.ghiChu || '').length > 220 ? ` title="${esc(x.ghiChu)}"` : ''}>${esc(cbRutGon(x.ghiChu))}${x.trang ? ` <small>(trang ${esc(x.trang)})</small>` : ''}</td></tr>`).join('')}</tbody></table>
     <div id="cbThieu" class="muted"></div>
     <label class="cb-ghide"><input type="checkbox" id="cbTichThem" checked> Cả học sinh chưa tích chọn (đã đạt): tự tích chọn và điền điểm</label>
     <label class="cb-ghide"><input type="checkbox" id="cbGhiDe"> Ghi đè cả ô đã có điểm</label>
-    <div class="cb-act"><button class="btn primary" id="cbDien">⬇️ Điền vào bảng nhập điểm</button></div>`;
+    <div class="cb-act"><button class="btn primary" id="cbDien">⬇️ Điền vào bảng nhập điểm</button>
+      ${CB.dong.length ? '<button class="btn ghost" id="cbExcel">📊 Tải Excel đối chiếu</button>' : ''}</div>`;
   const bang = $('cbKetQua');
   bang.querySelectorAll('tbody tr').forEach(tr => {
     const x = CB.dong[+tr.dataset.k];
@@ -279,9 +314,14 @@ function veKetQuaChamBai(canhBao = [], loi = []) {
     tr.querySelector('.cb-diem').oninput = e => { const v = docDiem(e.target.value); x.diem = v === null ? null : v; };
   });
   $('cbDien').onclick = dienDiemChamBai;
+  if ($('cbExcel')) $('cbExcel').onclick = () => cbTaiExcel().catch(e => bao(e.message, 'err'));
   if ($('cbChamLai')) $('cbChamLai').onclick = chamLaiDoanLoi;
   capNhatThieuCB();
 }
+
+const CB_NHAN_TIN = { cao: 'Cao', trungbinh: 'Trung bình', thap: 'Thấp' };
+const cbRutGon = s => { s = String(s || ''); return s.length > 220 ? s.slice(0, 220) + '…' : s; };
+const cbCanXem = x => x.idx < 0 || x.doTinCay === 'thap' || x.diem === null;
 
 function capNhatThieuCB() {
   const co = new Set(CB.dong.filter(x => x.idx >= 0).map(x => x.idx));
@@ -322,4 +362,67 @@ function dienDiemChamBai() {
     + (daCo ? ` Giữ nguyên ${daCo} ô đã có điểm.` : '') + (chuaChon ? ` Bỏ qua ${chuaChon} em chưa tích chọn.` : '')
     + (khoa ? ` ${khoa} ô bị khoá.` : '') + (loi ? ` ${loi} dòng thiếu điểm hoặc sai.` : '')
     + ' Kiểm tra rồi bấm Lưu kết quả.', n ? 'ok' : 'warn');
+}
+
+/* ---- Tệp Excel đối chiếu AI ↔ giáo viên: mỗi bài một dòng, 3 cột cuối để GV nhập/so sánh ----
+ * Dùng napXlsx() của taids.js (xlsx-js-style). Lấy đúng lựa chọn học sinh/điểm GV đang để trên màn hình. */
+async function cbTaiExcel() {
+  if (!CB.dong.length) { bao('Chưa có kết quả chấm để tải.', 'err'); return; }
+  const XLSX = await napXlsx();
+  const d = CB.d, ctx = CB.ctx || {}, xuat = CB.xuat || { canhBao: [], loi: [] };
+  const thang = d.thang || $('thang').value, lan = d.lanTiepTheo || '';
+  const vien = { style: 'thin', color: { rgb: '94A3B8' } }, khung = { top: vien, bottom: vien, left: vien, right: vien };
+  const S = {
+    tieuDe: { font: { bold: true, sz: 14, color: { rgb: '1E3A8A' } } },
+    phu: { font: { italic: true, color: { rgb: '475569' } }, alignment: { wrapText: true, vertical: 'top' } },
+    dau: { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '1E3A8A' } }, alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: khung },
+    dauGV: { font: { bold: true, color: { rgb: '1E3A8A' } }, fill: { fgColor: { rgb: 'DBEAFE' } }, alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: khung },
+    o: { border: khung, alignment: { vertical: 'top', wrapText: true } },
+    giua: { border: khung, alignment: { horizontal: 'center', vertical: 'top' } },
+    nhap: { border: khung, fill: { fgColor: { rgb: 'FFFBEB' } }, alignment: { vertical: 'top', wrapText: true } }
+  };
+  const vang = st => ({ ...st, fill: { fgColor: { rgb: 'FEF3C7' } } });
+  const ws = {}, gop = [];
+  const dat = (r, c, v, s) => {
+    const o = typeof v === 'number' ? { v, t: 'n', s } : { v: String(v ?? ''), t: 's', s }; // chữ luôn kiểu chuỗi: "=..." không thành công thức
+    ws[XLSX.utils.encode_cell({ r, c })] = o; return o;
+  };
+  const SO_COT = 13;
+  let r = 0;
+  const dongPhu = txt => { dat(r, 0, txt, S.phu); gop.push({ s: { r, c: 0 }, e: { r, c: SO_COT - 1 } }); r++; };
+  dat(r, 0, 'ĐỐI CHIẾU KẾT QUẢ CHẤM BÀI AI VỚI GIÁO VIÊN', S.tieuDe); gop.push({ s: { r, c: 0 }, e: { r, c: SO_COT - 1 } }); r++;
+  dongPhu(`Lớp ${d.lop} · Môn ${CB.mon} · Năm học ${ctx.namHoc || $('namHoc').value} · ${thang}${lan ? ' · ' + lan : ''} · Thang điểm của đề: ${ctx.thang || 10}`);
+  dongPhu(`AI chấm lúc ${(CB.luc || new Date()).toLocaleDateString('vi-VN')} ${(CB.luc || new Date()).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${CB.dong.length} bài · Dòng vàng cần xem lại (chưa khớp tên hoặc độ tin cậy thấp).`);
+  xuat.canhBao.forEach(t => dongPhu('⚠ Cảnh báo của AI: ' + t));
+  if (xuat.loi.length) dongPhu(`⚠ ${xuat.loi.length} phần chưa chấm được (${xuat.loi.map(x => x.nguon ? `trang ${x.tu + 1}–${x.tu + x.soGan}` : 'cả file').join('; ')}): ${xuat.loi[0].loi}`);
+  r++;
+  const dau = ['STT', 'Trang', 'Tên trên bài (AI đọc)', 'Học sinh trong lớp', 'Điểm AI (thang 10)', `Điểm AI (thang ${ctx.thang || 10})`,
+    'Độ tin cậy', 'Cần xem lại', 'Điểm từng câu', 'Nhận xét, ghi chú của AI', 'Điểm GV chấm', 'Chênh lệch (GV − AI)', 'Nhận xét của GV'];
+  dau.forEach((t, c) => dat(r, c, t, c >= 10 ? S.dauGV : S.dau));
+  const rDau = r++;
+  CB.dong.forEach((x, k) => {
+    const can = cbCanXem(x), st = can ? vang : (s => s);
+    const hs = x.idx >= 0 ? d.hocSinh[x.idx].hoTen : '';
+    const cau = Array.isArray(x.chiTiet) ? x.chiTiet.map(c => `${c.cau}: ${c.diem === null ? '?' : String(c.diem).replace('.', ',')}`).join('; ') : '';
+    [k + 1, x.trang ? Number(x.trang) || x.trang : '', x.hoTenDoc, hs, x.diem === null ? '' : x.diem, x.diemDe === null || x.diemDe === undefined ? '' : x.diemDe,
+      CB_NHAN_TIN[x.doTinCay] || '', can ? 'Có' : 'Không', cau, x.ghiChu || ''].forEach((v, c) => dat(r, c, v, st([0, 1, 4, 5, 6, 7].includes(c) ? S.giua : S.o)));
+    dat(r, 10, '', S.nhap);
+    const ex = r + 1;
+    const o = dat(r, 11, '', S.nhap); o.f = `IF(OR(K${ex}="",E${ex}=""),"",K${ex}-E${ex})`; delete o.v;
+    dat(r, 12, '', S.nhap);
+    r++;
+  });
+  const co = new Set(CB.dong.filter(x => x.idx >= 0).map(x => x.idx));
+  const thieu = d.hocSinh.filter((_, i) => !co.has(i)).map(h => h.hoTen);
+  r++;
+  dongPhu(thieu.length ? `Chưa thấy bài của ${thieu.length} học sinh: ${thieu.join(', ')}` : 'Đã có bài của mọi học sinh trong lớp.');
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: r - 1, c: SO_COT - 1 } });
+  ws['!merges'] = gop;
+  ws['!cols'] = [5, 6, 22, 22, 9, 9, 10, 8, 26, 60, 9, 11, 30].map(wch => ({ wch }));
+  ws['!rows'] = []; ws['!rows'][rDau] = { hpt: 32 };
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: rDau, c: 0 }, e: { r: rDau + CB.dong.length, c: SO_COT - 1 } }) };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Doi chieu');
+  XLSX.writeFile(wb, cbBoDau(`Doi chieu AI ${d.lop} ${CB.mon} ${thang} ${lan}`).replace(/\s+/g, '-') + '.xlsx');
+  bao('Đã tải tệp Excel đối chiếu. Nhập điểm GV vào cột K để tự tính chênh lệch.', 'ok');
 }
