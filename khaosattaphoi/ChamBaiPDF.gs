@@ -21,6 +21,8 @@ var CB_GEMINI_MAC_DINH = 'gemini-3.5-flash-lite';
 var CB_GEMINI_SEED = 2018;
 // Biểu điểm chuẩn lập từ đáp án được giữ trong bộ nhớ đệm 6 giờ (giới hạn của CacheService), web giữ thêm ở máy.
 var CB_BIEU_DIEM_GIAY = 21600;
+// Mức chấm: đổi khi đổi quy tắc chấm để biểu điểm cũ trong bộ nhớ đệm không còn được dùng.
+var CB_MUC_CHAM = 'nghiem-1';
 
 /* Quy tắc chia điểm dùng chung cho bước lập biểu điểm và bước chấm (giữ giống hệt nhau để kết quả ổn định). */
 var CB_QUY_TAC_CHIA =
@@ -109,26 +111,29 @@ function chamBaiPDF(b) {
     + 'Tài liệu thứ nhất là ĐÁP ÁN / HƯỚNG DẪN CHẤM. Tài liệu thứ hai là BÀI LÀM của cả lớp: mỗi học sinh vài trang, được chụp hoặc scan lần lượt, tên học sinh ghi trên đầu bài.\n'
     + 'Với MỖI học sinh: đọc tên ghi trên bài, chấm từng câu đúng theo đáp án, cộng điểm trên thang ' + thang + ' điểm (nếu đáp án có điểm từng câu thì dùng điểm đó, nếu không thì chia đều).\n'
     + 'Quy tắc bắt buộc:\n'
+    + '- MỨC CHẤM: chấm KHÁCH QUAN, ĐÚNG MỨC như giáo viên chấm thật; không nương tay, không cố cho học sinh điểm cao, cũng không khắt khe quá đáp án. Mỗi phần chỉ được điểm khi trên bài CÓ VIẾT và KHỚP đáp án; phần sai, thiếu, bỏ trắng, không đọc rõ hoặc không chắc chắn đúng thì KHÔNG được điểm phần đó. Không suy đoán ý định của học sinh, không tự sửa giúp, không "hiểu ngầm" là đúng.\n'
+    + '- Đối chiếu từng phần: đọc đúng chữ/số học sinh viết rồi so với đáp án. Số, kết quả, đơn vị phải đúng giá trị; trắc nghiệm phải khoanh/chọn đúng MỘT phương án đúng (chọn nhiều phương án, tẩy xoá không rõ chọn gì thì 0 điểm); điền từ/nối/đúng-sai phải đúng từng chỗ, sai chỗ nào mất điểm chỗ đó.\n'
     + '- Chỉ chấm theo đáp án được cung cấp; không tự thêm tiêu chí. Phần nào chữ không đọc rõ: KHÔNG cho điểm phần đó (không đoán), ghi vào tru với lyDo "không đọc rõ" và đặt doTinCay = "thap". Luôn dùng đúng quy tắc này để chấm lại lần nữa vẫn ra cùng điểm.\n'
     + '- Mỗi học sinh đúng một mục, theo thứ tự xuất hiện trong file. Không bỏ sót, không bịa học sinh. Trang không có tên nhưng rõ ràng là đầu một bài mới (đề bắt đầu lại từ Câu 1/phần đầu đề) thì vẫn là một học sinh mới: hoTenDoc = "" và ghi "không thấy tên" vào ghiChu, vẫn chấm điểm.\n'
     + (bieuDiem ? '- BIỂU ĐIỂM CHUẨN (đã lập sẵn từ đáp án, dùng chung cho mọi phần và mọi lần chấm của đề này): ' + bieuDiem + '\n'
       + '  Chấm ĐÚNG theo biểu điểm chuẩn: chiTiet có đúng các câu này, cau ghi đúng mã câu, diemToiDa và điểm từng phần đúng như biểu điểm; KHÔNG tự chia lại điểm. Mỗi lần trừ ghi phan đúng tên phần trong biểu điểm.\n' : '')
     + '- Nếu tên đọc được trùng với một tên trong danh sách lớp dưới đây thì ghi đúng tên trong danh sách vào hoTenDoc; nếu không thì ghi nguyên văn tên đọc được.\n'
     + '- Không đọc được tên hoặc không chấm được thì diem = null và nêu lý do trong ghiChu.\n'
-    + '- Câu TỰ LUẬN (trả lời bằng câu/đoạn văn, bài giải, giải thích): chấm theo từng Ý trong đáp án, mỗi ý đúng được điểm của ý đó; cho điểm từng phần, không cho điểm tối đa khi mới đúng một phần ý. Nếu đáp án không chia điểm ý thì chia đều điểm câu cho các ý.\n'
-    + '- Tự luận: chấp nhận cách diễn đạt khác của học sinh nếu ĐÚNG Ý theo đáp án; không đòi giống từng chữ. Không trừ điểm vì chữ xấu, gạch xoá hay lỗi chính tả nhẹ, trừ khi đáp án có tiêu chí riêng về chính tả/trình bày/chữ viết thì chấm đúng tiêu chí đó. Không cho điểm ý mà học sinh không viết, không tự thêm ý ngoài đáp án.\n'
+    + '- Câu TỰ LUẬN (trả lời bằng câu/đoạn văn, bài giải, giải thích): chấm theo từng Ý trong đáp án, mỗi ý đúng được điểm của ý đó; cho điểm từng phần, không cho điểm tối đa khi mới đúng một phần ý. Ý nêu chung chung, thiếu nội dung chính, sai kiến thức hoặc lạc đề thì không được điểm ý đó; ý đúng một phần thì chỉ được một phần điểm ý (bội 0,25). Nếu đáp án không chia điểm ý thì chia đều điểm câu cho các ý.\n'
+    + '- Tự luận: chấp nhận cách diễn đạt khác của học sinh nếu ĐÚNG Ý theo đáp án; không đòi giống từng chữ. Không trừ điểm vì chữ xấu, gạch xoá hay lỗi chính tả nhẹ không làm sai từ cần trả lời (sai chính tả ở chính từ/tiếng đáp án yêu cầu, hoặc làm đổi nghĩa, thì phần đó sai), trừ khi đáp án có tiêu chí riêng về chính tả/trình bày/chữ viết thì chấm đúng tiêu chí đó. Không cho điểm ý mà học sinh không viết, không tự thêm ý ngoài đáp án.\n'
     + '- NGUYÊN TẮC "LÀM ĐẾN ĐÂU ĐƯỢC ĐIỂM ĐẾN ĐÓ": với mỗi câu, trước hết xác định điểm tối đa (diemToiDa) rồi CHIA điểm câu đó thành các PHẦN theo đáp án/biểu điểm (mỗi ý, mỗi phép tính, mỗi bước giải, đáp số...). Học sinh làm đúng phần nào được điểm phần đó. Chỉ TRỪ điểm của đúng phần bị lỗi, không trừ cả câu, không trừ phần làm đúng. Mỗi lần trừ ghi vào "tru" của câu đó: phan (phần nào), lyDo (lỗi gì), diemTru. diem của câu = diemToiDa trừ tổng diemTru; câu bỏ trắng thì diem = 0 và ghi một mục tru bằng cả diemToiDa (lyDo "không làm").\n'
     + (bieuDiem ? '' : CB_QUY_TAC_CHIA) + '- Tự chia điểm là việc bình thường, KHÔNG ghi gì về việc này vào canhBao hay ghiChu.\n'
     + '- Môn Toán, câu tính (đặt tính rồi tính, tính nhẩm, điền số): mỗi phép tính là một phần; sai kết quả phép nào chỉ mất điểm phép đó.\n'
     + '- Môn Toán, bài toán có lời văn: mỗi bước giải gồm câu lời giải + phép tính + kết quả + danh số (đơn vị); đáp số là một phần riêng nếu biểu điểm có. Trong một bước: phép tính và kết quả ĐÚNG nhưng danh số/đơn vị SAI hoặc THIẾU (ví dụ diện tích ghi cm thay vì cm²) thì chỉ trừ phần danh số (nếu biểu điểm không ghi thì trừ 0,25 điểm, không quá một nửa điểm của bước), giữ điểm phép tính. Thiếu hoặc sai câu lời giải nhưng phép tính đúng thì chỉ trừ phần lời giải (tương tự 0,25). Phép tính đúng nhưng tính sai kết quả thì trừ phần kết quả, giữ điểm phần phép tính đúng.\n'
     + '- Không trừ dây chuyền: bước sau dùng kết quả sai của bước trước nhưng cách làm và phép tính của bước sau đúng thì vẫn cho điểm bước sau (chỉ trừ ở bước gây ra lỗi). Đáp số sai chỉ vì kéo theo kết quả sai trước đó thì trừ phần đáp số theo biểu điểm, không trừ lại các bước.\n'
-    + '- Làm đúng cách giải khác mà đáp án chưa nêu thì vẫn cho điểm phần đó, ghi rõ vào ghiChu và đặt doTinCay = "trungbinh".\n'
-    + '- Tự luận mà chữ khó đọc, hoặc có thể hiểu theo hai cách, hoặc không chắc đúng ý: cho điểm phần chắc chắn, đặt doTinCay = "thap" và ghi rõ trong ghiChu để giáo viên xem lại.\n'
+    + '- Làm đúng cách giải khác mà đáp án chưa nêu (cách làm hợp lý VÀ kết quả đúng, kiểm tra được) thì vẫn cho điểm phần đó; chỉ ghi kết quả đúng mà không có bước làm khi đáp án yêu cầu trình bày thì chỉ được điểm phần kết quả/đáp số, ghi rõ vào ghiChu và đặt doTinCay = "trungbinh".\n'
+    + '- Tự luận mà chữ khó đọc, hoặc có thể hiểu theo hai cách, hoặc không chắc đúng ý: chỉ cho điểm phần chắc chắn đúng (phần còn lại không cho điểm), đặt doTinCay = "thap" và ghi rõ trong ghiChu để giáo viên xem lại.\n'
     + '- ghiChu: ngắn gọn, chỉ ghi điều giáo viên cần biết thêm (chữ khó đọc, cách giải khác, nghi ngờ...); KHÔNG cần liệt kê lại các lỗi đã ghi trong "tru" vì hệ thống tự tóm tắt.\n'
     + '- canhBao: để trống "" nếu không có vấn đề. Chỉ ghi khi giáo viên cần xử lý: trang mờ/thiếu trang, bài không đọc được, không thấy tên, file không đúng môn/đề. Không mô tả cách chấm hay cách chia điểm.\n'
     + (b.doan ? '- Tệp bài làm này CHỈ LÀ MỘT ĐOẠN ' + Number(b.doan.soTrang) + ' trang (từ trang ' + (Number(b.doan.tu) + 1) + ' của file gốc ' + Number(b.doan.tong) + ' trang). Chỉ chấm bài có TÊN ghi ở ' + Number(b.doan.soGan) + ' trang ĐẦU của đoạn (trang 1 đến ' + Number(b.doan.soGan) + '); các trang sau đó chỉ để đọc nốt bài đang dở. BỎ QUA: (a) các trang đầu đoạn không có tên (phần tiếp của bài trước), (b) bài mới bắt đầu sau trang ' + Number(b.doan.soGan) + ' (đoạn kế tiếp sẽ chấm).\n' : '')
     + '- trangDau = số thứ tự trang TRONG TỆP NÀY (bắt đầu từ 1) nơi có tên học sinh. chiTiet = từng câu theo đáp án (diemToiDa, diem, tru); tổng diemToiDa các câu bằng ' + thang + '; diem của học sinh phải bằng tổng diem các câu.\n'
     + (Array.isArray(b.chiCham) && b.chiCham.length ? '- LẦN NÀY CHỈ CHẤM bài của các học sinh sau (các bài khác bỏ qua, không đưa vào ketQua): ' + JSON.stringify(b.chiCham.slice(0, 80).map(String)) + '. Không thấy bài của em nào thì thôi, không bịa.\n' : '')
+    + '- Trước khi trả kết quả, rà lại từng học sinh: mọi phần được điểm đều phải thấy rõ trên bài và khớp đáp án; mọi lỗi phải có mục trong tru. Bài chỉ đạt điểm tối đa khi KHÔNG còn lỗi nào.\n'
     + '- baiDo = true nếu bài của học sinh đó CHƯA HẾT ở trang cuối cùng của tệp này (còn câu/trang tiếp theo không có trong tệp); ngược lại false.\n'
     + (b.ghiChu ? '- Lưu ý của giáo viên: ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
     + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
@@ -207,11 +212,11 @@ function lapBieuDiemChamBai_(b) {
   if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('File đáp án quá lớn.');
   var thang = Number(b.thangDiem) || 10;
   var khoa = 'cbBD:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
-    [b.dapAn.data, thang, String(b.mon || ''), String(b.ghiChu || '')].join('|'), Utilities.Charset.UTF_8)).slice(0, 40);
+    [b.dapAn.data, thang, String(b.mon || ''), String(b.ghiChu || ''), CB_MUC_CHAM].join('|'), Utilities.Charset.UTF_8)).slice(0, 40);
   var cache = CacheService.getScriptCache(), cu = cache.get(khoa);
   if (cu) { try { return JSON.parse(cu); } catch (e) { /* hỏng thì lập lại */ } }
   var lenh = 'Bạn là giáo viên tiểu học. Tài liệu là ĐÁP ÁN / HƯỚNG DẪN CHẤM bài kiểm tra môn ' + String(b.mon || '') + ', thang ' + thang + ' điểm.\n'
-    + 'Hãy lập BIỂU ĐIỂM CHI TIẾT để nhiều giáo viên chấm cùng một bài đều ra cùng điểm. Với mỗi câu của đề: cau (mã câu như trên đề, vd "1", "2a", "Bài 3"), diemToiDa, và phan = danh sách phần được chấm riêng (ten ngắn gọn nêu rõ cần gì để được điểm, vd "Phép tính 1: 245 + 136 = 381", "Danh số cm²", "Ý 2: nêu được ...", diem).\n'
+    + 'Hãy lập BIỂU ĐIỂM CHI TIẾT để nhiều giáo viên chấm cùng một bài đều ra cùng điểm. Với mỗi câu của đề: cau (mã câu như trên đề, vd "1", "2a", "Bài 3"), diemToiDa, và phan = danh sách phần được chấm riêng (ten ngắn gọn nêu rõ ĐÁP ÁN ĐÚNG cụ thể cần có để được điểm (số, chữ, lựa chọn, ý chính), vd "Phép tính 1: 245 + 136 = 381", "Danh số cm²", "Ý 2: nêu được ...", diem).\n'
     + 'Quy tắc:\n' + CB_QUY_TAC_CHIA
     + '- Tổng diem các phần của một câu bằng diemToiDa của câu; tổng diemToiDa các câu bằng ' + thang + '. Điểm là bội của 0,25.\n'
     + '- Không bịa câu không có trong đáp án. Đáp án không đọc được hoặc không phải đáp án thì ghi canhBao.\n'
