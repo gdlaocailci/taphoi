@@ -323,7 +323,11 @@ function goiClaudeChamBai_(khoa, model, b, lenh, luocDo) {
   var r = goi(true);
   // Model (ANTHROPIC_MODEL) không hỗ trợ lược đồ JSON: gọi lại không có lược đồ, lệnh vẫn đòi đúng mẫu JSON
   if (r.ma === 400 && /output_config|json_schema|schema|format/i.test(r.j.error && r.j.error.message || '')) r = goi(false);
-  if (r.ma !== 200) throw new Error('AI (Claude) báo lỗi: ' + (r.j.error && r.j.error.message || r.ma));
+  if (r.ma !== 200) {
+    var loiC = r.j.error && r.j.error.message || String(r.ma);
+    if (/credit balance|billing|spend limit/i.test(loiC)) throw new Error('HẾT HẠN MỨC AI: tài khoản Claude đã hết tiền hoặc chạm giới hạn chi tiêu. Nạp thêm tại console.anthropic.com.');
+    throw new Error('AI (Claude) báo lỗi: ' + loiC);
+  }
   if (r.j.stop_reason === 'refusal') throw new Error('AI (Claude) từ chối chấm phần này, hãy thử lại.');
   if (r.j.stop_reason === 'max_tokens') throw new Error(CB_LOI_CAT);
   return (r.j.content || []).map(function (c) { return c.type === 'text' ? c.text || '' : ''; }).join('');
@@ -350,6 +354,14 @@ function goiGeminiChamBai_(khoa, model, b, lenh) {
     var khongCo = res.getResponseCode() === 404 || /no longer available|not found|deprecated/i.test(loi);
     if (khongCo && model !== CB_GEMINI_MAC_DINH && model !== CB_GEMINI_DU_PHONG) return goiGeminiChamBai_(khoa, CB_GEMINI_MAC_DINH, b, lenh);
     if (khongCo && model === CB_GEMINI_MAC_DINH) return goiGeminiChamBai_(khoa, CB_GEMINI_DU_PHONG, b, lenh);
+    // Hết hạn mức (khoá miễn phí 20 lượt/ngày, hoặc hết tiền): báo rõ bằng tiếng Việt, web dừng ngay, không thử lại
+    if (res.getResponseCode() === 429 || /quota|RESOURCE_EXHAUSTED|exceeded/i.test(loi)) {
+      var cho = /retry in ([\d.]+h)?([\d.]+m)?/i.exec(loi), gio = '';
+      if (cho) gio = ' Thử lại sau khoảng ' + [cho[1] ? parseInt(cho[1], 10) + ' giờ' : '', cho[2] ? parseInt(cho[2], 10) + ' phút' : ''].filter(Boolean).join(' ') + '.';
+      var mien = /free.?tier/i.test(loi);
+      throw new Error('HẾT HẠN MỨC AI: khoá Gemini ' + (mien ? 'miễn phí đã dùng hết số lượt trong ngày (Free Tier 20 lượt/ngày)' : 'đã hết hạn mức') + ' cho model ' + model + '.' + gio
+        + ' Muốn chấm tiếp ngay: dùng khoá Gemini trả phí hoặc thêm ANTHROPIC_API_KEY.');
+    }
     throw new Error('AI (Gemini) báo lỗi: ' + loi);
   }
   var ung = j.candidates && j.candidates[0];
