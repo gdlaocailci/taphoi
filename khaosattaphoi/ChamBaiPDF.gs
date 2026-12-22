@@ -15,14 +15,24 @@
  */
 
 var CHAM_BAI_TOI_DA_BYTE = 12 * 1024 * 1024; // sau khi giải mã base64
-// Model Gemini mặc định. gemini-2.5-flash đã ngừng cấp cho tài khoản mới (12/2026), Google khuyên dùng gemini-3.5-flash-lite.
-var CB_GEMINI_MAC_DINH = 'gemini-3.5-flash-lite';
+// Model Gemini mặc định. gemini-2.5-flash đã ngừng cấp cho tài khoản mới (12/2026). Dùng bản Flash (không Lite) vì cần đọc chữ viết tay.
+var CB_GEMINI_MAC_DINH = 'gemini-3.5-flash';
+// Model dự phòng khi tài khoản chưa dùng được gemini-3.5-flash (bản Lite đọc chữ viết tay kém hơn, chỉ dùng khi bắt buộc).
+var CB_GEMINI_DU_PHONG = 'gemini-3.5-flash-lite';
 // Hạt giống cố định cho Gemini: cùng đầu vào thì kết quả ổn định hơn (Gemini 3 không nên hạ temperature).
 var CB_GEMINI_SEED = 2018;
 // Biểu điểm chuẩn lập từ đáp án được giữ trong bộ nhớ đệm 6 giờ (giới hạn của CacheService), web giữ thêm ở máy.
 var CB_BIEU_DIEM_GIAY = 21600;
 // Mức chấm: đổi khi đổi quy tắc chấm để biểu điểm cũ trong bộ nhớ đệm không còn được dùng.
-var CB_MUC_CHAM = 'nghiem-1';
+var CB_MUC_CHAM = 'chinh-xac-2';
+// Số token tối đa AI được trả lời một đoạn. Sonnet 5.x tự "suy nghĩ" và phần suy nghĩ cũng tính vào đây,
+// 16000 như trước dễ bị cắt dở khi đoạn có nhiều bài -> mất cả đoạn. Bị cắt thì web tự chia đôi đoạn chấm lại.
+var CB_TOI_DA_TOKEN = 32000;
+// Trừ điểm tẩy xoá (thang 10, quy đổi theo thang của đề, làm tròn 0,25). Mức do MÁY tính từ số chỗ AI đếm:
+//   mức 0: không có hoặc 1–2 chỗ sửa gọn, rõ -> 0 · mức 1: 3–5 chỗ tẩy xoá/viết đè -> 0,25 · mức 2: từ 6 chỗ hoặc bài bẩn, khó đọc -> 0,5
+var CB_TRU_TAY_XOA = [0, 0.25, 0.5];
+// Thông báo khi câu trả lời của AI bị cắt dở. Web nhận ra cụm "bị cắt dở" để tự chia đôi đoạn rồi chấm lại.
+var CB_LOI_CAT = 'AI trả lời bị cắt dở (đoạn có nhiều bài), hệ thống sẽ chia nhỏ đoạn để chấm lại.';
 
 /* Quy tắc chia điểm dùng chung cho bước lập biểu điểm và bước chấm (giữ giống hệt nhau để kết quả ổn định). */
 var CB_QUY_TAC_CHIA =
@@ -41,7 +51,8 @@ var CB_LUOC_DO_CHAM = cbDoiTuong_({
       cau: { type: 'string' }, diemToiDa: { type: 'number' }, diem: { type: 'number' },
       tru: { type: 'array', items: cbDoiTuong_({ phan: { type: 'string' }, lyDo: { type: 'string' }, diemTru: { type: 'number' } }) }
     }) },
-    doTinCay: { type: 'string', enum: ['cao', 'trungbinh', 'thap'] }, baiDo: { type: 'boolean' }, ghiChu: { type: 'string' }
+    doTinCay: { type: 'string', enum: ['cao', 'trungbinh', 'thap'] }, baiDo: { type: 'boolean' }, ghiChu: { type: 'string' },
+    tayXoa: cbDoiTuong_({ soCho: { type: 'integer' }, khoDoc: { type: 'boolean' } })
   }) },
   canhBao: { type: 'string' }
 });
@@ -111,34 +122,37 @@ function chamBaiPDF(b) {
     + 'Tài liệu thứ nhất là ĐÁP ÁN / HƯỚNG DẪN CHẤM. Tài liệu thứ hai là BÀI LÀM của cả lớp: mỗi học sinh vài trang, được chụp hoặc scan lần lượt, tên học sinh ghi trên đầu bài.\n'
     + 'Với MỖI học sinh: đọc tên ghi trên bài, chấm từng câu đúng theo đáp án, cộng điểm trên thang ' + thang + ' điểm (nếu đáp án có điểm từng câu thì dùng điểm đó, nếu không thì chia đều).\n'
     + 'Quy tắc bắt buộc:\n'
-    + '- MỨC CHẤM: chấm KHÁCH QUAN, ĐÚNG MỨC như giáo viên chấm thật; không nương tay, không cố cho học sinh điểm cao, cũng không khắt khe quá đáp án. Mỗi phần chỉ được điểm khi trên bài CÓ VIẾT và KHỚP đáp án; phần sai, thiếu, bỏ trắng, không đọc rõ hoặc không chắc chắn đúng thì KHÔNG được điểm phần đó. Không suy đoán ý định của học sinh, không tự sửa giúp, không "hiểu ngầm" là đúng.\n'
-    + '- Đối chiếu từng phần: đọc đúng chữ/số học sinh viết rồi so với đáp án. Số, kết quả, đơn vị phải đúng giá trị; trắc nghiệm phải khoanh/chọn đúng MỘT phương án đúng (chọn nhiều phương án, tẩy xoá không rõ chọn gì thì 0 điểm); điền từ/nối/đúng-sai phải đúng từng chỗ, sai chỗ nào mất điểm chỗ đó.\n'
-    + '- Chỉ chấm theo đáp án được cung cấp; không tự thêm tiêu chí. Phần nào chữ không đọc rõ: KHÔNG cho điểm phần đó (không đoán), ghi vào tru với lyDo "không đọc rõ" và đặt doTinCay = "thap". Luôn dùng đúng quy tắc này để chấm lại lần nữa vẫn ra cùng điểm.\n'
+    + '- MỨC CHẤM: chấm KHÁCH QUAN, ĐÚNG ĐÁP ÁN như giáo viên chấm thật: không nương tay, cũng không khắt khe hơn đáp án. Phần nào học sinh viết ĐÚNG đáp án thì được đủ điểm phần đó; phần sai, thiếu, bỏ trắng thì không được điểm phần đó. Không tự sửa giúp, không "hiểu ngầm" điều học sinh không viết.\n'
+    + '- ĐỌC BÀI: bài là chữ viết tay của học sinh tiểu học (nét chữ, chữ số còn non, viết hơi lệch dòng). Đọc kỹ và đọc theo cách hợp lý nhất; đọc được thì chấm theo nội dung đó, KHÔNG trừ điểm vì chữ xấu. Chỉ coi là "không đọc được" khi thật sự không nhận ra: khi đó phần đó không được điểm, ghi tru với lyDo "không đọc được", đặt doTinCay = "thap" để giáo viên xem lại.\n'
+    + '- Đối chiếu từng phần: đọc đúng chữ/số học sinh viết rồi so với ĐÁP ÁN ĐÚNG ở Tài liệu 1. Số, kết quả, đơn vị phải đúng giá trị; trắc nghiệm phải khoanh/chọn đúng MỘT phương án đúng (chọn nhiều phương án, hoặc tẩy xoá mà không xác định được phương án cuối cùng thì phần đó 0 điểm); điền từ/nối/đúng-sai chấm từng chỗ, sai chỗ nào mất điểm chỗ đó.\n'
+    + '- TẨY XOÁ: chỗ học sinh đã gạch/tẩy rồi viết lại mà đọc rõ đáp án cuối cùng thì chấm theo đáp án cuối cùng như bình thường (KHÔNG tự trừ điểm trong chiTiet). Việc trừ điểm tẩy xoá do hệ thống tự tính: chỉ cần đếm và ghi vào tayXoa: soCho = số chỗ tẩy, xoá, gạch, viết đè trên cả bài (0 nếu sạch); khoDoc = true nếu bài bẩn, tẩy xoá nhiều làm khó đọc, ngược lại false.\n'
+    + '- Chỉ chấm theo đáp án được cung cấp; không tự thêm tiêu chí. Luôn dùng đúng các quy tắc này để chấm lại lần nữa vẫn ra cùng điểm.\n'
     + '- Mỗi học sinh đúng một mục, theo thứ tự xuất hiện trong file. Không bỏ sót, không bịa học sinh. Trang không có tên nhưng rõ ràng là đầu một bài mới (đề bắt đầu lại từ Câu 1/phần đầu đề) thì vẫn là một học sinh mới: hoTenDoc = "" và ghi "không thấy tên" vào ghiChu, vẫn chấm điểm.\n'
     + (bieuDiem ? '- BIỂU ĐIỂM CHUẨN (đã lập sẵn từ đáp án, dùng chung cho mọi phần và mọi lần chấm của đề này): ' + bieuDiem + '\n'
-      + '  Chấm ĐÚNG theo biểu điểm chuẩn: chiTiet có đúng các câu này, cau ghi đúng mã câu, diemToiDa và điểm từng phần đúng như biểu điểm; KHÔNG tự chia lại điểm. Mỗi lần trừ ghi phan đúng tên phần trong biểu điểm.\n' : '')
+      + '  Chấm ĐÚNG theo biểu điểm chuẩn: chiTiet có đúng các câu này, cau ghi đúng mã câu, diemToiDa và điểm từng phần đúng như biểu điểm; KHÔNG tự chia lại điểm. Mỗi lần trừ ghi phan đúng tên phần trong biểu điểm, diemTru không vượt điểm của phần đó.\n'
+      + '  Biểu điểm chuẩn chỉ dùng để CHIA ĐIỂM. Đáp án đúng luôn lấy từ Tài liệu 1; nếu nội dung ghi trong biểu điểm khác Tài liệu 1 thì theo Tài liệu 1.\n' : '')
     + '- Nếu tên đọc được trùng với một tên trong danh sách lớp dưới đây thì ghi đúng tên trong danh sách vào hoTenDoc; nếu không thì ghi nguyên văn tên đọc được.\n'
     + '- Không đọc được tên hoặc không chấm được thì diem = null và nêu lý do trong ghiChu.\n'
     + '- Câu TỰ LUẬN (trả lời bằng câu/đoạn văn, bài giải, giải thích): chấm theo từng Ý trong đáp án, mỗi ý đúng được điểm của ý đó; cho điểm từng phần, không cho điểm tối đa khi mới đúng một phần ý. Ý nêu chung chung, thiếu nội dung chính, sai kiến thức hoặc lạc đề thì không được điểm ý đó; ý đúng một phần thì chỉ được một phần điểm ý (bội 0,25). Nếu đáp án không chia điểm ý thì chia đều điểm câu cho các ý.\n'
-    + '- Tự luận: chấp nhận cách diễn đạt khác của học sinh nếu ĐÚNG Ý theo đáp án; không đòi giống từng chữ. Không trừ điểm vì chữ xấu, gạch xoá hay lỗi chính tả nhẹ không làm sai từ cần trả lời (sai chính tả ở chính từ/tiếng đáp án yêu cầu, hoặc làm đổi nghĩa, thì phần đó sai), trừ khi đáp án có tiêu chí riêng về chính tả/trình bày/chữ viết thì chấm đúng tiêu chí đó. Không cho điểm ý mà học sinh không viết, không tự thêm ý ngoài đáp án.\n'
+    + '- Tự luận: chấp nhận cách diễn đạt khác của học sinh nếu ĐÚNG Ý theo đáp án; không đòi giống từng chữ. Trong chiTiet không trừ điểm vì chữ xấu, gạch xoá (đã tính riêng ở tayXoa) hay lỗi chính tả nhẹ không làm sai từ cần trả lời (sai chính tả ở chính từ/tiếng đáp án yêu cầu, hoặc làm đổi nghĩa, thì phần đó sai), trừ khi đáp án có tiêu chí riêng về chính tả/trình bày/chữ viết thì chấm đúng tiêu chí đó. Không cho điểm ý mà học sinh không viết, không tự thêm ý ngoài đáp án.\n'
     + '- NGUYÊN TẮC "LÀM ĐẾN ĐÂU ĐƯỢC ĐIỂM ĐẾN ĐÓ": với mỗi câu, trước hết xác định điểm tối đa (diemToiDa) rồi CHIA điểm câu đó thành các PHẦN theo đáp án/biểu điểm (mỗi ý, mỗi phép tính, mỗi bước giải, đáp số...). Học sinh làm đúng phần nào được điểm phần đó. Chỉ TRỪ điểm của đúng phần bị lỗi, không trừ cả câu, không trừ phần làm đúng. Mỗi lần trừ ghi vào "tru" của câu đó: phan (phần nào), lyDo (lỗi gì), diemTru. diem của câu = diemToiDa trừ tổng diemTru; câu bỏ trắng thì diem = 0 và ghi một mục tru bằng cả diemToiDa (lyDo "không làm").\n'
     + (bieuDiem ? '' : CB_QUY_TAC_CHIA) + '- Tự chia điểm là việc bình thường, KHÔNG ghi gì về việc này vào canhBao hay ghiChu.\n'
     + '- Môn Toán, câu tính (đặt tính rồi tính, tính nhẩm, điền số): mỗi phép tính là một phần; sai kết quả phép nào chỉ mất điểm phép đó.\n'
     + '- Môn Toán, bài toán có lời văn: mỗi bước giải gồm câu lời giải + phép tính + kết quả + danh số (đơn vị); đáp số là một phần riêng nếu biểu điểm có. Trong một bước: phép tính và kết quả ĐÚNG nhưng danh số/đơn vị SAI hoặc THIẾU (ví dụ diện tích ghi cm thay vì cm²) thì chỉ trừ phần danh số (nếu biểu điểm không ghi thì trừ 0,25 điểm, không quá một nửa điểm của bước), giữ điểm phép tính. Thiếu hoặc sai câu lời giải nhưng phép tính đúng thì chỉ trừ phần lời giải (tương tự 0,25). Phép tính đúng nhưng tính sai kết quả thì trừ phần kết quả, giữ điểm phần phép tính đúng.\n'
     + '- Không trừ dây chuyền: bước sau dùng kết quả sai của bước trước nhưng cách làm và phép tính của bước sau đúng thì vẫn cho điểm bước sau (chỉ trừ ở bước gây ra lỗi). Đáp số sai chỉ vì kéo theo kết quả sai trước đó thì trừ phần đáp số theo biểu điểm, không trừ lại các bước.\n'
     + '- Làm đúng cách giải khác mà đáp án chưa nêu (cách làm hợp lý VÀ kết quả đúng, kiểm tra được) thì vẫn cho điểm phần đó; chỉ ghi kết quả đúng mà không có bước làm khi đáp án yêu cầu trình bày thì chỉ được điểm phần kết quả/đáp số, ghi rõ vào ghiChu và đặt doTinCay = "trungbinh".\n'
-    + '- Tự luận mà chữ khó đọc, hoặc có thể hiểu theo hai cách, hoặc không chắc đúng ý: chỉ cho điểm phần chắc chắn đúng (phần còn lại không cho điểm), đặt doTinCay = "thap" và ghi rõ trong ghiChu để giáo viên xem lại.\n'
+    + '- Tự luận có thể hiểu theo hai cách hoặc không chắc đúng ý: cho điểm theo cách hiểu hợp lý nhất với những gì học sinh viết, đặt doTinCay = "thap" và ghi rõ câu đó trong ghiChu để giáo viên xem lại.\n'
     + '- ghiChu: ngắn gọn, chỉ ghi điều giáo viên cần biết thêm (chữ khó đọc, cách giải khác, nghi ngờ...); KHÔNG cần liệt kê lại các lỗi đã ghi trong "tru" vì hệ thống tự tóm tắt.\n'
     + '- canhBao: để trống "" nếu không có vấn đề. Chỉ ghi khi giáo viên cần xử lý: trang mờ/thiếu trang, bài không đọc được, không thấy tên, file không đúng môn/đề. Không mô tả cách chấm hay cách chia điểm.\n'
     + (b.doan ? '- Tệp bài làm này CHỈ LÀ MỘT ĐOẠN ' + Number(b.doan.soTrang) + ' trang (từ trang ' + (Number(b.doan.tu) + 1) + ' của file gốc ' + Number(b.doan.tong) + ' trang). Chỉ chấm bài có TÊN ghi ở ' + Number(b.doan.soGan) + ' trang ĐẦU của đoạn (trang 1 đến ' + Number(b.doan.soGan) + '); các trang sau đó chỉ để đọc nốt bài đang dở. BỎ QUA: (a) các trang đầu đoạn không có tên (phần tiếp của bài trước), (b) bài mới bắt đầu sau trang ' + Number(b.doan.soGan) + ' (đoạn kế tiếp sẽ chấm).\n' : '')
     + '- trangDau = số thứ tự trang TRONG TỆP NÀY (bắt đầu từ 1) nơi có tên học sinh. chiTiet = từng câu theo đáp án (diemToiDa, diem, tru); tổng diemToiDa các câu bằng ' + thang + '; diem của học sinh phải bằng tổng diem các câu.\n'
     + (Array.isArray(b.chiCham) && b.chiCham.length ? '- LẦN NÀY CHỈ CHẤM bài của các học sinh sau (các bài khác bỏ qua, không đưa vào ketQua): ' + JSON.stringify(b.chiCham.slice(0, 80).map(String)) + '. Không thấy bài của em nào thì thôi, không bịa.\n' : '')
-    + '- Trước khi trả kết quả, rà lại từng học sinh: mọi phần được điểm đều phải thấy rõ trên bài và khớp đáp án; mọi lỗi phải có mục trong tru. Bài chỉ đạt điểm tối đa khi KHÔNG còn lỗi nào.\n'
+    + '- Trước khi trả kết quả, rà lại từng học sinh: mọi phần được điểm đều khớp đáp án; mọi phần mất điểm phải có đúng MỘT mục trong tru (không trừ hai lần cùng một lỗi); diem của câu = diemToiDa − tổng diemTru. Đếm lại số bài: mỗi bài có tên (hoặc đầu bài mới) trong phần được chấm phải có một mục trong ketQua.\n'
     + '- baiDo = true nếu bài của học sinh đó CHƯA HẾT ở trang cuối cùng của tệp này (còn câu/trang tiếp theo không có trong tệp); ngược lại false.\n'
     + (b.ghiChu ? '- Lưu ý của giáo viên: ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
     + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
     + 'Chỉ trả về MỘT đối tượng JSON, không kèm chữ nào khác, theo mẫu:\n'
-    + '{"ketQua":[{"hoTenDoc":"","trangDau":1,"diem":0,"chiTiet":[{"cau":"1","diemToiDa":0,"diem":0,"tru":[{"phan":"","lyDo":"","diemTru":0}]}],"doTinCay":"cao|trungbinh|thap","baiDo":false,"ghiChu":""}],"canhBao":""}';
+    + '{"ketQua":[{"hoTenDoc":"","trangDau":1,"diem":0,"chiTiet":[{"cau":"1","diemToiDa":0,"diem":0,"tru":[{"phan":"","lyDo":"","diemTru":0}]}],"doTinCay":"cao|trungbinh|thap","baiDo":false,"ghiChu":"","tayXoa":{"soCho":0,"khoDoc":false}}],"canhBao":""}';
 
   var goi = goiAIChamBai_(b, lenh, CB_LUOC_DO_CHAM);
   var j = tachJsonChamBai_(goi.chu);
@@ -165,12 +179,17 @@ function chamBaiPDF(b) {
       d = Math.round(tong * 10) / 10;
       if (tin === 'cao') tin = 'trungbinh';
     }
+    // Trừ tẩy xoá theo mức cố định (máy tính, không để AI tự trừ), ghi rõ vào ghi chú
+    var tx = tayXoaChamBai_(x.tayXoa, thang, b.truTayXoa !== false);
+    if (tx.ghi) ghi = tx.ghi + (ghi ? ' ' + ghi : '');
+    if (d !== null && tx.tru) d = Math.round((d - tx.tru) * 100) / 100;
     return {
       hoTenDoc: String(x.hoTenDoc || '').slice(0, 100), trangDau: Number(x.trangDau) || null,
       diem: d === null ? null : Math.min(thang, Math.max(0, d)),
       doTinCay: tin, ghiChu: ghi.slice(0, 1000), baiDo: x.baiDo === true || x.baiDo === 'true',
       // Điểm từng câu: web hiện trong tệp Excel đối chiếu (máy chủ cũ không trả thì web để trống cột này)
-      chiTiet: ct.slice(0, 60).map(function (c) { return { cau: c.cau, diem: c.diem }; })
+      chiTiet: ct.slice(0, 60).map(function (c) { return { cau: c.cau, diem: c.diem }; }),
+      tayXoa: { soCho: tx.soCho, muc: tx.muc, tru: tx.tru }
     };
   });
   if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
@@ -202,7 +221,10 @@ function chuoiBieuDiem_(bd) {
     return { cau: String(c && c.cau || '').slice(0, 20), diemToiDa: Number(c && c.diemToiDa) || 0,
       phan: (Array.isArray(c && c.phan) ? c.phan : []).slice(0, 20).map(function (p) { return { ten: String(p && p.ten || '').slice(0, 80), diem: Number(p && p.diem) || 0 }; }) };
   });
-  return JSON.stringify(gon).slice(0, 12000);
+  var s = JSON.stringify(gon);
+  // Quá dài thì rút gọn tên phần (không cắt ngang chuỗi JSON làm AI đọc sai biểu điểm)
+  if (s.length > 12000) { gon.forEach(function (c) { c.phan.forEach(function (p) { p.ten = p.ten.slice(0, 30); }); }); s = JSON.stringify(gon); }
+  return s;
 }
 
 /** Bước 1 của một lượt chấm: lập BIỂU ĐIỂM CHUẨN từ đáp án một lần, mọi phần (và mọi lần chấm lại) dùng chung.
@@ -238,6 +260,17 @@ function lapBieuDiemChamBai_(b) {
   var kq = { bieuDiem: bd, tong: tong, canhBao: canhBao, ai: goi.ai };
   if (bd.length) try { cache.put(khoa, JSON.stringify(kq), CB_BIEU_DIEM_GIAY); } catch (e) { /* quá cỡ bộ nhớ đệm thì thôi */ }
   return kq;
+}
+
+/** Mức tẩy xoá -> điểm trừ (CB_TRU_TAY_XOA, thang 10, quy đổi theo thang đề, làm tròn 0,25).
+ *  Mức tính từ số chỗ AI đếm: 0–2 chỗ: mức 0; 3–5 chỗ: mức 1; từ 6 chỗ hoặc bài bẩn khó đọc: mức 2. */
+function tayXoaChamBai_(t, thang, coTru) {
+  t = t || {};
+  var soCho = Math.max(0, Math.round(Number(t.soCho) || 0)), khoDoc = t.khoDoc === true || t.khoDoc === 'true';
+  var muc = (khoDoc || soCho >= 6) ? 2 : (soCho >= 3 ? 1 : 0);
+  var tru = coTru ? Math.round(CB_TRU_TAY_XOA[muc] * (Number(thang) || 10) / 10 * 4) / 4 : 0;
+  var ghi = muc ? 'Tẩy xoá mức ' + muc + ' (' + soCho + ' chỗ' + (khoDoc ? ', khó đọc' : '') + ')' + (tru ? ': −' + soVN_(tru) + ' điểm.' : ', không trừ.') : '';
+  return { soCho: soCho, muc: muc, tru: tru, ghi: ghi };
 }
 
 /** Số kiểu Việt Nam: 0.25 -> "0,25". */
@@ -277,7 +310,7 @@ function goiClaudeChamBai_(khoa, model, b, lenh, luocDo) {
   if (b.baiLam) noiDung.push({ type: 'text', text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, khoiTaiLieuClaude_(b.baiLam));
   noiDung.push({ type: 'text', text: lenh });
   function goi(coLuocDo) {
-    var than = { model: model, max_tokens: 16000, messages: [{ role: 'user', content: noiDung }] };
+    var than = { model: model, max_tokens: CB_TOI_DA_TOKEN, messages: [{ role: 'user', content: noiDung }] };
     if (coLuocDo && luocDo) than.output_config = { format: { type: 'json_schema', schema: luocDo } };
     var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -292,6 +325,7 @@ function goiClaudeChamBai_(khoa, model, b, lenh, luocDo) {
   if (r.ma === 400 && /output_config|json_schema|schema|format/i.test(r.j.error && r.j.error.message || '')) r = goi(false);
   if (r.ma !== 200) throw new Error('AI (Claude) báo lỗi: ' + (r.j.error && r.j.error.message || r.ma));
   if (r.j.stop_reason === 'refusal') throw new Error('AI (Claude) từ chối chấm phần này, hãy thử lại.');
+  if (r.j.stop_reason === 'max_tokens') throw new Error(CB_LOI_CAT);
   return (r.j.content || []).map(function (c) { return c.type === 'text' ? c.text || '' : ''; }).join('');
 }
 
@@ -299,7 +333,7 @@ function goiGeminiChamBai_(khoa, model, b, lenh) {
   model = String(model).replace(/^models\//, '').trim();
   function phan(f) { return { inline_data: { mime_type: f.mime || 'application/pdf', data: f.data } }; }
   // Gemini 3.x: Google khuyên bỏ temperature (để mặc định); model cũ 1.x/2.x giữ temperature 0 như trước
-  var cauHinh = { responseMimeType: 'application/json', seed: CB_GEMINI_SEED };
+  var cauHinh = { responseMimeType: 'application/json', seed: CB_GEMINI_SEED, maxOutputTokens: CB_TOI_DA_TOKEN * 2 };
   if (/^gemini-[12]\./.test(model)) cauHinh.temperature = 0;
   var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -313,13 +347,14 @@ function goiGeminiChamBai_(khoa, model, b, lenh) {
   if (res.getResponseCode() !== 200) {
     var loi = (j.error && j.error.message) || String(res.getResponseCode());
     // GEMINI_MODEL trong Thuộc tính tập lệnh còn ghi model đã ngừng (vd gemini-2.5-flash): tự thử lại một lần bằng model mặc định
-    if (model !== CB_GEMINI_MAC_DINH && (res.getResponseCode() === 404 || /no longer available|not found|deprecated/i.test(loi))) {
-      return goiGeminiChamBai_(khoa, CB_GEMINI_MAC_DINH, b, lenh);
-    }
+    var khongCo = res.getResponseCode() === 404 || /no longer available|not found|deprecated/i.test(loi);
+    if (khongCo && model !== CB_GEMINI_MAC_DINH && model !== CB_GEMINI_DU_PHONG) return goiGeminiChamBai_(khoa, CB_GEMINI_MAC_DINH, b, lenh);
+    if (khongCo && model === CB_GEMINI_MAC_DINH) return goiGeminiChamBai_(khoa, CB_GEMINI_DU_PHONG, b, lenh);
     throw new Error('AI (Gemini) báo lỗi: ' + loi);
   }
   var ung = j.candidates && j.candidates[0];
   if (!ung || !ung.content) throw new Error('AI (Gemini) không trả lời' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : '') + ', hãy thử lại.');
+  if (ung.finishReason === 'MAX_TOKENS') throw new Error(CB_LOI_CAT);
   // Bỏ các phần "suy nghĩ" (thought) nếu có, chỉ lấy câu trả lời
   return (ung.content.parts || []).filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join('');
 }
@@ -327,5 +362,5 @@ function goiGeminiChamBai_(khoa, model, b, lenh) {
 function tachJsonChamBai_(s) {
   var t = String(s || '').replace(/```json|```/g, ''), a = t.indexOf('{'), z = t.lastIndexOf('}');
   if (a < 0 || z < a) throw new Error('AI trả lời không đúng định dạng, hãy thử lại.');
-  try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { throw new Error('AI trả lời bị cắt dở (bài quá nhiều), hãy tách file bài làm làm hai phần.'); }
+  try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { throw new Error(CB_LOI_CAT); }
 }
