@@ -263,7 +263,7 @@ YÊU CẦU BẮT BUỘC:
 4. TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON PHẲNG với các khóa sau:
 {
   "ngay": "Thời gian tổ chức sự kiện của VĂN BẢN CHÍNH, LUÔN LUÔN dạng dd/MM/yyyy đến dd/MM/yyyy (ngày bắt đầu đến ngày kết thúc). Nếu chỉ diễn ra trong 01 ngày thì hai ngày giống nhau, ví dụ 09/11/2026 đến 09/11/2026. Nếu kéo dài nhiều ngày (tập huấn, hội nghị...), ví dụ 08/12/2026 đến 12/12/2026.",
-  "gio": "Giờ bắt đầu, BẮT BUỘC dạng HH:mm theo 24 giờ (ví dụ 07:30). Nếu trong ngày có nhiều khung giờ (vd sáng và chiều) thì liệt kê giờ bắt đầu của từng khung, cách nhau bởi dấu phẩy (ví dụ 07:30, 14:00). Nếu văn bản có giờ cụ thể thì giữ đúng giờ đó. Nếu văn bản KHÔNG ghi giờ cụ thể nhưng có ghi buổi sáng thì điền 07:00; nếu ghi buổi chiều thì điền 13:30. Nếu không ghi cả giờ lẫn buổi thì để chuỗi rỗng.",
+  "gio": "Giờ, dạng HH:mm theo 24 giờ (ví dụ 07:30), hoặc khoảng \"HH:mm đến HH:mm\" khi áp quy tắc mặc định bên dưới. Nếu trong ngày có nhiều khung giờ (vd sáng và chiều) thì liệt kê giờ bắt đầu của từng khung, cách nhau bởi dấu phẩy (ví dụ 07:30, 14:00). Nếu văn bản có giờ cụ thể thì giữ đúng giờ đó. Nếu văn bản KHÔNG ghi giờ cụ thể nhưng có ghi buổi sáng thì điền "07:30 đến 11:30"; nếu ghi buổi chiều thì điền "13:30 đến 17:30"; nếu chỉ ghi ngày mà không ghi giờ lẫn buổi (cả ngày) thì điền "07:30 đến 17:00". Nếu có cả buổi sáng và buổi chiều thì ghi hai khung cách nhau dấu phẩy, ví dụ "07:30 đến 11:30, 13:30 đến 17:30".",
   "noidung": "Nội dung sự kiện hoặc phần trích yếu của VĂN BẢN CHÍNH.",
   "chutri": "Cơ quan/người chủ trì VĂN BẢN CHÍNH.",
   "diadiem": "Địa điểm tổ chức.",
