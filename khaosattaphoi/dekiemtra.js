@@ -82,7 +82,7 @@ function formDe(x) {
   const opt = (ds, chon, nhan = v => v) => ds.map(v => `<option value="${esc(v)}" ${v === chon ? 'selected' : ''}>${esc(nhan(v))}</option>`).join('');
   const mon = [...new Set((state.dm?.mon || []).concat(DE_MON_GOI_Y))];
   return `<form class="de-form ${sua ? 'sua' : 'q-card'}" id="${sua ? 'deFormSua' : 'deForm'}" data-ma="${esc(x.ma || '')}">
-    ${sua ? `<h3>Sửa đề ${esc(x.mon)} – ${esc(khoiTen(x.khoi))}</h3>` : '<header><h3>➕ Thêm đề kiểm tra</h3><p class="muted">Đề và đáp án lưu trong thư mục ĐỀ THI trên Google Drive, không chia sẻ công khai. Tệp PDF hoặc Word, tối đa ' + DE_TOI_DA_MB + ' MB.</p></header>'}
+    ${sua ? `<h3>Sửa đề ${esc(x.mon)} – ${esc(khoiTen(x.khoi))}</h3>` : '<header><h3>➕ Thêm đề kiểm tra</h3><p class="muted">Đề và đáp án lưu trong thư mục ĐỀ THI trên Google Drive, không chia sẻ công khai. Tệp PDF, Word hoặc tệp nén (.zip, .rar), tối đa ' + DE_TOI_DA_MB + ' MB.</p></header>'}
     <div class="de-fields">
      <div class="de-hang">
       <label class="field"><span>Năm học</span><select name="namHoc">${opt(state.dm?.namHoc || [x.namHoc], x.namHoc)}</select></label>
@@ -96,9 +96,9 @@ function formDe(x) {
       <label class="field"><span>Đợt kiểm tra</span><select name="dot">${opt(d.dot, x.dot)}</select></label>
       <label class="field"><span>Hình thức tải đề</span><select name="cheDo">${opt(Object.keys(TEN_CHE_DO), x.cheDo || d.cheDoMacDinh || 'chidinh', v => TEN_CHE_DO[v])}</select></label>
       <label class="field grow"><span>Ghi chú</span><input name="ghiChu" maxlength="300" value="${esc(x.ghiChu || '')}" placeholder="Ví dụ: Đề chẵn"></label>
-      <label class="field grow"><span>Tệp đề${sua ? ' (chọn nếu muốn thay)' : ''}</span><input type="file" name="de" accept=".pdf,.doc,.docx" ${sua ? '' : 'required'}>
+      <label class="field grow"><span>Tệp đề${sua ? ' (chọn nếu muốn thay)' : ''}</span><input type="file" name="de" accept=".pdf,.doc,.docx,.zip,.rar" ${sua ? '' : 'required'}>
         ${sua && x.tenDe ? `<small class="muted">Đang có: ${esc(x.tenDe)}</small>` : ''}</label>
-      <label class="field grow"><span>Tệp đáp án (không bắt buộc)</span><input type="file" name="dapAn" accept=".pdf,.doc,.docx">
+      <label class="field grow"><span>Tệp đáp án (không bắt buộc)</span><input type="file" name="dapAn" accept=".pdf,.doc,.docx,.zip,.rar">
         ${sua && x.tenDapAn ? `<small class="muted">Đang có: ${esc(x.tenDapAn)} · <label class="de-chk"><input type="checkbox" name="xoaDapAn"> Bỏ đáp án</label></small>` : ''}</label>
       <div class="field"><span>Giờ mở đáp án</span>${chonGio('gioMoDA', sua && x.coDapAn ? x.gioMoDapAn : '', false)}</div>
     </div>
@@ -145,7 +145,7 @@ function ganSuKienDe() {
 function docTep(inp, loai) {
   const f = inp && inp.files[0];
   if (!f) return Promise.resolve(null);
-  if (!/\.(pdf|docx?)$/i.test(f.name)) return Promise.reject(new Error(`Tệp ${loai} phải là PDF hoặc Word (.pdf, .doc, .docx).`));
+  if (!/\.(pdf|docx?|zip|rar)$/i.test(f.name)) return Promise.reject(new Error(`Tệp ${loai} phải là PDF, Word hoặc tệp nén (.pdf, .doc, .docx, .zip, .rar).`));
   if (f.size > DE_TOI_DA_MB * 1024 * 1024) return Promise.reject(new Error(`Tệp ${loai} vượt quá ${DE_TOI_DA_MB} MB.`));
   return new Promise((ok, loi) => {
     const r = new FileReader();
