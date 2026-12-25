@@ -7,7 +7,7 @@
  * - Đăng nhập một lần (SSO): nếu đã đăng nhập ở trang chủ taphoi (sso-client.js lưu
  *   token ở localStorage 'HT_SSO_TOKEN'), web dùng luôn token đó, máy chủ vẫn xác minh.
  * ===================================================================== */
-const AUTH = { bat: false, clientId: '', token: '', exp: 0, email: '', ten: '', vaiTro: '', suaLanCu: false };
+const AUTH = { bat: false, clientId: '', token: '', exp: 0, email: '', ten: '', vaiTro: '', suaLanCu: false, luuLich: false };
 const TEN_VAI_TRO = { admin: 'Quản trị', gv: 'Giáo viên' };
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 
@@ -61,8 +61,8 @@ async function nhanToken(resp, quaSSO) {
   tai(true);
   try {
     const u = await api.post('xacThuc', { idToken: token });
-    Object.assign(AUTH, { token, exp, email: u.email, ten: u.ten, vaiTro: u.vaiTro, suaLanCu: !!u.suaLanCu });
-    sessionStorage.setItem('ksAuth', JSON.stringify({ token, exp, email: u.email, ten: u.ten, vaiTro: u.vaiTro, suaLanCu: !!u.suaLanCu }));
+    Object.assign(AUTH, { token, exp, email: u.email, ten: u.ten, vaiTro: u.vaiTro, suaLanCu: !!u.suaLanCu, luuLich: !!u.luuLich });
+    sessionStorage.setItem('ksAuth', JSON.stringify({ token, exp, email: u.email, ten: u.ten, vaiTro: u.vaiTro, suaLanCu: !!u.suaLanCu, luuLich: !!u.luuLich }));
     // Không hiện thông báo quyền khi đăng nhập: vai trò đã hiện ở ô tài khoản góc trên
     if (u.vaiTro && !$('nguoiNhap').value.trim() && u.ten) $('nguoiNhap').value = u.ten;
   } catch (e) {
@@ -76,7 +76,7 @@ function dangXuat(tuTrangChu) {
   if (window.google && AUTH.email) google.accounts.id.disableAutoSelect();
   // Đăng xuất trên trang này: không tự đăng nhập lại bằng token trang chủ đang giữ
   if (!tuTrangChu && AUTH.token) sessionStorage.setItem('ksBoQuaSSO', AUTH.token);
-  Object.assign(AUTH, { token: '', exp: 0, email: '', ten: '', vaiTro: '', suaLanCu: false });
+  Object.assign(AUTH, { token: '', exp: 0, email: '', ten: '', vaiTro: '', suaLanCu: false, luuLich: false });
   sessionStorage.removeItem('ksAuth');
   veTaiKhoan(); apDungQuyen();
 }

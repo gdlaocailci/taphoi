@@ -181,15 +181,16 @@ function veLich() {
 
 /* ---------- Chi tiết một lượt: môn, lịch, người khảo sát, ghi chú (trang Lich_KS) ---------- */
 const khoaLuot = x => x.lop + '|Lần ' + x.lanThu;
-const khoaCT = thang => [TK.nam, thang, coVaiTro() ? AUTH.email : ''].join('|');
-const coVaiTro = () => !!AUTH.vaiTro && AUTH.exp > Date.now();
+const khoaCT = thang => [TK.nam, thang, duocLuuLich() ? AUTH.email : ''].join('|');
+// Quản trị, giáo viên nhập điểm, email được tải đề: xem ghi chú và lưu chi tiết lịch (máy chủ kiểm tra lại)
+const duocLuuLich = () => (!!AUTH.vaiTro || AUTH.luuLich) && AUTH.exp > Date.now();
 const chiTietDaTai = thang => LICH.ct && LICH.ct.d === TK.d && LICH.ct.khoa === khoaCT(thang) ? LICH.ct.map : null;
 /** Tải chi tiết đã lưu của tháng (một lần cho mỗi lần tải dữ liệu và mỗi tài khoản) → Map 'lớp|lần'. */
 function taiChiTiet(thang) {
   const khoa = khoaCT(thang);
   if (LICH.ct && LICH.ct.d === TK.d && LICH.ct.khoa === khoa) return LICH.ct.cho;
   const ct = LICH.ct = { d: TK.d, khoa, map: null };
-  ct.cho = api.post('ketQuaKhaoSat', { namHoc: TK.nam, thang, idToken: coVaiTro() ? AUTH.token : '' })
+  ct.cho = api.post('ketQuaKhaoSat', { namHoc: TK.nam, thang, idToken: duocLuuLich() ? AUTH.token : '' })
     .then(ds => (ct.map = new Map(ds.map(x => [x.lop + '|' + x.lan, x]))))
     .catch(e => { if (LICH.ct === ct) LICH.ct = null; throw e; });
   return ct.cho;
@@ -212,7 +213,7 @@ async function moChiTietLop(i, k) {
     finally { tai(false); }
     if (LICH.kq !== kq && !(LICH.kq && LICH.kq.tuan[i][k] && khoaLuot(LICH.kq.tuan[i][k]) === khoaLuot(x))) return; // lịch đã đổi trong lúc tải
   }
-  const c = ct.get(khoaLuot(x)) || {}, qt = laQuanTri();
+  const c = ct.get(khoaLuot(x)) || {}, suaDuoc = duocLuuLich();
   const daChon = c.monKS ? c.monKS.split(', ') : null;
   const mon = [...new Set((TK.d.monKS || TK.d.mon).concat(daChon || []))];
   const nguoi = [...new Set([...ct.values()].concat(NK.ds || []).flatMap(r => [r.nguoiKS, r.nguoiNhap]).filter(Boolean))];
@@ -221,16 +222,16 @@ async function moChiTietLop(i, k) {
   $('hopNoiDung').innerHTML = `<form class="de-form sua" id="lcForm">
     <h3>Lớp ${esc(x.lop)} <span class="muted">· ${esc(thang)} · Tuần ${i + 1} · Lần ${x.lanThu}/${x.soLan}</span></h3>
     <p class="muted lc-note">${x.coDL ? `Dự kiến ${x.soHS} HS. Căn cứ: ${x.yeu}/${x.siSo} HS dưới 5 (${f1(x.tyLe)}%).` : 'Lớp chưa có dữ liệu tháng căn cứ.'}${c.khaoSat ? ` <b>Đã khảo sát ngày ${dmy(c.khaoSat)}.</b>` : ''}</p>
-    <fieldset ${qt ? '' : 'disabled'}><div class="de-fields">
+    <fieldset ${suaDuoc ? '' : 'disabled'}><div class="de-fields">
       <div class="field grow"><span>Môn khảo sát</span><div class="lc-mon">${mon.map(m =>
         `<label><input type="checkbox" name="mon" value="${esc(m)}" ${!daChon || daChon.includes(m) ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div></div>
       <label class="field"><span>Ngày khảo sát</span><input type="date" name="ngay" required ${gioiHan} value="${esc(ngayCuaLuot(kq, x, i))}"></label>
       <div class="field"><span>Giờ khảo sát</span>${chonGio('gio', c.gio, false)}</div>
       <label class="field"><span>Người khảo sát</span><input name="nguoiKS" maxlength="120" list="lcNguoi" autocomplete="off" value="${esc(c.nguoiKS)}" placeholder="Họ và tên"></label>
-      <label class="field grow"><span>Ghi chú</span><textarea name="ghiChu" rows="3" maxlength="500" placeholder="${coVaiTro() ? 'Nội dung cần lưu ý' : 'Đăng nhập để xem ghi chú'}">${esc(c.ghiChu)}</textarea></label>
+      <label class="field grow"><span>Ghi chú</span><textarea name="ghiChu" rows="3" maxlength="500" placeholder="${duocLuuLich() ? 'Nội dung cần lưu ý' : 'Đăng nhập để xem ghi chú'}">${esc(c.ghiChu)}</textarea></label>
     </div></fieldset>
     <datalist id="lcNguoi">${nguoi.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="de-act">${qt ? '<button class="btn primary" type="submit">💾 Lưu</button>' : '<span class="muted">🔒 Chỉ quản trị sửa và lưu được chi tiết lịch.</span>'}</div>
+    <div class="de-act">${suaDuoc ? '<button class="btn primary" type="submit">💾 Lưu</button>' : '<span class="muted">🔒 Quản trị, người được nhập điểm hoặc tải đề đăng nhập để sửa và lưu.</span>'}</div>
   </form>`;
   $('hopThoai').hidden = false;
   const f = $('lcForm');
