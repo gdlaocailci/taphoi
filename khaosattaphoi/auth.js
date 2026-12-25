@@ -143,7 +143,6 @@ function apDungQuyen() {
   } else if (note) note.remove();
   // Tab Danh sách lớp: hiện/ẩn nút thêm, xoá theo quyền vừa đổi
   if (typeof LH === 'object' && LH.d && !$('tabLopHS').hidden) veLopHS();
-  if (typeof LKT === 'object' && LKT.d && !$('tabLichKT').hidden) moLichKT(); // lịch hiện theo quyền vừa đổi
 }
 /** Hết hạn token giữa chừng: báo và mời đăng nhập lại. */
 function xuLyLoiQuyen(msg) {
