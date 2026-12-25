@@ -696,3 +696,13 @@ body.tab-quyen .filters{display:none}
 .lkt-o input{width:112px;padding:6px;font-size:.84rem;border-radius:6px}
 .lkt-cb{max-height:180px;overflow:auto}
 .lkt-cb ul{margin:4px 0 0;padding-left:18px}
+
+/* Lịch khảo sát: bấm vào lớp mở hộp chi tiết */
+.lc-item{cursor:pointer}
+.lc-item:hover,.lc-item:focus-visible{border-color:var(--blue);outline:none;box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.lc-ct{grid-column:1/-1;color:var(--navy);font-size:.78rem}
+#lcForm h3{padding-right:36px}
+#lcForm fieldset{border:0;margin:0;padding:0;min-width:0}
+#lcForm textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+.lc-mon{display:flex;flex-wrap:wrap;gap:8px 18px}
+.lc-mon label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
