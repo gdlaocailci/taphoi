@@ -680,23 +680,6 @@ body.tab-quyen .filters{display:none}
 .modal-box h3.cb-keo::before{content:"⠿ ";color:#94a3b8}
 .modal-box:has(h3.cb-keo) .modal-x{z-index:3}
 
-/* Lịch kiểm tra: bảng theo biểu mẫu phân công coi, chấm */
-.lkt-thanh{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}
-.lkt-tbl{width:auto;min-width:100%;font-size:.86rem}
-.lkt-tbl th,.lkt-tbl td{padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;text-transform:none}
-.lkt-tbl thead tr:first-child th{height:38px;box-sizing:border-box}
-.lkt-tbl .lkt-h2 th{top:38px}
-.lkt-tbl .lkt-lop{color:var(--navy);font-size:.92rem}
-.lkt-tbl .lkt-dau td{border-top:2px solid #cbd5e1}
-.lkt-tbl td.lkt-mon{font-weight:600}
-.lkt-tbl .lkt-ngay,.lkt-tbl .lkt-buoi{background:#f8fafc}
-.lkt-tbl .lkt-ngay input{display:block;margin-top:6px;padding:4px 6px;font-size:.8rem}
-.lkt-tbl .lkt-tiet{color:var(--muted)}
-.lkt-tbl td.lkt-o{padding:2px}
-.lkt-o input{width:112px;padding:6px;font-size:.84rem;border-radius:6px}
-.lkt-cb{max-height:180px;overflow:auto}
-.lkt-cb ul{margin:4px 0 0;padding-left:18px}
-
 /* Lịch khảo sát: bấm vào lớp mở hộp chi tiết */
 .lc-item{cursor:pointer}
 .lc-item:hover,.lc-item:focus-visible{border-color:var(--blue);outline:none;box-shadow:0 0 0 2px rgba(37,99,235,.18)}
