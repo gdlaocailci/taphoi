@@ -14,11 +14,14 @@ async function ghiLichDuKien() {
   if (!kq || !kq.tk.ten) { bao('Chưa có lịch để ghi.', 'err'); return; }
   if (!laQuanTri()) { bao('Chỉ quản trị mới ghi được lịch dự kiến.', 'err'); return; }
   if (!kq.tk.y) { bao('Không xác định được năm của ' + kq.tk.ten + ' từ năm học.', 'err'); return; }
-  const ds = kq.tuan.flatMap((t, i) => t.map(x => ({ lop: x.lop, lan: 'Lần ' + x.lanThu, ngay: kq.ngay[i] })));
+  await taiChiTiet(kq.tk.ten); // lượt đã lưu chi tiết giữ ngày đã chọn
+  const ds = kq.tuan.flatMap((t, i) => t.map(x => ({ lop: x.lop, lan: 'Lần ' + x.lanThu, ngay: ngayCuaLuot(kq, x, i) })));
   if (!confirm(`Ghi ${ds.length} lượt khảo sát ${kq.tk.ten} vào trang Lich_KS với ngày dự kiến là ${kq.thu} của từng tuần?\n`
+    + 'Lớp đã lưu chi tiết giữ nguyên ngày đã chọn.\n'
     + 'Lượt dự kiến cũ của tháng này không còn trong lịch mới (và chưa khảo sát) sẽ được bỏ. Ngày khảo sát đã ghi giữ nguyên.')) return;
   const r = await api.post('ghiLichDuKien', { namHoc: TK.nam, thang: kq.tk.ten, ds, idToken: AUTH.token });
   bao(`✅ Đã ghi lịch dự kiến ${kq.tk.ten}: ${r.soLuot} lượt (thêm ${r.them}, đổi ngày ${r.doi}, bỏ ${r.xoa}).`);
+  LICH.ct = null; veLich(); // tải lại chi tiết theo lịch vừa ghi
   NK.khoa = ''; $('nkThang') && ($('nkThang').value = kq.tk.ten);
   veNgayKS(kq.tk.ten);
   if (state.banDo.length) taiBanDo(); // để màn nhập điểm lấy ngày dự kiến mới

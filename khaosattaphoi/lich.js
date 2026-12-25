@@ -10,7 +10,7 @@
  *  - Số lớp mỗi tuần được dàn đều; lớp yếu hơn được xếp sớm hơn.
  *  - Số HS dự kiến: lần 1 = cả lớp; lần 2, 3 = số HS còn dưới 5.
  * ===================================================================== */
-const LICH = { kq: null };
+const LICH = { kq: null, ct: null }; // ct: chi tiết đã lưu trong Lich_KS của tháng đang lập lịch
 const MAU_TUAN = {
   1: [[1], [2], [3], [4]],
   2: [[1, 3], [2, 4], [1, 4], [1, 2], [2, 3], [3, 4]],
@@ -142,6 +142,8 @@ function veLich() {
     if (typeof veNgayKS === 'function') veNgayKS();
     return;
   }
+  const ct = chiTietDaTai(kq.tk.ten);
+  if (!ct) taiChiTiet(kq.tk.ten).then(() => { if (LICH.kq === kq) veLich(); }).catch(() => {}); // lỗi: báo khi bấm vào lớp
   const khoang = khoangTuan(kq.tk);
   const dem = n => kq.lop.filter(l => l.soLan === n).length;
   const tongLuot = kq.tuan.reduce((s, t) => s + t.length, 0);
@@ -161,8 +163,8 @@ function veLich() {
     return `<section class="lc-week"><header><h3>Tuần ${i + 1}</h3><small>${esc(khoang[i])}</small>
       ${kq.ngay[i] ? `<small class="lc-ngay">📅 Dự kiến ${esc(kq.thu)} ${dmy(kq.ngay[i])}</small>` : ''}
       <div class="lc-sum"><span>${ds.length} lớp</span><span>${hsT.toLocaleString('vi-VN')} HS</span></div></header>
-      <div class="lc-items">${ds.map(x => `<div class="lc-item ${mauTyLe(x.tyLe)}" title="${esc(x.lop)}: ${x.coDL ? `${x.yeu}/${x.siSo} HS dưới 5 (${f1(x.tyLe)}%)` : 'chưa có dữ liệu'}">
-        <b>${esc(x.lop)}</b><span class="lc-lan">Lần ${x.lanThu}/${x.soLan}</span><span class="lc-hs">${x.soHS ?? '–'} HS</span></div>`).join('') || '<div class="muted">Không có lớp</div>'}</div></section>`;
+      <div class="lc-items">${ds.map((x, k) => `<div class="lc-item ${mauTyLe(x.tyLe)}" role="button" tabindex="0" data-tuan="${i}" data-k="${k}" title="Bấm để xem chi tiết. "${esc(x.lop)}: ${x.coDL ? `${x.yeu}/${x.siSo} HS dưới 5 (${f1(x.tyLe)}%)` : 'chưa có dữ liệu'}">
+        <b>${esc(x.lop)}</b><span class="lc-lan">Lần ${x.lanThu}/${x.soLan}</span><span class="lc-hs">${x.soHS ?? '–'} HS</span>${dongChiTiet(ct && ct.get(khoaLuot(x)))}</div>`).join('') || '<div class="muted">Không có lớp</div>'}</div></section>`;
   }).join('') + '</div>';
   $('lichKetQua').innerHTML = h;
   if (typeof veNgayKS === 'function') veNgayKS();
@@ -176,6 +178,87 @@ function veLich() {
       + [1, 2, 3, 4].map(w => { const k = l.tuan.indexOf(w); return `<td class="num">${k < 0 ? '' : `<span class="lc-dot">L${k + 1} · ${(k === 0 ? l.siSo : l.yeu) || (l.coDL ? 0 : '–')}</span>`}</td>`; }).join('')
       + `<td class="lc-gc">${esc(l.ghiChu || '')}</td></tr>`).join('') + '</tbody></table>';
 }
+
+/* ---------- Chi tiết một lượt: môn, lịch, người khảo sát, ghi chú (trang Lich_KS) ---------- */
+const khoaLuot = x => x.lop + '|Lần ' + x.lanThu;
+const khoaCT = thang => [TK.nam, thang, coVaiTro() ? AUTH.email : ''].join('|');
+const coVaiTro = () => !!AUTH.vaiTro && AUTH.exp > Date.now();
+const chiTietDaTai = thang => LICH.ct && LICH.ct.d === TK.d && LICH.ct.khoa === khoaCT(thang) ? LICH.ct.map : null;
+/** Tải chi tiết đã lưu của tháng (một lần cho mỗi lần tải dữ liệu và mỗi tài khoản) → Map 'lớp|lần'. */
+function taiChiTiet(thang) {
+  const khoa = khoaCT(thang);
+  if (LICH.ct && LICH.ct.d === TK.d && LICH.ct.khoa === khoa) return LICH.ct.cho;
+  const ct = LICH.ct = { d: TK.d, khoa, map: null };
+  ct.cho = api.post('ketQuaKhaoSat', { namHoc: TK.nam, thang, idToken: coVaiTro() ? AUTH.token : '' })
+    .then(ds => (ct.map = new Map(ds.map(x => [x.lop + '|' + x.lan, x]))))
+    .catch(e => { if (LICH.ct === ct) LICH.ct = null; throw e; });
+  return ct.cho;
+}
+/** Ngày của một lượt ở tuần i: lượt đã lưu chi tiết giữ ngày đã chọn, còn lại theo lịch tuần. */
+function ngayCuaLuot(kq, x, i) {
+  const c = (chiTietDaTai(kq.tk.ten) || new Map()).get(khoaLuot(x));
+  return (c && c.monKS && c.duKien) || kq.ngay[i];
+}
+const dongChiTiet = c => c && c.monKS
+  ? `<small class="lc-ct">📌 ${esc([dmy(c.duKien).slice(0, 5), c.gio, c.nguoiKS].filter(Boolean).join(' · '))}</small>` : '';
+
+async function moChiTietLop(i, k) {
+  const kq = LICH.kq, x = kq.tuan[i][k], lan = 'Lần ' + x.lanThu, thang = kq.tk.ten;
+  let ct = chiTietDaTai(thang);
+  if (!ct) {
+    tai(true);
+    try { ct = await taiChiTiet(thang); }
+    catch (e) { bao('Không tải được chi tiết lớp: ' + e.message, 'err'); return; }
+    finally { tai(false); }
+    if (LICH.kq !== kq && !(LICH.kq && LICH.kq.tuan[i][k] && khoaLuot(LICH.kq.tuan[i][k]) === khoaLuot(x))) return; // lịch đã đổi trong lúc tải
+  }
+  const c = ct.get(khoaLuot(x)) || {}, qt = laQuanTri();
+  const daChon = c.monKS ? c.monKS.split(', ') : null;
+  const mon = [...new Set((TK.d.monKS || TK.d.mon).concat(daChon || []))];
+  const nguoi = [...new Set([...ct.values()].concat(NK.ds || []).flatMap(r => [r.nguoiKS, r.nguoiNhap]).filter(Boolean))];
+  const dauThang = kq.tk.y ? `${kq.tk.y}-${String(kq.tk.m).padStart(2, '0')}-` : '';
+  const gioiHan = dauThang ? `min="${dauThang}01" max="${dauThang}${new Date(kq.tk.y, kq.tk.m, 0).getDate()}"` : '';
+  $('hopNoiDung').innerHTML = `<form class="de-form sua" id="lcForm">
+    <h3>Lớp ${esc(x.lop)} <span class="muted">· ${esc(thang)} · Tuần ${i + 1} · Lần ${x.lanThu}/${x.soLan}</span></h3>
+    <p class="muted lc-note">${x.coDL ? `Dự kiến ${x.soHS} HS. Căn cứ: ${x.yeu}/${x.siSo} HS dưới 5 (${f1(x.tyLe)}%).` : 'Lớp chưa có dữ liệu tháng căn cứ.'}${c.khaoSat ? ` <b>Đã khảo sát ngày ${dmy(c.khaoSat)}.</b>` : ''}</p>
+    <fieldset ${qt ? '' : 'disabled'}><div class="de-fields">
+      <div class="field grow"><span>Môn khảo sát</span><div class="lc-mon">${mon.map(m =>
+        `<label><input type="checkbox" name="mon" value="${esc(m)}" ${!daChon || daChon.includes(m) ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div></div>
+      <label class="field"><span>Ngày khảo sát</span><input type="date" name="ngay" required ${gioiHan} value="${esc(ngayCuaLuot(kq, x, i))}"></label>
+      <div class="field"><span>Giờ khảo sát</span>${chonGio('gio', c.gio, false)}</div>
+      <label class="field"><span>Người khảo sát</span><input name="nguoiKS" maxlength="120" list="lcNguoi" autocomplete="off" value="${esc(c.nguoiKS)}" placeholder="Họ và tên"></label>
+      <label class="field grow"><span>Ghi chú</span><textarea name="ghiChu" rows="3" maxlength="500" placeholder="${coVaiTro() ? 'Nội dung cần lưu ý' : 'Đăng nhập để xem ghi chú'}">${esc(c.ghiChu)}</textarea></label>
+    </div></fieldset>
+    <datalist id="lcNguoi">${nguoi.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="de-act">${qt ? '<button class="btn primary" type="submit">💾 Lưu</button>' : '<span class="muted">🔒 Chỉ quản trị sửa và lưu được chi tiết lịch.</span>'}</div>
+  </form>`;
+  $('hopThoai').hidden = false;
+  const f = $('lcForm');
+  f.onsubmit = e => { e.preventDefault(); luuChiTiet(f, { namHoc: TK.nam, thang, lop: x.lop, lan }); };
+}
+async function luuChiTiet(f, luot) {
+  const g = n => f.elements[n];
+  const mon = [...f.querySelectorAll('[name=mon]:checked')].map(o => o.value);
+  const gio = docGio(g, 'gio');
+  if (!mon.length) { bao('Cần chọn ít nhất một môn khảo sát.', 'err'); return; }
+  if (gio !== ':' && gio.length !== 5) { bao('Cần chọn đủ giờ và phút, hoặc để trống cả hai.', 'err'); return; }
+  const btn = f.querySelector('button[type=submit]'), cu = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Đang lưu…'; tai(true);
+  try {
+    const r = await api.post('luuChiTietLich', { ...luot, mon, ngay: g('ngay').value, gio: gio === ':' ? '' : gio,
+      nguoiKS: g('nguoiKS').value, ghiChu: g('ghiChu').value, idToken: AUTH.token });
+    const ct = chiTietDaTai(luot.thang), khoa = luot.lop + '|' + luot.lan;
+    if (ct) ct.set(khoa, { ...ct.get(khoa), ...r });
+    if (f.isConnected) $('hopThoai').hidden = true;
+    bao(`✅ Đã lưu chi tiết lớp ${luot.lop}, ${luot.lan.toLowerCase()} ${luot.thang.toLowerCase()}.`);
+    NK.khoa = ''; veLich();
+  } catch (e) {
+    bao(e.message, 'err'); xuLyLoiQuyen(e.message);
+    btn.disabled = false; btn.innerHTML = cu;
+  } finally { tai(false); }
+}
+$('lichKetQua').onclick = e => { const o = e.target.closest('.lc-item'); if (o) moChiTietLop(+o.dataset.tuan, +o.dataset.k); };
+$('lichKetQua').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.lc-item')) { e.preventDefault(); e.target.click(); } };
 
 /* ---------- Xuất Excel ---------- */
 async function xuatLichExcel() {
