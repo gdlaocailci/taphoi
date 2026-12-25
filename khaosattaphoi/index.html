@@ -35,6 +35,7 @@
     <button class="tab" data-tab="tabBanDoCL">🗺️ Bản đồ chất lượng</button>
     <button class="tab" data-tab="tabLich">📅 Lịch khảo sát</button>
     <button class="tab" data-tab="tabDe">📝 Đề kiểm tra</button>
+    <button class="tab" data-tab="tabLichKT">🗓️ Lịch kiểm tra</button>
     <button class="tab" data-tab="tabLopHS">👥 Danh sách lớp</button>
     <button class="tab" data-tab="tabQuyen" id="nutTabQuyen" hidden>🔐 Phân quyền</button>
   </nav>
@@ -134,6 +135,12 @@
    <div id="deKetQua"></div>
  </div>
 
+ <!-- Lịch kiểm tra: phân công coi, chấm theo lớp; tải lên từ Excel hoặc nhập trực tiếp -->
+ <div id="tabLichKT" class="tabpane" hidden>
+   <div id="lktKetQua"></div>
+   <input type="file" id="lktTep" accept=".xlsx,.xls" hidden>
+ </div>
+
  <!-- Danh sách lớp: thêm, xoá học sinh; nhập danh sách toàn trường từ Excel -->
  <div id="tabLopHS" class="tabpane" hidden>
    <div class="lh-thanh">
@@ -183,6 +190,7 @@
 <script src="lich.js"></script>
 <script src="ngayks.js"></script>
 <script src="dekiemtra.js"></script>
+<script src="lichkt.js"></script>
 <script src="nenpdf.js"></script>
 <script src="chambai.js"></script>
 </body>
