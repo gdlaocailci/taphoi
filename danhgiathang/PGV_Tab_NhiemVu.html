@@ -2041,10 +2041,10 @@ function chonGiaTriDiem(ptu, giaTriDiem) {
     }
 }
 
-// Mức giữa (Khá, Đạt...): mô tả có chỗ điền thì hỏi số liệu, không có thì bỏ dòng minh chứng cũ
+// Điểm nằm trong khoảng của mức nào thì nhập theo mô tả của mức đó. Bỏ trống điểm hoặc tiêu chí không có mô tả mức thì xóa dòng minh chứng cũ
 function xuLyMucGiua(dongHienTai, giaTriDiem, giaTriTruocDo) {
     let moTa = String(giaTriDiem || '').trim() === '' ? '' : layMucTieuMucDiemCuaDong(dongHienTai, giaTriDiem);
-    if (pgvMcTachMoTa(moTa).some(x => x.k !== 'chu')) moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo, 'giua');
+    if (moTa !== '') moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo, 'giua');
     else xoaMinhChungCuaDong(dongHienTai);
 }
 
@@ -2315,8 +2315,11 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
         if (ghiChuEl) ghiChuEl.innerText = 'Lý do sẽ tự động gán trong ô Báo cáo tóm tắt.';
         if (canhBaoTextEl) canhBaoTextEl.innerText = 'Vui lòng nhập lý do trước khi xác nhận.';
     } else if (cheDo === 'giua') {
-        if (tieuDeEl) tieuDeEl.innerHTML = '<i class="bi bi-pencil-square me-1"></i> Nhập số liệu cho mức điểm đã chọn';
-        if (ghiChuEl) ghiChuEl.innerText = 'Số liệu sẽ tự động gán trong ô Báo cáo tóm tắt.';
+        if (tieuDeEl) tieuDeEl.innerHTML = '<i class="bi bi-pencil-square me-1"></i> Nhập minh chứng cho mức điểm đã chọn';
+        if (nhanEl) nhanEl.innerHTML = 'Nội dung minh chứng <span class="text-danger">*</span>';
+        txtEl.placeholder = 'Hãy viết nội dung đã làm được theo mô tả của mức này';
+        if (canhBaoTextEl) canhBaoTextEl.innerText = 'Vui lòng nhập nội dung minh chứng trước khi xác nhận.';
+        if (ghiChuEl) ghiChuEl.innerText = 'Minh chứng sẽ tự động gán trong ô Báo cáo tóm tắt.';
     } else {
         if (tieuDeEl) tieuDeEl.innerHTML = '<i class="bi bi-award-fill me-1"></i> Nhập minh chứng đạt điểm tối đa';
         if (nhanEl) nhanEl.innerHTML = 'Nội dung minh chứng <span class="text-danger">*</span>';
