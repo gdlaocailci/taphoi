@@ -7,7 +7,7 @@
  *  - Tải lên: mọi người đã đăng nhập bằng email, và quản trị.
  *  - Xem, tải xuống: người tải lên, quản trị, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
  *  - Hết năm học (từ BKT_NGAY_LUU_TRU_ của năm sau): bài chuyển sang lưu trữ, chỉ quản trị xem, tải và bổ sung được.
- *  - Xoá: chỉ quản trị (tệp vào thùng rác Drive, dòng dữ liệu giữ lại với trạng thái "Đã xoá").
+ *  - Xoá: chỉ quản trị (tệp vào thùng rác Drive, xoá hẳn dòng trong trang BaiKiemTra; việc xoá được ghi ở De_NhatKy).
  *  - Nơi lưu: ĐỀ THI / Năm học ... / Bài kiểm tra / <lần kiểm tra>. Không chia sẻ công khai, không trả ID tệp cho web.
  *  - Tên tệp: [Lớp]_[Môn]_[Đợt]_[Mã HS hoặc STT].pdf, ví dụ 5A2_Toan_GK1_07.pdf, 5A2_Toan_KST10L1_07.pdf.
  * Dùng chung với Code.gs: xacThucToken_, vaiTro_, canQuanTri_, readDM_, boDau_, deCfg_, ghiNhatKyDe_, ss_.
@@ -78,7 +78,24 @@ function bktDoc_() {
     truoc: Number(r[9]) || 0, sau: Number(r[10]) || 0, nguoi: r[11], email: r[12].toLowerCase(), ngay: r[13], trangThai: r[14]
   })).filter(x => x.ma && x.trangThai !== BKT_DA_XOA_);
 }
-function bktDatTrangThai_(x, tt) { bktSheet_().getRange(x.dong, BKT_COT_.length).setValue(tt); }
+/** Đổi trạng thái: tìm lại dòng theo mã trong khoá, vì số dòng thay đổi khi có người vừa xoá bài khác. */
+function bktDatTrangThai_(x, tt) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const d = bktDoc_().find(y => y.ma === x.ma);
+    if (d) bktSheet_().getRange(d.dong, BKT_COT_.length).setValue(tt);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+}
+/** Xoá dòng của bài x, kèm các dòng "Đã xoá" mà bản trước còn để lại. Gọi khi đang giữ khoá. */
+function bktXoaDong_(x) {
+  const sh = bktSheet_(), n = sh.getLastRow();
+  const v = sh.getRange(2, 1, n - 1, BKT_COT_.length).getDisplayValues();
+  for (let i = v.length - 1; i >= 0; i--) { // từ dưới lên để số dòng phía trên không đổi
+    if (v[i][0] === x.ma || v[i][BKT_COT_.length - 1] === BKT_DA_XOA_) sh.deleteRow(i + 2);
+  }
+  SpreadsheetApp.flush();
+}
 
 /* ---------- Kiểm tra dữ liệu ---------- */
 const bktMon_ = () => [...new Set(readDM_().mon.concat(BKT_MON_THEM_))];
@@ -181,7 +198,7 @@ function xoaBaiKiemTra(req) {
     let tep = null;
     try { tep = DriveApp.getFileById(x.id); } catch (e) { /* tệp đã bị xoá tay */ }
     if (tep) tep.setTrashed(true); // không xoá được thì báo lỗi, không ghi là đã xoá
-    bktDatTrangThai_(x, BKT_DA_XOA_);
+    bktXoaDong_(x);
     ghiNhatKyDe_(u, 'Xoá bài', x.ten, `${x.namHoc}, ${x.dot}, người tải: ${x.email}`);
   } finally { lock.releaseLock(); }
   return { ma: req.ma };
