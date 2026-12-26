@@ -469,7 +469,7 @@
                 
                 <div class="d-inline-flex align-items-center border-start ps-2">
                   <label class="me-1 fw-bold nhanNhiemVu text-nowrap" style="font-size:13px; margin-bottom: 0;">Điểm cộng/trừ:</label>
-                  <input type="number" id="nhapDiemThuong" oninput="capnhTdong()" class="nhapTuyChinh text-center fw-bold diemKhong shadow-sm" style="width: 50px; height: 26px; border-radius: 4px; display:inline-block;" value="0">
+                  <input type="number" id="nhapDiemThuong" oninput="capnhTdong(); pgvDtCapNhatGoiY()" class="nhapTuyChinh text-center fw-bold diemKhong shadow-sm" style="width: 50px; height: 26px; border-radius: 4px; display:inline-block;" value="0">
                 </div>
               </div>
             </div>
@@ -515,7 +515,7 @@
               <div id="hienThiYkienNguoiKhac" class="p-2 mb-1 bg-light border border-success rounded text-danger fw-bold" style="font-size: 13px; color: red !important; display: none; white-space: pre-wrap; font-style: italic;"></div>
               
               <!-- Vùng nhập ý kiến của chính giám sát viên hiện tại -->
-              <textarea id="oNoiDungYkienLanhDao" class="form-control border-success text-danger fw-bold" placeholder="* Ý kiến của đồng chí..." style="width: 100%; height: 45px; min-height: 45px; overflow-y: hidden; resize: none; font-size: 13px; color: red !important; -webkit-text-fill-color: red !important; opacity: 1 !important; border: 1px dashed #198754; padding: 3px; border-radius: 4px;" oninput="gdang(this)" onfocus="gdang(this)" onblur="cgon(this, '45px')"></textarea>
+              <textarea id="oNoiDungYkienLanhDao" class="form-control border-success text-danger fw-bold" placeholder="* Ý kiến của đồng chí..." style="width: 100%; height: 45px; min-height: 45px; overflow-y: hidden; resize: none; font-size: 13px; color: red !important; -webkit-text-fill-color: red !important; opacity: 1 !important; border: 1px dashed #198754; padding: 3px; border-radius: 4px;" oninput="gdang(this); this.classList.remove('pgv-thieu-ly-do')" onfocus="gdang(this)" onblur="cgon(this, '45px')"></textarea>
             </div>
         </div>
     </div>
@@ -553,6 +553,8 @@
   .pgv-mc-dien .o-so { width: 48px; text-align: center; }
   .pgv-mc-dien .o-chu { width: 260px; max-width: 100%; }
   .pgv-mc-dien .o-thieu { background: #ffe3e6; }
+  #oNoiDungYkienLanhDao::placeholder { color: #8a8f94; -webkit-text-fill-color: #8a8f94; font-weight: 400; opacity: 1; }
+  #oNoiDungYkienLanhDao.pgv-thieu-ly-do { border: 2px solid #dc3545 !important; background: #fdecee; }
   .pgv-mc-dong { font-size: 12.5px; line-height: 1.4; padding: 1px 4px 3px; }
   .pgv-mc-dong summary { cursor: pointer; }
   .pgv-mc-dong .muc { color: #fff; border-radius: 4px; padding: 0 7px; font-weight: 700; white-space: nowrap; }
@@ -641,6 +643,34 @@ function kiemTraLaGS() {
     if (typeof canbHientai !== 'undefined' && canbHientai.quyen === 'gs') return true;
     return false;
 }
+// ----- ĐIỂM CỘNG/TRỪ: người có quyền sửa điểm phải ghi lý do ở ô ý kiến thì mới lưu được -----
+const PGV_DT_GOI_Y = 'Thưởng/trừ ở tiêu chí nào, bao nhiêu điểm và lý do cụ thể';
+let _dtLyDoDaLuu = { ttrg: '', chu: '' }; // ý kiến vừa lưu ở hồ sơ đang mở: đổi điểm lần nữa thì phải ghi lý do mới
+
+function pgvDtSo(v) { return parseFloat(String(v === undefined || v === null ? 0 : v).replace(/,/g, '.')) || 0; }
+
+function pgvDtMaHoSo() { return (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? String(canbHientai.canb.ttrg || '') : ''; }
+
+function pgvDtDaDoi() {
+    let o = document.getElementById('nhapDiemThuong');
+    let goc = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.tde) ? canbHientai.tde.dthuong : 0;
+    return !!o && Math.abs(pgvDtSo(o.value) - pgvDtSo(goc)) > 1e-6;
+}
+
+function pgvDtThieuLyDo() {
+    let o = document.getElementById('oNoiDungYkienLanhDao');
+    if (!o || !pgvDtDaDoi()) return false;
+    let chu = o.value.trim();
+    return chu === '' || (_dtLyDoDaLuu.ttrg === pgvDtMaHoSo() && _dtLyDoDaLuu.chu === chu);
+}
+
+function pgvDtCapNhatGoiY() {
+    let o = document.getElementById('oNoiDungYkienLanhDao');
+    if (!o) return;
+    o.placeholder = pgvDtDaDoi() ? PGV_DT_GOI_Y : '* Ý kiến của đồng chí...';
+    if (!pgvDtDaDoi()) o.classList.remove('pgv-thieu-ly-do');
+}
+
 function kiemTraQuyenTruyCap() {
     var selectGv = document.getElementById("hopChonGv"); 
     var nutLuu = document.getElementById("nutLuuTam"); 
@@ -676,14 +706,15 @@ function kiemTraQuyenTruyCap() {
     }
 
     // --- QUY ĐỊNH RIÊNG CHO Ô ĐIỂM CỘNG/TRỪ ---
-    // Chỉ duy nhất người có quyền "xxx" mới được mở khóa (khi hồ sơ chưa bị Khóa)
+    // Chỉ người được cấp quyền "Sửa ô Điểm cộng/trừ" mới được sửa, khi hồ sơ chưa Khóa và không phải hồ sơ của chính mình
     if (diemThuong) {
-        if (pgvTabCoQuyen('nv_sua_diem_ct', isXXX) && trangThaiKhoa !== "Khóa") {
+        if (pgvTabCoQuyen('nv_sua_diem_ct', isXXX) && trangThaiKhoa !== "Khóa" && !window.PGV_IS_SELF) {
             diemThuong.disabled = false;
         } else {
             diemThuong.disabled = true;
         }
     }
+    pgvDtCapNhatGoiY();
     
     apDungKhoaGiaoDien(); 
 }
@@ -1018,6 +1049,15 @@ function xulyLuuTam(ath = false, xltc = null) {
         return;
     }
 
+    if (!window.PGV_IS_SELF && pgvDtThieuLyDo()) {
+        let oLyDo = document.getElementById('oNoiDungYkienLanhDao');
+        pgvDtCapNhatGoiY();
+        oLyDo.classList.add('pgv-thieu-ly-do');
+        if (typeof hienThongb === 'function') hienThongb('cbh', 'Điểm cộng/trừ đã thay đổi nên bắt buộc ghi lý do vào ô ý kiến:\n' + PGV_DT_GOI_Y + '.');
+        $('#hopThoaiTb').one('hidden.bs.modal', () => oLyDo.focus());
+        return;
+    }
+
     const ntl = document.getElementById("nutLuuTam"); if(ntl && !ath) ntl.disabled = true; if(!ath) hienTaiDl("✨ Đang ghi nhớ kết quả...");
     
     let dlbg = [];
@@ -1055,7 +1095,7 @@ function xulyLuuTam(ath = false, xltc = null) {
 
     khachApi.luuTam(ht, function(kq) {
         if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if(typeof mokBcao === 'function') mokBcao();
-        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
+        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; } if (pgvDtMaHoSo() === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; let oLyDo = document.getElementById('oNoiDungYkienLanhDao'); _dtLyDoDaLuu = { ttrg: maTrangDich, chu: oLyDo ? oLyDo.value.trim() : '' }; pgvDtCapNhatGoiY(); } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
         else { if (ath) moKhoaSauLoiNop(); let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
     }, function(loi) { if(!ath) anTaiDl(); else moKhoaSauLoiNop(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
 }
