@@ -5,9 +5,9 @@
  * - Hết năm học, bài chuyển sang lưu trữ: chỉ quản trị xem được.
  * - Xoá: chỉ quản trị. Máy chủ kiểm tra lại mọi quyền; ẩn/hiện ở đây chỉ để hiển thị.
  * - Tệp PDF được nén trên trình duyệt (nenpdf.js, giữ màu để còn thấy bút đỏ) rồi gửi lần lượt từng bài.
- * - Tên tệp: [Lớp]_[Môn]_[Đợt]_[Mã HS hoặc STT].pdf, ví dụ 5A2_Toan_GK1_07.pdf.
+ * - Tên tệp: [Lớp]_[Môn]_[Đợt]_[Mã hồ sơ].pdf; mã hồ sơ tự điền theo ngày giờ, ví dụ 5A2_Toan_GK1_20261226150312.pdf.
  * ===================================================================== */
-const BKT = { d: null, ai: null, nam: '', luc: 0, luot: 0, hang: [], soHang: 0, dangGui: false, loc: { khoi: '', lop: '', mon: '', dot: '' }, quyen: null };
+const BKT = { d: null, ai: null, nam: '', luc: 0, luot: 0, hang: [], soHang: 0, maCuoi: 0, dangGui: false, loc: { khoi: '', lop: '', mon: '', dot: '' }, quyen: null };
 // Phải giống BKT_MAU_TEN_ trong BaiKiemTra.gs
 const BKT_MAU_TEN = /^[A-Za-z0-9]{2,10}_[A-Za-z0-9]{2,40}_(?:KST(?:0[1-9]|1[0-2])L[1-9]|GK[12]|CK[12])_[A-Za-z0-9]{1,20}\.pdf$/;
 const BKT_KY_HIEU = { 'Giữa kỳ I': 'GK1', 'Cuối kỳ I': 'CK1', 'Giữa kỳ II': 'GK2', 'Cuối kỳ II': 'CK2' };
@@ -55,7 +55,7 @@ async function moBaiKT(lamMoi) {
 function bktVeKhung() {
   const dm = state.dm || {}, m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
   $('bktKetQua').innerHTML = `<form class="de-form" id="bktForm">
-    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">Mỗi học sinh một tệp PDF, tự nén trước khi lưu. Tên tệp tự đặt theo mẫu <b>Lớp_Môn_Đợt_STT.pdf</b>, ví dụ <b>5A2_Toan_GK1_07.pdf</b>.
+    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">Tệp PDF tự nén trước khi lưu. Tên tệp tự đặt theo mẫu <b>Lớp_Môn_Đợt_Mã hồ sơ.pdf</b>, trong đó mã hồ sơ tự điền theo ngày giờ, không cần nhập.
       Bài lưu trên Google Drive của trường, chỉ bạn, quản trị và người được chỉ định xem được.</p></header>
     <div class="de-fields">
       <label class="field"><span>Lớp</span><select name="lop" required>${bktOpt(bktDsLop(''), '', 'Chọn lớp')}</select></label>
@@ -84,12 +84,13 @@ function bktVeKhung() {
 }
 
 /* ---------- Hàng chờ tải lên ---------- */
-/** Đoán STT từ tên tệp: đúng mẫu thì lấy phần cuối; không thì lấy số 1–2 chữ số đứng riêng ở cuối tên ("bai 7.pdf"). */
-function bktDoanMa(ten) {
-  if (BKT_MAU_TEN.test(ten)) return ten.slice(ten.lastIndexOf('_') + 1, -4);
-  const k = ten.replace(/\.pdf$/i, '').match(/(?:^|[\s_.-])(\d{1,2})$/);
-  return k ? k[1].padStart(2, '0') : '';
+/** Mã hồ sơ tự động: ngày giờ Việt Nam lúc chọn tệp, dạng 20261226150312; các tệp chọn cùng lúc cách nhau 1 giây để không trùng. */
+function bktMaTuDong() {
+  BKT.maCuoi = Math.max(Math.floor(Date.now() / 1000), BKT.maCuoi + 1);
+  return new Date((BKT.maCuoi + 7 * 3600) * 1000).toISOString().slice(0, 19).replace(/\D/g, '');
 }
+/** Tệp đã đặt tên đúng mẫu thì giữ mã trong tên, còn lại dùng mã tự động. */
+const bktMaTep = ten => BKT_MAU_TEN.test(ten) ? ten.slice(ten.lastIndexOf('_') + 1, -4) : bktMaTuDong();
 function bktThemTep(files) {
   if (BKT.dangGui) { bao('Đang tải lên, vui lòng chờ xong rồi thêm tệp.', 'warn'); return; }
   const loi = [];
@@ -97,7 +98,7 @@ function bktThemTep(files) {
   [...files].forEach(f => {
     if (!/\.pdf$/i.test(f.name)) loi.push(f.name + ' không phải PDF');
     else if (f.size > BKT_GOC_MB * 1048576) loi.push(`${f.name} vượt quá ${BKT_GOC_MB} MB`);
-    else BKT.hang.push({ id: ++BKT.soHang, f, maHS: bktDoanMa(f.name), tt: 'cho', pt: 0, moTa: '' });
+    else BKT.hang.push({ id: ++BKT.soHang, f, maHS: bktMaTep(f.name), tt: 'cho', pt: 0, moTa: '' });
   });
   if (loi.length) bao('Bỏ qua: ' + loi.join('; '), 'err');
   bktVeHang();
@@ -117,10 +118,10 @@ function bktDauTen() {
 /** Kiểm tra một dòng chờ: { ten, loi, canh } */
 function bktKiem(x, dau) {
   if (!dau) return { ten: '', loi: 'Chọn lớp, môn, đợt' };
-  if (!x.maHS) return { ten: '', loi: 'Nhập STT hoặc mã HS' };
+  if (!x.maHS) return { ten: '', loi: 'Mã hồ sơ đang để trống' };
   const ten = `${dau}_${x.maHS}.pdf`, thuong = ten.toLowerCase();
-  if (!BKT_MAU_TEN.test(ten)) return { ten, loi: 'STT/mã HS chỉ gồm chữ không dấu và số' };
-  if (BKT.hang.some(y => y !== x && y.maHS.toLowerCase() === x.maHS.toLowerCase())) return { ten, loi: 'Trùng STT với tệp khác' };
+  if (!BKT_MAU_TEN.test(ten)) return { ten, loi: 'Mã hồ sơ chỉ gồm chữ không dấu và số, tối đa 20 ký tự' };
+  if (BKT.hang.some(y => y !== x && y.maHS.toLowerCase() === x.maHS.toLowerCase())) return { ten, loi: 'Trùng mã hồ sơ với tệp khác' };
   if (BKT.d && BKT.d.ds.some(y => y.ten.toLowerCase() === thuong && y.trangThai === 'Đã lưu')) return { ten, loi: 'Bài này đã có trên hệ thống' };
   const goc = x.f.name;
   return { ten, canh: BKT_MAU_TEN.test(goc) && goc.slice(0, goc.lastIndexOf('_')).toLowerCase() !== dau.toLowerCase() };
@@ -140,9 +141,9 @@ function bktVeHang() {
   $('bktTep').disabled = BKT.dangGui;
   if (!BKT.hang.length) { box.innerHTML = ''; return; }
   const dau = bktDauTen();
-  box.innerHTML = `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tệp đã chọn</th><th>STT/Mã HS</th><th>Tên lưu trên hệ thống</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+  box.innerHTML = `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tệp đã chọn</th><th>Mã hồ sơ (tự động)</th><th>Tên lưu trên hệ thống</th><th>Trạng thái</th><th></th></tr></thead><tbody>
     ${BKT.hang.map(x => `<tr data-id="${x.id}"><td>${esc(x.f.name)}<small class="muted de-mo">${bktDL(x.f.size)}</small></td>
-      <td><input class="bkt-ma" value="${esc(x.maHS)}" maxlength="20" aria-label="STT hoặc mã học sinh" ${BKT.dangGui || x.tt === 'xong' ? 'disabled' : ''}></td>
+      <td><input class="bkt-ma" value="${esc(x.maHS)}" maxlength="20" aria-label="Mã hồ sơ" ${BKT.dangGui || x.tt === 'xong' ? 'disabled' : ''}></td>
       <td class="bkt-ten"></td><td class="bkt-tt"></td>
       <td class="de-nut">${BKT.dangGui || x.tt === 'xong' ? '' : '<button type="button" class="btn ghost small bkt-bo" title="Bỏ tệp này">✕</button>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="bkt-tong" id="bktTong" ${BKT.dangGui ? '' : 'hidden'}><progress max="100" value="0"></progress><span></span></div>
@@ -150,7 +151,7 @@ function bktVeHang() {
   box.querySelectorAll('tr[data-id]').forEach(tr => {
     const x = BKT.hang.find(y => y.id === +tr.dataset.id), o = tr.querySelector('.bkt-ma'), bo = tr.querySelector('.bkt-bo');
     o.oninput = () => { x.maHS = o.value.trim(); if (x.tt === 'loi') x.tt = 'cho'; bktCapNhatHang(); };
-    o.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); }; // Enter ở ô STT không gửi cả loạt
+    o.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); }; // Enter ở ô mã hồ sơ không gửi cả loạt
     if (bo) bo.onclick = () => { BKT.hang = BKT.hang.filter(y => y !== x); bktVeHang(); };
   });
   bktCapNhatHang(dau);
@@ -200,7 +201,7 @@ async function bktGui() {
       const t = await nenTep(x.f, (tr, n) => buoc(5 + 55 * tr / n, `Đang nén trang ${tr}/${n}`), true, toiDaMB * 1048576);
       if (t.u8.length > toiDaMB * 1048576) throw new Error(t.loi
         ? `Không nén được tệp (${/password/i.test(t.loi) ? 'PDF có mật khẩu' : t.loi}), tệp gốc ${bktDL(t.truoc)} vượt quá ${toiDaMB} MB.`
-        : `Đã nén mức cao nhất vẫn còn ${bktDL(t.sau)}, vượt quá ${toiDaMB} MB. Hãy tách tệp theo từng học sinh rồi tải lại.`);
+        : `Đã nén mức cao nhất vẫn còn ${bktDL(t.sau)}, vượt quá ${toiDaMB} MB. Hãy tách thành nhiều tệp nhỏ hơn rồi tải lại.`);
       buoc(65, `Đang gửi ${bktDL(t.sau)}…`);
       await api.post('themBaiKiemTra', { idToken: AUTH.token, ...chung, maHS: x.maHS, truoc: t.truoc, b64: cbBase64(t.u8) });
       x.tt = 'xong'; xong++;
