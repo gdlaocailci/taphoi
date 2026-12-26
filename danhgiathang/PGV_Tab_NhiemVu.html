@@ -2223,13 +2223,13 @@ function pgvMcNhanGon(phan, i) {
     return { truoc: tuKhoa, sau: donVi };
 }
 
-// giaTri[i]: chuỗi, hoặc [số đã làm, tổng số] với ô tỷ lệ. Số 0 đứng riêng và chữ "không" thì bỏ, tỷ lệ a/b luôn giữ
+// giaTri[i]: chuỗi, hoặc [số đã làm, tổng số] với ô tỷ lệ. Mọi số 0 đều hiện (0/0 buổi, 0 nguy cơ), chỉ bỏ ô chữ ghi "không"
 function pgvMcGhepNgan(phan, giaTri) {
     let kq = [], trong = v => /^(0+|không( có)?)$/i.test(v);
     phan.forEach((x, i) => {
         let v = giaTri[i];
         if (x.k === 'chu' || !v || (x.k === 'tyle' && !v[0])) return;
-        if (x.k !== 'tyle' && trong(v)) return;
+        if (x.k === 'ten' && trong(v)) return;
         if (x.k === 'ten') {
             let cuoi = kq.length ? kq[kq.length - 1] : '';
             if (!cuoi) kq.push(v);
@@ -2334,7 +2334,7 @@ function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
 }
 
 // Đối chiếu dòng minh chứng với các ô số của mô tả. Trả về danh sách a/b, hoặc null nếu dòng thiếu số liệu (vd gõ tự do từ bản cũ)
-// camSo0: mức cao nhất, ô không ghi "nếu có" mà bằng 0 (dạng gọn thì không còn trong dòng) cũng coi là thiếu
+// camSo0: mức cao nhất, ô không ghi "nếu có" mà bằng 0 cũng coi là thiếu
 function pgvMcDocSoLieu(moTaMuc, noiDung, gon, camSo0) {
     let s = noiDung, truoc, tyLe = [], phan = pgvMcTachMoTa(moTaMuc);
     do { truoc = s; s = s.replace(/\([^()]*\)/g, ''); } while (s !== truoc); // phần tên trong ngoặc có thể chứa ngày tháng
@@ -2342,8 +2342,12 @@ function pgvMcDocSoLieu(moTaMuc, noiDung, gon, camSo0) {
     let thoat = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (let i = 0; i < phan.length; i++) {
         let batSo = camSo0 && !mien.has(i);
-        if (phan[i].k !== 'tyle' && ((gon && !batSo) || phan[i].k !== 'so')) continue; // dạng gọn không ghi số 0 nên chỉ đối chiếu tỷ lệ a/b
+        if (phan[i].k !== 'tyle' && phan[i].k !== 'so') continue;
         let nhan = gon ? pgvMcNhanGon(phan, i) : pgvMcNhanSo(phan, i);
+        if (gon && phan[i].k === 'so' && !batSo) { // báo cáo nhập trước V2.9 không có số 0 nên không bắt buộc, chỉ bỏ qua số 0 đứng đúng chỗ
+            s = s.replace(new RegExp('^[,\\s]*' + [thoat(nhan.truoc), '0+', thoat(nhan.sau)].filter(Boolean).join(' ') + '(?=\\s*(,|$))'), '');
+            continue;
+        }
         let m = s.match(new RegExp([thoat(nhan.truoc), phan[i].k === 'tyle' ? '(\\d+)/(\\d+)' : '(\\d+)', thoat(nhan.sau)].filter(Boolean).join(' ')));
         if (!m || (batSo && (+m[1] === 0 || (phan[i].k === 'tyle' && +m[2] === 0)))) return null;
         if (phan[i].k === 'tyle') tyLe.push([m[1], m[2]]);
