@@ -2242,6 +2242,57 @@ function pgvMcGhepNgan(phan, giaTri) {
     return kq.join(', ') || 'không phát sinh';
 }
 
+// Ngược với pgvMcGhepNgan: tách dòng minh chứng gọn về giá trị từng ô. Trả về null nếu dòng không khớp mô tả
+function pgvMcTachNgan(phan, noiDung) {
+    let thoat = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let cum = [], giaTri = []; // mỗi cụm: một ô số (hoặc không có) và các ô chữ đứng sau nó
+    phan.forEach((x, i) => {
+        if (x.k === 'chu') return;
+        if (x.k !== 'ten') cum.push({ o: i, ten: [] });
+        else if (cum.length === 0) cum.push({ o: -1, ten: [i] });
+        else cum[cum.length - 1].ten.push(i);
+    });
+    if (noiDung !== 'không phát sinh') {
+        let mau = cum.map(c => {
+            if (c.o < 0) return '(.+?)??'; // ô chữ đứng đầu ghi "không" thì không có trong báo cáo
+            let nhan = pgvMcNhanGon(phan, c.o), tyLe = phan[c.o].k === 'tyle';
+            let so = '(?:^|, )' + [thoat(nhan.truoc), tyLe ? '(\\d+/\\d+)' : '(\\d+)', thoat(nhan.sau)].filter(Boolean).join(' ') + (c.ten.length ? '(?: \\((.+?)\\))?' : '()');
+            return tyLe ? so : `(?:${so})?`; // báo cáo nhập trước V2.9 không ghi số 0 đứng riêng
+        }).join('');
+        let m = noiDung.match(new RegExp('^' + mau + '$')), n = 1;
+        if (!m) return null;
+        for (let c of cum) {
+            if (c.o >= 0) { let v = m[n++]; giaTri[c.o] = v && phan[c.o].k === 'tyle' ? v.split('/') : v; }
+            let chu = m[n++];
+            if (!chu) continue;
+            let cacChu = c.ten.length === 1 ? [chu] : chu.split('; ');
+            if (cacChu.length !== c.ten.length) return null;
+            c.ten.forEach((i, j) => { giaTri[i] = cacChu[j]; });
+        }
+        if (pgvMcGhepNgan(phan, giaTri) !== noiDung) return null;
+    }
+    phan.forEach((x, i) => { if (x.k !== 'chu' && !giaTri[i]) giaTri[i] = x.k === 'tyle' ? ['0', '0'] : (x.k === 'so' ? '0' : 'không'); });
+    return giaTri;
+}
+
+// Mô tả của mức với số liệu đã nhập nằm đúng chỗ như ở cửa sổ nhập. Không tách được số liệu (báo cáo dạng cũ) thì giữ nguyên mô tả
+function pgvMcMoTaDaDien(dong, moTa, mc) {
+    let dau = (moTa.match(/^[^(:]{1,25}\([^)]*\)\s*:\s*/) || [''])[0], phan = pgvMcTachMoTa(moTa.slice(dau.length));
+    let cacO = phan.map((x, i) => x.k === 'chu' ? -1 : i).filter(i => i >= 0), giaTri = null;
+    if (laTieuChiDem(dong)) {
+        let cacChu = cacO.length === 1 ? [mc.noiDung] : mc.noiDung.split('; ');
+        if (cacO.length && cacChu.length === cacO.length) { giaTri = []; cacO.forEach((i, j) => { giaTri[i] = cacChu[j]; }); }
+    } else if (cacO.length && mc.gon) giaTri = pgvMcTachNgan(phan, mc.noiDung);
+    if (!giaTri) return pgvEscNV(moTa);
+    let dam = v => `<b class="text-primary">${pgvEscNV(v)}</b>`;
+    return pgvEscNV(dau) + phan.map((x, i) => {
+        if (x.k === 'chu') return pgvEscNV(x.t);
+        if (x.k === 'tyle') return dam(giaTri[i][0]) + '/' + dam(giaTri[i][1]);
+        let trongNgoac = x.k === 'ten' && x.goiY !== 'ghi rõ' && !(i > 0 && phan[i - 1].t === ', ');
+        return trongNgoac ? `(${dam(giaTri[i])})` : dam(giaTri[i]);
+    }).join('');
+}
+
 function pgvMcVeODien(moTa, giaTriCu) {
     let vung = document.getElementById('mcVungDien');
     let phan = pgvMcTachMoTa(moTa);
@@ -2421,7 +2472,7 @@ function pgvMcTenMuc(moTaMuc) {
     return m ? m[1].trim() : '';
 }
 
-// Hiện nhãn mức điểm và minh chứng ngắn ngay dưới tên tiêu chí; bấm vào để đọc yêu cầu đầy đủ của mức
+// Hiện nhãn mức điểm và minh chứng ngắn ngay dưới tên tiêu chí; bấm vào để đọc mô tả của mức kèm số liệu đã nhập
 function pgvMcVeNhanMuc() {
     let oBcao = document.getElementById('nhapBcao');
     if (!oBcao) return;
@@ -2448,7 +2499,7 @@ function pgvMcVeNhanMuc() {
         }
         khung.setAttribute('data-khoa', khoa);
         let nhan = laTieuChiDem(tr) ? `${pgvMcTenMuc(moTa)}: ${diem} tồn tại` : `${pgvMcTenMuc(moTa)} ${diem}${max && max.value.trim() ? '/' + max.value.trim() : ''}`.trim();
-        khung.innerHTML = `<summary><span class="muc" style="background:${mau}">${pgvEscNV(nhan)}</span> ${pgvEscNV(mc.noiDung)}</summary><div class="text-muted">${pgvEscNV(moTa)}</div>`;
+        khung.innerHTML = `<summary><span class="muc" style="background:${mau}">${pgvEscNV(nhan)}</span> ${pgvEscNV(mc.noiDung)}</summary><div class="text-muted">${pgvMcMoTaDaDien(tr, moTa, mc)}</div>`;
     });
 }
 
