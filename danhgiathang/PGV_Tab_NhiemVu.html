@@ -560,6 +560,17 @@
   .pgv-mc-dong .mo-ta { color: #7A3E00; background: #FFF9EF; border-left: 3px solid #E3B873; padding: 3px 8px; margin-top: 3px; }
   .pgv-mc-dong .mo-ta b { color: #111827; }
   .pgv-mc-dong .muc { color: #fff; border-radius: 4px; padding: 0 7px; font-weight: 700; white-space: nowrap; }
+  /* Cỡ chữ bảng nhập điểm trên máy tính và máy tính bảng (điện thoại có cỡ riêng ở trên) */
+  @media screen and (min-width: 769px) {
+    #bangNviec td, #bangNviec textarea.form-control, #bangNviec input.form-control, #bangNviec select.form-select { font-size: 16px; }
+    #bangNviec thead th { font-size: 15px; }
+    #bangNviec input.chonKq::placeholder { font-size: 14px; }
+    #bangNviec .pgv-mc-dong { font-size: 15px; }
+  }
+  @media screen and (min-width: 769px) and (max-width: 1100px) {
+    #bangNviec input.nhapTgGiao, #bangNviec input.nhapTgHt { font-size: 15px; padding: 4px 2px !important; }
+    #bangNviec input.chonKq::placeholder { font-size: 12.5px; }
+  }
 </style>
 <!-- Modal Nhập Minh Chứng khi đạt mức điểm tối đa -->
 <div id="modalNhapMinhChung" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;">
@@ -1538,7 +1549,7 @@ function veBangNviec(db) {
         let vTgGiao = (tGiao.toLowerCase() === "dd/mm/yyyy") ? "" : tGiao;
         let vTgHt   = (tHt.toLowerCase() === "dd/mm/yyyy") ? "" : tHt;
 
-        let htmlDiem = `<input type="text" class="form-control form-control-sm text-center fw-bold chonKq" data-config="${safeConfig}" value="${pgvEscNV(valChon)}" placeholder="-- Chọn hoặc nhập giá trị --" style="color:red; ${dsp}" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)">`;
+        let htmlDiem = `<input type="text" class="form-control form-control-sm text-center fw-bold chonKq" data-config="${safeConfig}" value="${pgvEscNV(valChon)}" placeholder="Nhập điểm" style="color:red; ${dsp}" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)">`;
         
         if (valConfig.includes("|") || valConfig.includes(";") || valConfig.includes("\n") || valConfig.trim().startsWith("-")) {
             let optsArray = [];
@@ -1614,7 +1625,7 @@ function veBangNviec(db) {
                            class="form-control form-control-sm text-center fw-bold chonKq" 
                            data-config="${safeConfig}" 
                            value="${pgvEscNV(valChon)}" 
-                           placeholder="-- Chọn hoặc nhập giá trị --"
+                           placeholder="Nhập điểm"
                            style="color:red; min-height:30px; height:auto; padding-right:22px; cursor:text; ${dsp}" 
                            onclick="moDanhSachDiem(event, this)"
                            onfocus="this.setAttribute('data-val-truoc', this.value)"
@@ -3149,7 +3160,7 @@ function addNv() {
             <td class="align-middle"><input type="text" class="form-control form-control-sm text-center nhapTgGiao" placeholder="dd/mm/yyyy"></td>
             <td class="align-middle"><input type="text" class="form-control form-control-sm text-center nhapTdo"></td>
             <td class="align-middle"><input type="text" class="form-control form-control-sm text-center nhapTgHt" placeholder="dd/mm/yyyy" onclick="ganNgayMacDinh(this)" oninput="tuDongDinhDangNgay(this)"></td>
-            <td class="align-middle"><input type="text" class="form-control form-control-sm text-center chonKq" data-config="" placeholder="-- Chọn hoặc nhập giá trị --" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)"></td>
+            <td class="align-middle"><input type="text" class="form-control form-control-sm text-center chonKq" data-config="" placeholder="Nhập điểm" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)"></td>
             <td class="text-center align-middle" style="${dspXoa}">${nutx}</td>
         </tr>`;
         tbody.append(defaultRow);
