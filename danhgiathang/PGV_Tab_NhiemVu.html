@@ -1819,7 +1819,7 @@ function xuLyBlurNhapDiem(input) {
         } else if (laMucDiemNhoNhat(dongHienTai, input.value)) {
             moModalMinhChung(dongHienTai, input.value, valTruoc, 'min');
         } else {
-            xoaMinhChungCuaDong(dongHienTai);
+            xuLyMucGiua(dongHienTai, input.value, valTruoc);
         }
     }
 }
@@ -2037,8 +2037,15 @@ function chonGiaTriDiem(ptu, giaTriDiem) {
     } else if (laMucDiemNhoNhat(dongHienTai, giaTriDiem)) {
         moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo, 'min');
     } else {
-        xoaMinhChungCuaDong(dongHienTai);
+        xuLyMucGiua(dongHienTai, giaTriDiem, giaTriTruocDo);
     }
+}
+
+// Mức giữa (Khá, Đạt...): mô tả có chỗ điền thì hỏi số liệu, không có thì bỏ dòng minh chứng cũ
+function xuLyMucGiua(dongHienTai, giaTriDiem, giaTriTruocDo) {
+    let moTa = String(giaTriDiem || '').trim() === '' ? '' : layMucTieuMucDiemCuaDong(dongHienTai, giaTriDiem);
+    if (pgvMcTachMoTa(moTa).some(x => x.k !== 'chu')) moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo, 'giua');
+    else xoaMinhChungCuaDong(dongHienTai);
 }
 
 // ===== TÍNH NĂNG NHẬP MINH CHỨNG TỰ ĐỘNG KHI ĐẠT ĐIỂM TỐI ĐA =====
@@ -2126,6 +2133,12 @@ function layMucTieuMucDiemCuaDong(dongHienTai, giaTriDiem, cheDo = "") {
     if (!isNaN(valFloat)) {
         let khop = dsMuc.find(item => item.num !== null && Math.abs(item.num - valFloat) < 1e-6);
         if (khop) return khop.txt;
+        // Điểm gõ tay nằm giữa các mức (vd 8 trong "Khá (7 - 9 điểm)"): lấy mức cao nhất có cận dưới không vượt quá điểm
+        let theoKhoang = dsMuc.map(item => {
+            let k = item.txt.match(/^[^(:]{1,25}\(\s*([\d.,]+)[^)]*điểm\s*\)/);
+            return { txt: item.txt, can: k ? parseFloat(k[1].replace(/,/g, '.')) : NaN };
+        }).filter(item => item.can <= valFloat).sort((a, b) => b.can - a.can);
+        if (theoKhoang.length > 0) return theoKhoang[0].txt;
     }
     let coSo = dsMuc.filter(item => item.num !== null);
     if (coSo.length > 0) {
@@ -2262,7 +2275,9 @@ function pgvMcVeNhanMuc() {
         let khung = tr.querySelector('.pgv-mc-dong');
         if (!mc) { if (khung) khung.remove(); return; }
         let moTa = layMucTieuMucDiemCuaDong(tr, diem), max = tr.querySelector('.nhapDiemMax');
-        let mau = laMucDiemToiDa(tr, diem) ? '#198754' : (laMucDiemNhoNhat(tr, diem) ? '#b02a37' : '#0a6fb8');
+        let cacTenMuc = [...tr.querySelectorAll('.khung-danh-sach .muc-chon')].slice(1).map(x => pgvMcTenMuc(x.textContent.replace(/^\s*[-•*]\s*/, '')));
+        let hang = cacTenMuc.indexOf(pgvMcTenMuc(moTa));
+        let mau = hang === 0 ? '#198754' : (hang === cacTenMuc.length - 1 ? '#b02a37' : (hang === 1 ? '#0a6fb8' : '#b35c00'));
         let khoa = [diem, mc.noiDung, moTa].join('|');
         if (khung && khung.getAttribute('data-khoa') === khoa) return;
         if (!khung) {
@@ -2299,6 +2314,9 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
         txtEl.placeholder = 'Hãy cho biết lý do lựa chọn mức điểm này';
         if (ghiChuEl) ghiChuEl.innerText = 'Lý do sẽ tự động gán trong ô Báo cáo tóm tắt.';
         if (canhBaoTextEl) canhBaoTextEl.innerText = 'Vui lòng nhập lý do trước khi xác nhận.';
+    } else if (cheDo === 'giua') {
+        if (tieuDeEl) tieuDeEl.innerHTML = '<i class="bi bi-pencil-square me-1"></i> Nhập số liệu cho mức điểm đã chọn';
+        if (ghiChuEl) ghiChuEl.innerText = 'Số liệu sẽ tự động gán trong ô Báo cáo tóm tắt.';
     } else {
         if (tieuDeEl) tieuDeEl.innerHTML = '<i class="bi bi-award-fill me-1"></i> Nhập minh chứng đạt điểm tối đa';
         if (nhanEl) nhanEl.innerHTML = 'Nội dung minh chứng <span class="text-danger">*</span>';
