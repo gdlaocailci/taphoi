@@ -168,15 +168,70 @@ const CB_GAN = 8, CB_GAC = 3, CB_SONG_SONG = 2, CB_THU_LAI = 3;
 const CB_TOI_DA_BAI_MB = 150, CB_TOI_DA_DA_MB = 30; // giới hạn tệp chọn (trước khi nén)
 const CB_DA_SAU_NEN_MB = 8;                         // đáp án gửi kèm mọi đoạn nên sau nén phải nhỏ
 // Mức chấm: đổi khi đổi quy tắc chấm để biểu điểm/điểm lần trước (lưu ở máy) theo quy tắc cũ không còn được dùng làm mốc
-const CB_MUC_CHAM = 'chinh-xac-2';
+const CB_MUC_CHAM = 'tung-phan-3';
 const CB_LOI_CAT = /bị cắt dở/i; // AI trả lời bị cắt (đoạn nhiều bài): chia đôi đoạn chấm lại, không thử lại nguyên đoạn
 const cbNghi = ms => new Promise(r => setTimeout(r, ms));
 const CB_LOI_DUNG = /quyền|đăng nhập|không hợp lệ|Sai mã|khoá AI|API_KEY|phiên bản|HẾT HẠN MỨC|quota|RESOURCE_EXHAUSTED/i; // lỗi thử lại cũng vô ích
 const CB_HET_HAN_MUC = /HẾT HẠN MỨC|quota|RESOURCE_EXHAUSTED/i;
 /** Ước số lượt gọi AI của một lần chấm (để giáo viên biết trước, nhất là khi dùng khoá Gemini miễn phí 20 lượt/ngày). */
-function cbUocLuot(soTrang, haiLuot) {
-  const soPhan = Math.max(1, Math.ceil((soTrang || CB_GAN) / CB_GAN));
-  return 1 + soPhan * (haiLuot ? 2 : 1);
+function cbUocLuot(soTrang, haiLuot, soPhan) {
+  soPhan = soPhan || Math.max(1, Math.ceil((soTrang || CB_GAN) / CB_GAN));
+  return soPhan * (haiLuot ? 2 : 1);
+}
+
+/* ===================== BẢN ĐỒ TRANG (bước 1 trước khi chấm) =====================
+ * AI xếp loại từng trang: đầu bài của em nào / trang tiếp / trang trắng. Web cắt đúng trang từng em, xếp 2–4 em một nhóm
+ * rồi gửi chấm với danh sách "em nào ở trang nào". AI chấm không còn phải tự đoán ranh giới bài, nên không bỏ sót,
+ * không gộp hai em, không chấm nhầm trang của em bên cạnh. */
+const CB_BD_TRANG = 20;  // số trang mỗi lần lập bản đồ
+const CB_NHOM_TRANG = 8, CB_NHOM_HS = 4; // mỗi nhóm chấm tối đa 8 trang, 4 em
+async function cbLapBanDo(nguon) {
+  const c = CB.ctx, tong = nguon.getPageCount(), trang = new Array(tong).fill(null), canhBao = [];
+  for (let tu = 0; tu < tong; tu += CB_BD_TRANG) {
+    const den = Math.min(tong, tu + CB_BD_TRANG);
+    $('cbTrangThai').textContent = `Đang lập bản đồ trang ${tu + 1}–${den}/${tong} (xác định trang của từng em)…`;
+    const tep = await cbCatDoan(nguon, { tu, den });
+    const r = await cbThuLai(() => api.post('chamBaiPDF', { cheDo: 'banDo', namHoc: c.namHoc, lop: c.lop, mon: CB.mon, dsHocSinh: c.dsTen,
+      baiLam: tep, soTrang: den - tu, uuTienAI: c.ai || '', idToken: typeof AUTH === 'object' ? AUTH.token : '' }), {});
+    if (r && r.ai && !c.ai) c.ai = r.ai;
+    (r.trang || []).forEach(t => { const i = tu + Number(t.so) - 1; if (i >= tu && i < den && !trang[i]) trang[i] = t; });
+    if (r.canhBao) canhBao.push(r.canhBao);
+  }
+  return { trang, canhBao };
+}
+/** Bản đồ trang -> danh sách bài [{hoTen, lop, tu, den}] (tu, den: trang 0-based, den không tính). Trang AI bỏ sót coi là trang tiếp. */
+function cbBaiTheoBanDo(trang) {
+  const bai = [];
+  trang.forEach((t, i) => {
+    const loai = t ? t.loai : 'tiep';
+    if (loai === 'trong') return;
+    if (loai === 'dau_bai' || !bai.length) bai.push({ hoTen: loai === 'dau_bai' ? t.hoTen || '' : '', lop: t && t.lop || '', tu: i, den: i + 1 });
+    else bai[bai.length - 1].den = i + 1;
+  });
+  return bai;
+}
+/** Xếp các bài liền nhau thành nhóm chấm (≤ CB_NHOM_TRANG trang, ≤ CB_NHOM_HS em). */
+function cbXepNhom(bai, nguon) {
+  const ds = [];
+  let g = null;
+  bai.forEach(b => {
+    if (!g || g.nhom.length >= CB_NHOM_HS || b.den - g.tu > CB_NHOM_TRANG) { g = { k: ds.length, tu: b.tu, den: b.den, nguon, tong: nguon.getPageCount(), nhom: [] }; ds.push(g); }
+    g.den = b.den; g.soGan = g.den - g.tu;
+    g.nhom.push({ hoTen: b.hoTen, lop: b.lop, tu: b.tu - g.tu + 1, den: b.den - g.tu });
+  });
+  return ds;
+}
+/** Gọi máy chủ, tự thử lại (4s, 12s, 36s) khi quá tải/mạng lỗi; lỗi quyền/hết hạn mức/bị cắt thì dừng ngay. */
+async function cbThuLai(fn, d) {
+  for (let lan = 0; ; lan++) {
+    try { return await fn(); }
+    catch (e) {
+      if (CB_LOI_DUNG.test(e.message)) { CB.dung = true; throw e; }
+      if (CB_LOI_CAT.test(e.message) || lan >= CB_THU_LAI || CB.dung) throw e;
+      d.lanThu = lan + 1; capNhatTienDoCB();
+      await cbNghi(4000 * 3 ** lan);
+    }
+  }
 }
 
 /** Kế hoạch cắt: mỗi đoạn lấy trang [tu, den) (0-based), trong đó soGan trang đầu là phần được phân công. */
@@ -297,7 +352,8 @@ async function cbGoiMotLuot(d) {
       if (!d.tep) d.tep = d.nguon ? await cbCatDoan(d.nguon, d) : c.baiLamNguyen;
       const r = await api.post('chamBaiPDF', {
         namHoc: c.namHoc, lop: c.lop, mon: CB.mon, thangDiem: c.thang, ghiChu: c.ghiChu, dsHocSinh: c.dsTen,
-        dapAn: c.dapAn, baiLam: d.tep, doan: d.nguon ? { tu: d.tu, soGan: d.soGan, soTrang: d.den - d.tu, tong: d.tong } : null,
+        dapAn: c.dapAn, baiLam: d.tep, doan: d.nguon && !d.nhom ? { tu: d.tu, soGan: d.soGan, soTrang: d.den - d.tu, tong: d.tong } : null,
+        nhom: d.nhom || null,
         chiCham: d.chiCham || null, bieuDiem: c.bieuDiem || null, uuTienAI: c.ai || '', truTayXoa: c.truTayXoa !== false,
         idToken: typeof AUTH === 'object' ? AUTH.token : ''
       });
@@ -316,7 +372,21 @@ async function cbGoiMotLuot(d) {
 async function cbChamMotDoan(d) {
   try { return await cbChamDoanGoc(d); }
   catch (e) {
-    if (!CB_LOI_CAT.test(e.message) || !d.nguon || d.soGan < 2 || CB.dung) throw e;
+    if (!CB_LOI_CAT.test(e.message) || !d.nguon || CB.dung) throw e;
+    if (d.nhom) { // nhóm theo bản đồ trang: chia đôi theo học sinh, không cắt ngang bài
+      if (d.nhom.length < 2) throw e;
+      const giua = Math.ceil(d.nhom.length / 2), kq = [], canhBao = [];
+      for (const phan of [d.nhom.slice(0, giua), d.nhom.slice(giua)]) {
+        const tu = d.tu + phan[0].tu - 1, den = d.tu + phan[phan.length - 1].den;
+        const con = { k: d.k, tu, den, soGan: den - tu, tong: d.tong, nguon: d.nguon,
+          nhom: phan.map(n => ({ ...n, tu: n.tu - (tu - d.tu), den: n.den - (tu - d.tu) })) };
+        const r = await cbChamMotDoan(con);
+        canhBao.push(r.canhBao);
+        (r.ketQua || []).forEach(y => kq.push(Number(y.trangDau) >= 1 ? { ...y, trangDau: Number(y.trangDau) + tu - d.tu } : y));
+      }
+      return { ketQua: kq, canhBao: [...new Set(canhBao.filter(Boolean))].join(' ') };
+    }
+    if (d.soGan < 2) throw e;
     const nua = Math.ceil(d.soGan / 2);
     const con = [[d.tu, nua], [d.tu + nua, d.soGan - nua]].map(([tu, soGan]) =>
       ({ k: d.k, tu, soGan, den: Math.min(d.tong, tu + soGan + CB_GAC), tong: d.tong, nguon: d.nguon, chiCham: d.chiCham }));
@@ -347,7 +417,7 @@ async function cbChamDoanGoc(d) {
   const canBa = ketQua.filter(x => x.lech && x.hoTenDoc);
   if (canBa.length && !CB.dung) {
     try {
-      const r3 = await cbGoiMotLuot({ ...d, chiCham: canBa.map(x => x.hoTenDoc) });
+      const r3 = await cbGoiMotLuot(d.nhom ? { ...d } : { ...d, chiCham: canBa.map(x => x.hoTenDoc) });
       canBa.forEach(x => {
         const y = (r3.ketQua || []).find(z => cbBoDau(z.hoTenDoc) === cbBoDau(x.hoTenDoc));
         const d3 = y && y.diem !== null && y.diem !== undefined && !isNaN(Number(y.diem)) ? Number(y.diem) : null;
@@ -442,14 +512,28 @@ async function chayChamBai() {
         nguon = await PDFLib.PDFDocument.load(tb.u8, { ignoreEncryption: true });
       } catch (e) { bao('Không cắt được file PDF, sẽ gửi cả file (chậm hơn, dễ lỗi với file dài).', 'warn'); }
     }
-    CB.doan = nguon && nguon.getPageCount() > CB_GAN
+    // Bước 1: bản đồ trang (trang nào của em nào). Lỗi thì quay về cách cũ: cắt đoạn 8 trang, AI tự tìm bài.
+    CB.banDo = null;
+    if (nguon && nguon.getPageCount() > 1) {
+      try {
+        const bd = await cbLapBanDo(nguon);
+        const bai = cbBaiTheoBanDo(bd.trang);
+        if (bai.length) { CB.banDo = { ...bd, bai }; CB.doan = cbXepNhom(bai, nguon); }
+      } catch (e) {
+        if (CB_LOI_DUNG.test(e.message)) throw e;
+        bao('Không lập được bản đồ trang (' + e.message + '), chấm theo cách cũ.', 'warn');
+      }
+    }
+    if (!CB.doan.length) CB.doan = nguon && nguon.getPageCount() > CB_GAN
       ? cbLapKeHoach(nguon.getPageCount()).map(k => ({ ...k, nguon }))
       : [{ k: 0, tu: 0, soGan: 1e9, den: 0, tong: 0, nguon: null }];
     capNhatTienDoCB();
     // Cho giáo viên biết trước số lượt AI (khoá Gemini miễn phí chỉ 20 lượt/ngày)
-    bao(`Lần chấm này chia ${CB.doan.length} phần, dùng khoảng ${cbUocLuot(nguon ? nguon.getPageCount() : 0, CB.ctx.haiLuot)} lượt gọi AI`
+    bao((CB.banDo ? `Bản đồ trang: ${CB.banDo.bai.length} bài. ` : '') + `Chấm ${CB.doan.length} phần, dùng khoảng ${cbUocLuot(0, CB.ctx.haiLuot, CB.doan.length)} lượt gọi AI`
       + (CB.ctx.haiLuot ? ' (chấm 2 lượt, chưa tính lượt 3 khi lệch).' : '.'), 'ok');
     await cbChayCacDoan(CB.doan);
+    // Bài AI bỏ sót trong một nhóm: chấm riêng từng em đó một lần
+    if (!CB.dung && CB.banDo) await cbChamLaiBaiThieuTrongNhom();
     hoanTatChamBai();
     // Còn học sinh chưa thấy bài: tự tìm lại một lần (cắt lệch nửa đoạn để bài ở chỗ chia phần nằm trọn trong một phần)
     // Bỏ qua khi có phần lỗi/hết hạn mức: giáo viên bấm "Chấm lại phần lỗi" trước, tránh tốn thêm lượt AI vô ích
@@ -555,6 +639,20 @@ async function chamLaiHocSinhThieu(tuDong = false) {
     : 'Không tìm thấy thêm bài của học sinh còn thiếu' + (loi ? ` (${loi} phần bị lỗi, thử lại sau).` : '. Có thể các em vắng hoặc bài chưa được scan.'), them.length ? 'ok' : 'warn');
 }
 
+/** Nhóm có em AI không trả kết quả (thieu): cắt riêng trang của em đó, chấm lại một lần, thay vào kết quả của nhóm. */
+async function cbChamLaiBaiThieuTrongNhom() {
+  const le = [];
+  CB.doan.filter(g => g.nhom && g.kq).forEach(g => g.kq.forEach((x, i) => {
+    if (!x.thieu || !g.nhom[i]) return;
+    const n = g.nhom[i], tu = g.tu + n.tu - 1, den = g.tu + n.den;
+    le.push({ cha: g, i, d: { k: g.k, tu, den, soGan: den - tu, tong: g.tong, nguon: g.nguon, nhom: [{ ...n, tu: 1, den: den - tu }] } });
+  }));
+  if (!le.length) return;
+  $('cbTrangThai').textContent = `Chấm lại ${le.length} bài AI còn sót…`;
+  await cbChayCacDoan(le.map(x => x.d));
+  le.forEach(({ cha, i, d }) => { const y = d.kq && d.kq[0]; if (y && !y.thieu) cha.kq[i] = { ...y, trangDau: Number(y.trangDau) + d.tu - cha.tu }; });
+}
+
 async function chamLaiDoanLoi() {
   const ds = CB.doan.filter(x => x.loi);
   if (!ds.length) return;
@@ -575,6 +673,7 @@ function veKetQuaChamBai(canhBao = [], loi = []) {
     ${loi.length ? `<div class="empty cb-loi">⚠ ${loi.length} phần chưa chấm được (${loi.map(x => x.nguon ? `trang ${x.tu + 1}–${x.tu + x.soGan}` : 'cả file').join('; ')}): ${esc(loi[0].loi)}<br>
       <button class="btn small" id="cbChamLai">🔁 Chấm lại phần lỗi</button></div>` : ''}
     ${CB.nen ? `<p class="muted">Đã nén trước khi gửi: ${esc(CB.nen)}.</p>` : ''}
+    ${CB.banDo ? `<details class="muted"><summary>Bản đồ trang: ${CB.banDo.bai.length} bài (AI xác định trang của từng em trước khi chấm)</summary><ul>${CB.banDo.bai.map(b => `<li>Trang ${b.tu + 1}${b.den - b.tu > 1 ? '–' + b.den : ''}: ${esc(b.hoTen || '(không thấy tên)')}${b.lop ? ` · lớp ghi "${esc(b.lop)}"` : ''}</li>`).join('')}</ul>${CB.banDo.canhBao.length ? `<p>⚠ ${esc(CB.banDo.canhBao.join(' '))}</p>` : ''}</details>` : ''}
     <p class="muted">AI nhận ${CB.dong.length} bài${CB.ctx.bieuDiem ? `, chấm theo biểu điểm chuẩn ${CB.ctx.bieuDiem.length} câu` : ''}${CB.ctx.haiLuot ? ', mỗi bài chấm 2 lượt' : ''}. Dòng <span class="cb-vang">vàng</span> cần xem lại (chưa khớp tên, độ tin cậy thấp, hoặc hai lượt chấm lệch nhau).</p>
     ${CB.ctx.bieuDiem ? `<details class="muted"><summary>Xem biểu điểm chuẩn AI dùng để chấm</summary><ul>${CB.ctx.bieuDiem.map(c => `<li><b>Câu ${esc(c.cau)}</b> (${cbSo(c.diemToiDa)} đ): ${c.phan.map(p => `${esc(p.ten)} – ${cbSo(p.diem)}`).join('; ')}</li>`).join('')}</ul></details>` : ''}
     <table class="ll-bang cb-bang"><thead><tr><th>Tên trên bài</th><th>Học sinh trong lớp</th><th>Điểm</th><th>Tin cậy</th><th>Ghi chú</th></tr></thead>

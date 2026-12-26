@@ -8,7 +8,7 @@
  *         ..., taiDeKiemTra, chamBaiPDF, quyenChamBai, dsQuyenChamBai, capNhatQuyenChamBai };
  *  3) Cài đặt dự án > Thuộc tính tập lệnh: thêm MỘT trong hai khoá
  *         ANTHROPIC_API_KEY   (dùng Claude)   — tuỳ chọn ANTHROPIC_MODEL, mặc định 'claude-sonnet-5-5'
- *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-3.5-flash-lite'
+ *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-3.5-flash' (để trống GEMINI_MODEL là tốt nhất)
  *     Có cả hai thì dùng Claude; Claude lỗi (hết tiền, quá tải...) thì tự chuyển sang Gemini. Không dán khoá vào mã nguồn hay đưa lên GitHub.
  *     Một lượt chấm cả lớp dùng MỘT AI: web gửi lại uuTienAI (AI đã lập biểu điểm) cho mọi phần, chỉ khi AI đó lỗi mới chuyển AI kia.
  *  4) Triển khai > Quản lý triển khai > biểu tượng bút chì > Phiên bản mới > Triển khai (giữ nguyên URL).
@@ -24,7 +24,7 @@ var CB_GEMINI_SEED = 2018;
 // Biểu điểm chuẩn lập từ đáp án được giữ trong bộ nhớ đệm 6 giờ (giới hạn của CacheService), web giữ thêm ở máy.
 var CB_BIEU_DIEM_GIAY = 21600;
 // Mức chấm: đổi khi đổi quy tắc chấm để biểu điểm cũ trong bộ nhớ đệm không còn được dùng.
-var CB_MUC_CHAM = 'chinh-xac-2';
+var CB_MUC_CHAM = 'tung-phan-3';
 // Số token tối đa AI được trả lời một đoạn. Sonnet 5.x tự "suy nghĩ" và phần suy nghĩ cũng tính vào đây,
 // 16000 như trước dễ bị cắt dở khi đoạn có nhiều bài -> mất cả đoạn. Bị cắt thì web tự chia đôi đoạn chấm lại.
 var CB_TOI_DA_TOKEN = 32000;
@@ -53,6 +53,32 @@ var CB_LUOC_DO_CHAM = cbDoiTuong_({
     }) },
     doTinCay: { type: 'string', enum: ['cao', 'trungbinh', 'thap'] }, baiDo: { type: 'boolean' }, ghiChu: { type: 'string' },
     tayXoa: cbDoiTuong_({ soCho: { type: 'integer' }, khoDoc: { type: 'boolean' } })
+  }) },
+  canhBao: { type: 'string' }
+});
+/* Chấm theo biểu điểm: AI chỉ CHÉP LẠI điều học sinh viết và KẾT LUẬN từng phần; máy chủ tự cộng điểm.
+ * Bỏ hẳn việc AI tự tính điểm (nguồn sai số lớn nhất: cộng nhầm, trừ hai lần, quên phần). */
+var CB_KET_LUAN = ['dung', 'mot_phan', 'sai', 'bo_trong', 'khong_doc_duoc'];
+var CB_LUOC_DO_CHAM_BD = cbDoiTuong_({
+  ketQua: { type: 'array', items: cbDoiTuong_({
+    stt: { type: 'integer' }, hoTenDoc: { type: 'string' }, trangDau: { type: 'integer' },
+    chiTiet: { type: 'array', items: cbDoiTuong_({
+      cau: { type: 'string' },
+      phan: { type: 'array', items: cbDoiTuong_({
+        ten: { type: 'string' }, hsViet: { type: 'string' },
+        ketLuan: { type: 'string', enum: CB_KET_LUAN }, lyDo: { type: 'string' }
+      }) }
+    }) },
+    doTinCay: { type: 'string', enum: ['cao', 'trungbinh', 'thap'] }, baiDo: { type: 'boolean' }, ghiChu: { type: 'string' },
+    tayXoa: cbDoiTuong_({ soCho: { type: 'integer' }, khoDoc: { type: 'boolean' } })
+  }) },
+  canhBao: { type: 'string' }
+});
+/* Bản đồ trang: mỗi trang của tệp là đầu bài của em nào, trang tiếp, hay trang trắng. */
+var CB_LUOC_DO_BAN_DO = cbDoiTuong_({
+  trang: { type: 'array', items: cbDoiTuong_({
+    so: { type: 'integer' }, loai: { type: 'string', enum: ['dau_bai', 'tiep', 'trong'] },
+    hoTen: { type: 'string' }, lop: { type: 'string' }, noiDung: { type: 'string' }
   }) },
   canhBao: { type: 'string' }
 });
@@ -113,11 +139,14 @@ function chamBaiPDF(b) {
   if (!vaiTro_(u.email)) throw new Error('Tài khoản ' + u.email + ' chưa được cấp quyền nhập điểm. Liên hệ quản trị để thêm email vào Danh_Muc.');
   if (!duocChamBai_(u.email)) throw new Error('Tài khoản ' + u.email + ' chưa được cấp quyền Chấm bài AI. Liên hệ quản trị để được tích quyền ở trang Phân quyền.');
   if (b && b.cheDo === 'bieuDiem') return lapBieuDiemChamBai_(b);
+  if (b && b.cheDo === 'banDo') return banDoTrangChamBai_(b);
   if (!b || !b.dapAn || !b.baiLam || !b.dapAn.data || !b.baiLam.data) throw new Error('Thiếu file đáp án hoặc file bài làm.');
   if (b.dapAn.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE || b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('Đoạn bài làm quá lớn, hãy tách nhỏ file.');
   var thang = Number(b.thangDiem) || 10;
   var dsTen = (b.dsHocSinh || []).slice(0, 80).map(String);
   var bieuDiem = chuoiBieuDiem_(b.bieuDiem);
+  // Có biểu điểm chuẩn: AI kết luận từng phần, máy tự cộng điểm (chính xác và ổn định hơn để AI tự tính)
+  if (bieuDiem) return chamTheoBieuDiem_(b, thang, dsTen);
   var lenh = 'Bạn là giáo viên tiểu học đang chấm bài kiểm tra môn ' + String(b.mon || '') + ', lớp ' + String(b.lop || '') + '.\n'
     + 'Tài liệu thứ nhất là ĐÁP ÁN / HƯỚNG DẪN CHẤM. Tài liệu thứ hai là BÀI LÀM của cả lớp: mỗi học sinh vài trang, được chụp hoặc scan lần lượt, tên học sinh ghi trên đầu bài.\n'
     + 'Với MỖI học sinh: đọc tên ghi trên bài, chấm từng câu đúng theo đáp án, cộng điểm trên thang ' + thang + ' điểm (nếu đáp án có điểm từng câu thì dùng điểm đó, nếu không thì chia đều).\n'
@@ -208,7 +237,7 @@ function goiAIChamBai_(b, lenh, luocDo) {
   for (var i = 0; i < thuTu.length; i++) {
     try {
       if (thuTu[i] === 'claude') return { ai: 'claude', chu: goiClaudeChamBai_(khoa.claude, props.getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', b, lenh, luocDo) };
-      return { ai: 'gemini', chu: goiGeminiChamBai_(khoa.gemini, props.getProperty('GEMINI_MODEL') || CB_GEMINI_MAC_DINH, b, lenh) };
+      return { ai: 'gemini', chu: goiGeminiChamBai_(khoa.gemini, props.getProperty('GEMINI_MODEL') || CB_GEMINI_MAC_DINH, b, lenh, luocDo) };
     } catch (e) { loi = e; }
   }
   throw loi;
@@ -306,7 +335,7 @@ function khoiTaiLieuClaude_(f) {
 /* Claude Sonnet 5.x KHÔNG nhận temperature (trả lỗi 400), nên độ ổn định đến từ: biểu điểm chuẩn dùng chung,
  * lược đồ JSON bắt buộc (output_config.format) và quy tắc trừ điểm cố định trong lệnh. */
 function goiClaudeChamBai_(khoa, model, b, lenh, luocDo) {
-  var noiDung = [{ type: 'text', text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, Object.assign(khoiTaiLieuClaude_(b.dapAn), { cache_control: { type: 'ephemeral' } })];
+  var noiDung = b.dapAn ? [{ type: 'text', text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, Object.assign(khoiTaiLieuClaude_(b.dapAn), { cache_control: { type: 'ephemeral' } })] : [];
   if (b.baiLam) noiDung.push({ type: 'text', text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, khoiTaiLieuClaude_(b.baiLam));
   noiDung.push({ type: 'text', text: lenh });
   function goi(coLuocDo) {
@@ -333,27 +362,30 @@ function goiClaudeChamBai_(khoa, model, b, lenh, luocDo) {
   return (r.j.content || []).map(function (c) { return c.type === 'text' ? c.text || '' : ''; }).join('');
 }
 
-function goiGeminiChamBai_(khoa, model, b, lenh) {
+function goiGeminiChamBai_(khoa, model, b, lenh, luocDo) {
   model = String(model).replace(/^models\//, '').trim();
   function phan(f) { return { inline_data: { mime_type: f.mime || 'application/pdf', data: f.data } }; }
   // Gemini 3.x: Google khuyên bỏ temperature (để mặc định); model cũ 1.x/2.x giữ temperature 0 như trước
   var cauHinh = { responseMimeType: 'application/json', seed: CB_GEMINI_SEED, maxOutputTokens: CB_TOI_DA_TOKEN * 2 };
   if (/^gemini-[12]\./.test(model)) cauHinh.temperature = 0;
+  if (luocDo) cauHinh.responseJsonSchema = luocDo;
   var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-goog-api-key': khoa },
     payload: JSON.stringify({
-      contents: [{ parts: [{ text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, phan(b.dapAn)].concat(b.baiLam ? [{ text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, phan(b.baiLam)] : [], [{ text: lenh }]) }],
+      contents: [{ parts: (b.dapAn ? [{ text: 'TÀI LIỆU 1 — ĐÁP ÁN:' }, phan(b.dapAn)] : []).concat(b.baiLam ? [{ text: 'TÀI LIỆU 2 — BÀI LÀM CỦA CẢ LỚP:' }, phan(b.baiLam)] : [], [{ text: lenh }]) }],
       generationConfig: cauHinh
     })
   });
   var j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) { /* trả về không phải JSON */ }
   if (res.getResponseCode() !== 200) {
     var loi = (j.error && j.error.message) || String(res.getResponseCode());
+    // Model không nhận lược đồ JSON: gọi lại không lược đồ (lệnh vẫn đòi đúng mẫu JSON)
+    if (luocDo && res.getResponseCode() === 400 && /schema|responseJsonSchema|response_json_schema/i.test(loi)) return goiGeminiChamBai_(khoa, model, b, lenh, null);
     // GEMINI_MODEL trong Thuộc tính tập lệnh còn ghi model đã ngừng (vd gemini-2.5-flash): tự thử lại một lần bằng model mặc định
     var khongCo = res.getResponseCode() === 404 || /no longer available|not found|deprecated/i.test(loi);
-    if (khongCo && model !== CB_GEMINI_MAC_DINH && model !== CB_GEMINI_DU_PHONG) return goiGeminiChamBai_(khoa, CB_GEMINI_MAC_DINH, b, lenh);
-    if (khongCo && model === CB_GEMINI_MAC_DINH) return goiGeminiChamBai_(khoa, CB_GEMINI_DU_PHONG, b, lenh);
+    if (khongCo && model !== CB_GEMINI_MAC_DINH && model !== CB_GEMINI_DU_PHONG) return goiGeminiChamBai_(khoa, CB_GEMINI_MAC_DINH, b, lenh, luocDo);
+    if (khongCo && model === CB_GEMINI_MAC_DINH) return goiGeminiChamBai_(khoa, CB_GEMINI_DU_PHONG, b, lenh, luocDo);
     // Hết hạn mức (khoá miễn phí 20 lượt/ngày, hoặc hết tiền): báo rõ bằng tiếng Việt, web dừng ngay, không thử lại
     if (res.getResponseCode() === 429 || /quota|RESOURCE_EXHAUSTED|exceeded/i.test(loi)) {
       var cho = /retry in ([\d.]+h)?([\d.]+m)?/i.exec(loi), gio = '';
@@ -375,4 +407,138 @@ function tachJsonChamBai_(s) {
   var t = String(s || '').replace(/```json|```/g, ''), a = t.indexOf('{'), z = t.lastIndexOf('}');
   if (a < 0 || z < a) throw new Error('AI trả lời không đúng định dạng, hãy thử lại.');
   try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { throw new Error(CB_LOI_CAT); }
+}
+
+
+/* ===================== BƯỚC 1: BẢN ĐỒ TRANG =====================
+ * Trước khi chấm, AI chỉ làm một việc đơn giản: với từng trang, cho biết đó là trang đầu bài (có họ tên) của em nào,
+ * trang tiếp của bài trước, hay trang trắng. Web dựa vào đó cắt đúng trang của từng em rồi mới gửi đi chấm,
+ * nên AI chấm không phải tự đoán ranh giới bài (nguyên nhân chính của bỏ sót, gộp nhầm hai em, chấm nhầm trang). */
+function banDoTrangChamBai_(b) {
+  if (!b.baiLam || !b.baiLam.data) throw new Error('Thiếu file bài làm.');
+  if (b.baiLam.data.length * 0.75 > CHAM_BAI_TOI_DA_BYTE) throw new Error('Đoạn bài làm quá lớn, hãy tách nhỏ file.');
+  var dsTen = (b.dsHocSinh || []).slice(0, 80).map(String);
+  var soTrang = Number(b.soTrang) || 0;
+  var lenh = 'Tài liệu là ảnh scan bài kiểm tra viết tay của học sinh tiểu học lớp ' + String(b.lop || '') + ', môn ' + String(b.mon || '') + ', nhiều em nối tiếp nhau'
+    + (soTrang ? ', tệp có đúng ' + soTrang + ' trang' : '') + '. Mỗi em làm 1–3 trang; trang đầu của mỗi bài có ô "Họ và tên" (hoặc tên ghi ở đầu trang), các trang sau thường KHÔNG ghi tên.\n'
+    + 'Nhiệm vụ: KHÔNG chấm bài. Chỉ xếp loại TỪNG trang theo thứ tự, mỗi trang đúng một mục, so = số thứ tự trang trong tệp (bắt đầu từ 1):\n'
+    + '- loai = "dau_bai": trang mở đầu bài của một học sinh (có ô/dòng họ tên đã điền, hoặc đề bắt đầu lại từ Bài 1/Câu 1). hoTen = tên đọc được; nếu gần giống một tên trong danh sách lớp thì ghi đúng tên trong danh sách. lop = lớp ghi trên bài (nếu có).\n'
+    + '- loai = "tiep": trang làm tiếp bài của em ở trang trước (không có ô họ tên mới, nội dung nối tiếp: Bài 2, Bài 3, phần giải dở...). hoTen = "".\n'
+    + '- loai = "trong": trang trắng, bìa, trang không phải bài làm.\n'
+    + '- Hai trang liền nhau cùng ghi một tên (chép lại bài, scan hai lần) thì vẫn ghi cả hai là "dau_bai" với cùng tên.\n'
+    + '- Trang có tên nhưng chỉ làm tiếp nội dung trang trước (không bắt đầu lại đề) vẫn là "dau_bai" nếu tên khác em trước.\n'
+    + '- noiDung: tóm tắt rất ngắn trang có những bài nào, vd "Bài 1, Bài 2a" hoặc "Bài 3 (tiếp)".\n'
+    + '- canhBao: trang mờ, bị cắt mép, ngược chiều... (để trống nếu không có).\n'
+    + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
+    + 'Chỉ trả về MỘT đối tượng JSON: {"trang":[{"so":1,"loai":"dau_bai","hoTen":"","lop":"","noiDung":""}],"canhBao":""}';
+  var goi = goiAIChamBai_({ baiLam: b.baiLam, uuTienAI: b.uuTienAI }, lenh, CB_LUOC_DO_BAN_DO);
+  var j = tachJsonChamBai_(goi.chu);
+  var ds = (Array.isArray(j.trang) ? j.trang : []).map(function (t) {
+    return { so: Number(t.so) || 0, loai: ['dau_bai', 'tiep', 'trong'].indexOf(t.loai) >= 0 ? t.loai : 'tiep',
+      hoTen: String(t.hoTen || '').slice(0, 100), lop: String(t.lop || '').slice(0, 20), noiDung: String(t.noiDung || '').slice(0, 120) };
+  }).filter(function (t) { return t.so >= 1 && (!soTrang || t.so <= soTrang); });
+  if (!ds.length) throw new Error('AI không lập được bản đồ trang.');
+  return { trang: ds, canhBao: String(j.canhBao || '').slice(0, 300), ai: goi.ai };
+}
+
+/* ===================== BƯỚC 2: CHẤM THEO BIỂU ĐIỂM =====================
+ * AI làm theo quy trình của giáo viên: với mỗi phần của biểu điểm, CHÉP LẠI điều học sinh viết (hsViet),
+ * so với đáp án rồi KẾT LUẬN: dung / mot_phan / sai / bo_trong / khong_doc_duoc. Máy chủ cộng điểm theo biểu điểm:
+ *   dung = đủ điểm phần · mot_phan = một nửa (làm tròn xuống 0,25) · còn lại = 0. Tẩy xoá trừ theo mức cố định. */
+function chamTheoBieuDiem_(b, thang, dsTen) {
+  var bd = (Array.isArray(b.bieuDiem) ? b.bieuDiem : []).slice(0, 60);
+  var nhom = Array.isArray(b.nhom) ? b.nhom.slice(0, 12) : [];
+  var lenh = 'Bạn là giáo viên tiểu học giỏi, chấm bài kiểm tra môn ' + String(b.mon || '') + ', lớp ' + String(b.lop || '') + ', thang ' + thang + ' điểm.\n'
+    + 'Tài liệu 1 là ĐÁP ÁN / HƯỚNG DẪN CHẤM. Tài liệu 2 là ảnh scan bài làm viết tay của học sinh.\n'
+    + (nhom.length
+      ? 'Tài liệu 2 gồm bài của ĐÚNG ' + nhom.length + ' học sinh, đã xác định sẵn trang (số trang tính trong Tài liệu 2, bắt đầu từ 1):\n'
+        + nhom.map(function (n, i) { return '  stt ' + (i + 1) + ': "' + String(n.hoTen || '(chưa rõ tên)').slice(0, 80) + '", trang ' + Number(n.tu) + (Number(n.den) > Number(n.tu) ? '–' + Number(n.den) : ''); }).join('\n') + '\n'
+        + 'Trả về ĐÚNG ' + nhom.length + ' mục trong ketQua, đúng thứ tự stt; chỉ chấm nội dung trong đúng các trang của em đó. Không gộp hai em, không bỏ em nào. Trang của em nào bị trống/không đọc được thì vẫn trả mục đó, các phần ghi "khong_doc_duoc" hoặc "bo_trong".\n'
+      : 'Tài liệu 2 có thể gồm nhiều học sinh nối tiếp nhau, tên ghi ở đầu bài. Mỗi học sinh đúng một mục, theo thứ tự trong tệp; stt = 1, 2, 3...\n'
+        + (b.doan ? '- Tệp này CHỈ LÀ MỘT ĐOẠN: chỉ chấm bài có TÊN ở ' + Number(b.doan.soGan) + ' trang đầu; các trang sau chỉ để đọc nốt bài đang dở; bỏ qua trang đầu đoạn không có tên (bài trước) và bài bắt đầu sau trang ' + Number(b.doan.soGan) + '.\n' : ''))
+    + 'BIỂU ĐIỂM CHUẨN (cau, diemToiDa, các phần và điểm từng phần): ' + chuoiBieuDiem_(bd) + '\n'
+    + 'CÁCH LÀM cho từng học sinh, từng câu, TỪNG PHẦN của biểu điểm (đúng thứ tự, đủ mọi phần, kể cả phần học sinh bỏ trống):\n'
+    + '1) hsViet: CHÉP LẠI ngắn gọn đúng những gì học sinh viết cho phần đó (số, phép tính, đơn vị, từ ngữ, phương án khoanh). Không sửa giúp. Bỏ trống thì hsViet = "".\n'
+    + '2) So hsViet với ĐÁP ÁN ĐÚNG ở Tài liệu 1 (biểu điểm chỉ để chia điểm; nếu tên phần trong biểu điểm khác Tài liệu 1 thì theo Tài liệu 1), rồi ketLuan:\n'
+    + '   - "dung": đúng như đáp án (cách diễn đạt khác nhưng đúng ý cũng là đúng; số viết 5,470 = 5,47 là đúng; cách giải khác hợp lý và kết quả đúng là đúng).\n'
+    + '   - "mot_phan": đúng một phần rõ ràng của chính phần đó (vd phép tính đúng nhưng kết quả sai khi biểu điểm gộp "phép tính và kết quả" làm một phần; ý tự luận đúng một nửa).\n'
+    + '   - "sai": viết nhưng sai. "bo_trong": không viết gì. "khong_doc_duoc": có viết nhưng thật sự không nhận ra chữ/số (trang mờ, bị cắt mép).\n'
+    + '   lyDo: rất ngắn, chỉ ghi khi không "dung" (vd "ghi cm, đúng là cm²", "thiếu dấu phẩy: 46").\n'
+    + 'QUY TẮC:\n'
+    + '- Chữ viết tay của trẻ còn non: đọc theo cách hợp lý nhất, không trừ vì chữ xấu. Chỗ đã gạch/tẩy rồi viết lại: chấm đáp án cuối cùng. Chọn nhiều phương án hoặc không rõ phương án cuối: "sai".\n'
+    + '- Không trừ dây chuyền: bước sau dùng kết quả sai của bước trước nhưng cách làm đúng thì phần cách làm của bước sau vẫn "dung"; kết quả phụ thuộc số sai thì "sai".\n'
+    + '- Đơn vị/danh số là phần riêng nếu biểu điểm có; sai đơn vị chỉ mất phần đơn vị.\n'
+    + '- Chỉ ghi kết quả mà không trình bày khi đáp án yêu cầu trình bày: phần kết quả "dung", phần trình bày/phép tính "bo_trong".\n'
+    + '- Không suy đoán ý học sinh không viết; không tự thêm tiêu chí ngoài đáp án.\n'
+    + '- tayXoa: soCho = số chỗ tẩy, gạch, viết đè trên cả bài; khoDoc = true nếu bài bẩn/khó đọc. (Máy tự trừ theo mức, KHÔNG trừ trong ketLuan.)\n'
+    + '- hoTenDoc: tên trên bài (khớp danh sách lớp thì ghi đúng tên trong danh sách). trangDau = trang có tên. baiDo = true nếu bài còn trang tiếp không có trong tệp.\n'
+    + '- doTinCay: "cao" nếu đọc rõ hết; "trungbinh" nếu vài chỗ phải đoán; "thap" nếu có phần khong_doc_duoc hoặc nghi ngờ nhiều.\n'
+    + '- ghiChu: chỉ điều giáo viên cần biết thêm (cách giải khác, nghi ngờ). canhBao: trang mờ, cắt mép, sai đề... ("" nếu không có).\n'
+    + (b.ghiChu ? '- Lưu ý của giáo viên (ưu tiên cao nhất): ' + String(b.ghiChu).slice(0, 500) + '\n' : '')
+    + (Array.isArray(b.chiCham) && b.chiCham.length ? '- LẦN NÀY CHỈ CHẤM các học sinh: ' + JSON.stringify(b.chiCham.slice(0, 80).map(String)) + '.\n' : '')
+    + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
+    + 'Chỉ trả về MỘT đối tượng JSON theo mẫu: {"ketQua":[{"stt":1,"hoTenDoc":"","trangDau":1,"chiTiet":[{"cau":"1","phan":[{"ten":"","hsViet":"","ketLuan":"dung","lyDo":""}]}],"doTinCay":"cao","baiDo":false,"ghiChu":"","tayXoa":{"soCho":0,"khoDoc":false}}],"canhBao":""}';
+
+  var goi = goiAIChamBai_(b, lenh, CB_LUOC_DO_CHAM_BD);
+  var j = tachJsonChamBai_(goi.chu);
+  var ds = (Array.isArray(j.ketQua) ? j.ketQua : []).map(function (x) { return tinhDiemTheoBieuDiem_(x, bd, thang, b.truTayXoa !== false); });
+  // Chấm theo nhóm: gắn đúng tên/trang đã xác định từ bản đồ trang theo stt (AI đọc tên sai cũng không lệch bài)
+  if (nhom.length) {
+    var theoStt = {};
+    ds.forEach(function (x, i) { var k = x.stt >= 1 && x.stt <= nhom.length && !theoStt[x.stt] ? x.stt : i + 1; if (!theoStt[k]) theoStt[k] = x; });
+    ds = nhom.map(function (n, i) {
+      var x = theoStt[i + 1];
+      if (!x) return { stt: i + 1, hoTenDoc: String(n.hoTen || ''), trangDau: Number(n.tu) || null, diem: null, doTinCay: 'thap', baiDo: false, chiTiet: [],
+        ghiChu: 'AI không trả kết quả cho bài này; cần chấm lại.', thieu: true };
+      if (n.hoTen) x.hoTenDoc = String(n.hoTen);
+      x.trangDau = Number(n.tu) || x.trangDau;
+      return x;
+    });
+  }
+  if (!ds.length) throw new Error('AI không đọc được bài nào. Kiểm tra lại file (ảnh rõ, đúng môn) rồi thử lại.');
+  return { ketQua: ds, canhBao: String(j.canhBao || '').slice(0, 300), ai: goi.ai };
+}
+
+/** Một bài AI trả về (kết luận từng phần) -> điểm do MÁY tính theo biểu điểm chuẩn. */
+function tinhDiemTheoBieuDiem_(x, bd, thang, coTruTayXoa) {
+  x = x || {};
+  function chuan(s) { return String(s || '').toLowerCase().replace(/^(câu|cau|bài|bai)\s*/, '').replace(/[^0-9a-zđ]/g, ''); }
+  var aiCau = Array.isArray(x.chiTiet) ? x.chiTiet : [];
+  var conLai = aiCau.slice(), thieuCau = [], coKhongDoc = false, loi = [];
+  var chiTiet = bd.map(function (c, ci) {
+    // Ghép câu AI trả với câu trong biểu điểm theo mã câu; không thấy thì lấy theo thứ tự
+    var k = -1;
+    for (var i = 0; i < conLai.length; i++) if (chuan(conLai[i] && conLai[i].cau) === chuan(c.cau)) { k = i; break; }
+    var a = k >= 0 ? conLai.splice(k, 1)[0] : (aiCau[ci] && conLai.indexOf(aiCau[ci]) >= 0 ? conLai.splice(conLai.indexOf(aiCau[ci]), 1)[0] : null);
+    if (!a) { thieuCau.push(c.cau); return { cau: c.cau, diem: 0 }; }
+    var aiPhan = Array.isArray(a.phan) ? a.phan : [];
+    var phanBD = (c.phan && c.phan.length) ? c.phan : [{ ten: 'Cả câu', diem: c.diemToiDa }];
+    var diem = 0;
+    phanBD.forEach(function (p, pi) {
+      var q = aiPhan[pi] || {};
+      var kl = CB_KET_LUAN.indexOf(q.ketLuan) >= 0 ? q.ketLuan : 'sai';
+      if (!aiPhan[pi]) kl = 'khong_doc_duoc';
+      var d = kl === 'dung' ? Number(p.diem) || 0 : kl === 'mot_phan' ? Math.floor((Number(p.diem) || 0) / 2 * 4) / 4 : 0;
+      diem += d;
+      if (kl === 'khong_doc_duoc') coKhongDoc = true;
+      if (kl !== 'dung') loi.push('Câu ' + c.cau + ' – ' + (p.ten || 'phần ' + (pi + 1)) + ': ' + { mot_phan: 'đúng một phần', sai: 'sai', bo_trong: 'bỏ trống', khong_doc_duoc: 'không đọc được' }[kl]
+        + (q.lyDo ? ' (' + String(q.lyDo).slice(0, 80) + ')' : (kl === 'sai' && q.hsViet ? ' (bài ghi: ' + String(q.hsViet).slice(0, 40) + ')' : '')) + ' −' + soVN_((Number(p.diem) || 0) - d));
+    });
+    return { cau: c.cau, diem: Math.round(diem * 100) / 100 };
+  });
+  var tong = chiTiet.reduce(function (s, c) { return s + c.diem; }, 0);
+  var tin = ['cao', 'trungbinh', 'thap'].indexOf(x.doTinCay) >= 0 ? x.doTinCay : 'trungbinh';
+  if (coKhongDoc || thieuCau.length) tin = 'thap';
+  var ghi = [];
+  if (thieuCau.length) ghi.push('AI không trả câu ' + thieuCau.join(', ') + ' (tính 0 điểm), nên xem lại.');
+  var tx = tayXoaChamBai_(x.tayXoa, thang, coTruTayXoa);
+  if (tx.ghi) ghi.push(tx.ghi);
+  if (loi.length) ghi.push(loi.join('. ') + '.');
+  if (x.ghiChu) ghi.push(String(x.ghiChu).slice(0, 300));
+  var d = Math.round(Math.min(thang, Math.max(0, tong - tx.tru)) * 100) / 100;
+  return {
+    stt: Number(x.stt) || 0, hoTenDoc: String(x.hoTenDoc || '').slice(0, 100), trangDau: Number(x.trangDau) || null,
+    diem: d, doTinCay: tin, baiDo: x.baiDo === true || x.baiDo === 'true', ghiChu: ghi.join(' ').slice(0, 1200),
+    chiTiet: chiTiet, tayXoa: { soCho: tx.soCho, muc: tx.muc, tru: tx.tru }
+  };
 }
