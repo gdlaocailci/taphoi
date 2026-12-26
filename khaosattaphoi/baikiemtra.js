@@ -1,7 +1,7 @@
 /* =====================================================================
  * BÀI KIỂM TRA CỦA HỌC SINH (máy chủ: BaiKiemTra.gs)
  * - Tải lên: mọi người đã đăng nhập bằng email, và quản trị.
- * - Xem, tải xuống: người tải lên, quản trị, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
+ * - Xem, tải xuống: quản trị và người được nhập điểm (mọi bài), người tải lên, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
  * - Hết năm học, bài chuyển sang lưu trữ: chỉ quản trị xem được.
  * - Xoá: chỉ quản trị. Máy chủ kiểm tra lại mọi quyền; ẩn/hiện ở đây chỉ để hiển thị.
  * - Tệp PDF được nén trên trình duyệt (nenpdf.js, giữ màu để còn thấy bút đỏ) rồi gửi lần lượt từng bài.
@@ -57,7 +57,7 @@ async function moBaiKT(lamMoi) {
 function bktVeKhung() {
   const dm = state.dm || {}, m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
   $('bktKetQua').innerHTML = `<form class="de-form" id="bktForm">
-    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">PDF tự nén, tự đặt tên <b>Lớp_Môn_Đợt_Mã hồ sơ.pdf</b> và lưu trên Google Drive của trường. Chỉ bạn, quản trị và người được chỉ định xem được.</p></header>
+    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">PDF tự nén, tự đặt tên <b>Lớp_Môn_Đợt_Mã hồ sơ.pdf</b> và lưu trên Google Drive của trường. Chỉ bạn, quản trị, người được nhập điểm và người được chỉ định xem được.</p></header>
     <div class="bkt-nhap">
       <label class="field"><span>Lớp</span><select name="lop" required>${bktOpt(bktDsLop(''), '', 'Chọn lớp')}</select></label>
       <label class="field"><span>Môn</span><select name="mon" required>${bktOpt(BKT.d.mon, '', 'Chọn môn')}</select></label>
@@ -239,7 +239,7 @@ function bktVeLoc() {
 function bktVeBang() {
   const L = BKT.loc, ds = BKT.d.ds.filter(x => Object.keys(L).every(k => !L[k] || x[k] === L[k]));
   const an = BKT.d.luuTru && !BKT.d.xoa; // năm học đã lưu trữ, người xem không phải quản trị
-  $('bktMoTa').textContent = BKT.d.xoa ? (BKT.d.luuTru ? 'Năm học đã lưu trữ: chỉ quản trị thấy các bài này.' : 'Quản trị thấy mọi bài.') : 'Chỉ gồm bài bạn tải lên và bài bạn được chỉ định xem.';
+  $('bktMoTa').textContent = BKT.d.xoa ? (BKT.d.luuTru ? 'Năm học đã lưu trữ: chỉ quản trị thấy các bài này.' : 'Quản trị thấy mọi bài.') : BKT.d.xemHet && !BKT.d.luuTru ? 'Bạn được nhập điểm nên xem được mọi bài.' : 'Chỉ gồm bài bạn tải lên và bài bạn được chỉ định xem.';
   $('bktBang').innerHTML = !ds.length ? `<div class="empty">${an ? '🗄 Năm học này đã kết thúc, bài kiểm tra chuyển sang lưu trữ và chỉ quản trị xem được.' : BKT.d.ds.length ? 'Không có bài nào khớp bộ lọc.' : 'Chưa có bài kiểm tra nào trong năm học này.'}</div>`
     : `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tên tệp</th><th>Lớp</th><th>Môn</th><th>Đợt</th><th>Ngày tải</th><th>Người tải</th><th>Trạng thái</th><th></th></tr></thead><tbody>
     ${ds.map(x => { const con = x.trangThai === 'Đã lưu';
@@ -377,7 +377,7 @@ const bktTenLop = l => !l ? 'Mọi lớp' : /^K\d$/.test(l) ? 'Khối ' + l[1] :
 function bktVeQuyen() {
   const d = BKT.quyen, khoi = [...new Set(d.lop.map(bktKhoiCua))].filter(k => /^\d$/.test(k)).sort();
   $('bktQuyen').innerHTML = `<section class="q-card"><header><h3>Người được xem bài kiểm tra <span class="q-dem">${d.ds.length}</span></h3>
-      <p class="muted">Xem và tải xuống được bài trong phạm vi đã chọn, không xoá được. Người tải lên và quản trị luôn xem được, không cần thêm.</p></header>
+      <p class="muted">Xem và tải xuống được bài trong phạm vi đã chọn, không xoá được. Người tải lên, quản trị và giáo viên nhập điểm (xem được mọi bài) không cần thêm vào đây.</p></header>
     <form class="q-them" data-loai="tai" id="bktQThem">
       <input type="text" name="email" placeholder="Nhập email, nhiều email cách nhau bằng dấu phẩy" autocomplete="off" aria-label="Email được xem bài kiểm tra">
       <select name="mon" aria-label="Môn được xem">${bktOpt(d.mon, '', 'Mọi môn')}</select>
