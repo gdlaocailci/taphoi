@@ -25,7 +25,7 @@ const bktDsLop = khoi => (state.dm?.lop || []).map(l => l.lop).filter(l => !khoi
 async function moBaiKT(lamMoi) {
   const box = $('bktKetQua'), nam = $('namHoc').value;
   if (!bktDaDN()) {
-    BKT.d = null; BKT.ai = null;
+    BKT.d = null; BKT.ai = null; BKT.luot++; // bỏ kết quả của lượt đang chờ
     box.innerHTML = `<div class="empty">🔒 Đăng nhập Google bằng email để tải lên và xem bài kiểm tra.
       <p><button class="btn primary" id="bktDN">Đăng nhập</button></p></div>`;
     $('bktDN').onclick = moDangNhap;
@@ -34,14 +34,15 @@ async function moBaiKT(lamMoi) {
   if (lamMoi || !BKT.d || BKT.ai !== bktAi() || BKT.nam !== nam || Date.now() - BKT.luc > 60000) {
     const luot = ++BKT.luot, ai = bktAi();
     if (BKT.ai !== ai || BKT.nam !== nam) { BKT.d = null; if (!$('bktForm') || BKT.ai !== ai) box.innerHTML = '<div class="row skeleton"></div>'.repeat(3); }
+    // Ghi nhận tài khoản NGAY khi hỏi: nếu chờ có kết quả mới ghi, bộ theo dõi 1,5 giây ở cuối tệp sẽ hỏi lại mãi
+    BKT.ai = ai; BKT.nam = nam;
     tai(true);
     try {
       const d = await api.post('dsBaiKiemTra', { idToken: AUTH.token, namHoc: nam });
       if (luot !== BKT.luot) return; // đã đổi năm học hoặc tài khoản trong lúc chờ
-      Object.assign(BKT, { d, ai, nam, luc: Date.now() });
+      BKT.d = d; BKT.luc = Date.now();
     } catch (e) {
       if (luot !== BKT.luot) return;
-      BKT.ai = ai; BKT.nam = nam; // không tự hỏi lại liên tục khi lỗi
       box.innerHTML = `<div class="empty">Không tải được danh sách bài kiểm tra: ${esc(e.message)}</div>`;
       bao(e.message, 'err'); xuLyLoiQuyen(e.message); return;
     } finally { tai(false); }
@@ -176,6 +177,7 @@ function bktTienDo(ds, i, phan) {
 
 async function bktGui() {
   if (BKT.dangGui) return;
+  if (!BKT.d) { bao('Danh sách đang tải, vui lòng bấm Lưu lại sau giây lát.', 'warn'); return; }
   if (!bktDaDN()) { bao('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'err'); moDangNhap(); return; }
   const dau = bktDauTen(), ds = [];
   let canh = 0;
@@ -225,7 +227,7 @@ function bktVeLoc() {
   $('bktLoc').innerHTML = `<label class="field"><span>Năm học</span><select id="bktNam">${bktOpt(state.dm?.namHoc || [BKT.nam], BKT.nam)}</select></label>`
     + o('khoi', 'Khối', co('khoi'), 'Tất cả') + o('lop', 'Lớp', co('lop').filter(l => !L.khoi || ds.some(x => x.lop === l && x.khoi === L.khoi)), 'Tất cả')
     + o('mon', 'Môn', co('mon'), 'Tất cả') + o('dot', 'Đợt', co('dot'), 'Tất cả');
-  $('bktLoc').querySelectorAll('[data-loc]').forEach(s => s.onchange = () => { L[s.dataset.loc] = s.value; bktVeLoc(); bktVeBang(); });
+  $('bktLoc').querySelectorAll('[data-loc]').forEach(s => s.onchange = () => { L[s.dataset.loc] = s.value; if (BKT.d) { bktVeLoc(); bktVeBang(); } });
   $('bktNam').disabled = BKT.dangGui;
   $('bktNam').onchange = ev => { $('namHoc').value = ev.target.value; moBaiKT(true); };
 }
@@ -267,7 +269,7 @@ async function bktLay(ma, xem, btn) {
   } finally { btn.disabled = false; btn.innerHTML = cu; tai(false); }
 }
 async function bktXoa(ma, btn) {
-  const x = BKT.d.ds.find(y => y.ma === ma);
+  const x = BKT.d?.ds.find(y => y.ma === ma);
   if (!x || !confirm(`Xoá bài ${x.ten}?\nTệp được chuyển vào thùng rác Drive (khôi phục được trong 30 ngày).`)) return;
   btn.disabled = true; tai(true);
   try {
