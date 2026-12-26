@@ -31,6 +31,7 @@ async function moQuyen(lamMoi) {
   $('quyenKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(4);
   tai(true);
   moMon();
+  moQuyenBai();
   try {
     const [d, cb] = await Promise.all([api.post('dsQuyen', { idToken: AUTH.token }),
       api.post('dsQuyenChamBai', { idToken: AUTH.token }).catch(() => null)]); // máy chủ chưa có: ẩn ô tích

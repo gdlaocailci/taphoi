@@ -1,7 +1,7 @@
 /* =====================================================================
  * NÉN TỆP TRƯỚC KHI CHẤM BÀI (chạy hoàn toàn trên trình duyệt, không gửi tệp đi đâu)
  * Bản chụp/scan bằng điện thoại thường nặng 1–3 MB mỗi trang. Mỗi trang được vẽ lại
- * ở khoảng 150 DPI (cạnh dài tối đa NEN_CANH_DAI điểm ảnh), chuyển ảnh xám JPEG rồi ghép lại
+ * ở khoảng 150 DPI (cạnh dài tối đa NEN_CANH_DAI điểm ảnh), chuyển ảnh JPEG (xám khi chấm AI, giữ màu khi lưu bài kiểm tra) rồi ghép lại
  * thành PDF bằng pdf-lib: chữ viết tay vẫn đủ rõ để AI đọc, tệp nhẹ đi nhiều lần.
  * Tệp vốn đã nhẹ (VD PDF soạn trên máy tính) hoặc nén không lợi thì giữ nguyên tệp gốc.
  * Thư viện: pdfjs/pdf.min.js (Mozilla pdf.js 3.11.174, bản legacy cho trình duyệt cũ), nạp khi cần.
@@ -21,16 +21,18 @@ const nenNapPdfJs = () => window.pdfjsLib ? Promise.resolve() : nenPdfJsNap || (
 
 const nenMB = n => (n / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' MB';
 
-/** Vẽ nguồn (trang PDF hoặc ảnh) lên canvas nền trắng, chuyển xám, trả về byte JPEG. */
-async function nenVeJpeg(rong, cao, ve) {
+/** Vẽ nguồn (trang PDF hoặc ảnh) lên canvas nền trắng, chuyển xám (trừ khi giuMau), trả về byte JPEG. */
+async function nenVeJpeg(rong, cao, ve, giuMau) {
   const cv = document.createElement('canvas');
   cv.width = Math.max(1, Math.round(rong)); cv.height = Math.max(1, Math.round(cao));
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
   await ve(ctx, cv);
-  const im = ctx.getImageData(0, 0, cv.width, cv.height), p = im.data;
-  for (let i = 0; i < p.length; i += 4) { const y = (p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8; p[i] = p[i + 1] = p[i + 2] = y; }
-  ctx.putImageData(im, 0, 0);
+  if (!giuMau) {
+    const im = ctx.getImageData(0, 0, cv.width, cv.height), p = im.data;
+    for (let i = 0; i < p.length; i += 4) { const y = (p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8; p[i] = p[i + 1] = p[i + 2] = y; }
+    ctx.putImageData(im, 0, 0);
+  }
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', NEN_CHAT_LUONG));
   cv.width = cv.height = 0; // giải phóng bộ nhớ ngay, máy yếu/điện thoại đỡ treo
   if (!blob) throw new Error('Trình duyệt không tạo được ảnh JPEG');
@@ -38,7 +40,7 @@ async function nenVeJpeg(rong, cao, ve) {
 }
 
 /** Nén một tệp PDF. tienDo(i, n) báo trang đang nén. Trả về Uint8Array mới, hoặc null nếu không cần/không lợi. */
-async function nenPdf(u8, tienDo) {
+async function nenPdf(u8, tienDo, giuMau) {
   await Promise.all([nenNapPdfJs(), cbNapPdfLib()]);
   const doc = await pdfjsLib.getDocument({ data: u8.slice(), isEvalSupported: false }).promise; // slice: pdf.js chiếm bộ đệm gốc
   try {
@@ -51,7 +53,7 @@ async function nenPdf(u8, tienDo) {
       const goc = trang.getViewport({ scale: 1 }); // đơn vị điểm (1/72 inch), đã tính xoay trang
       const tl = Math.min(NEN_DPI / 72, NEN_CANH_DAI / Math.max(goc.width, goc.height));
       const vp = trang.getViewport({ scale: tl });
-      const jpg = await nenVeJpeg(vp.width, vp.height, ctx => trang.render({ canvasContext: ctx, viewport: vp, background: '#fff' }).promise);
+      const jpg = await nenVeJpeg(vp.width, vp.height, ctx => trang.render({ canvasContext: ctx, viewport: vp, background: '#fff' }).promise, giuMau);
       const anh = await moi.embedJpg(jpg);
       moi.addPage([goc.width, goc.height]).drawImage(anh, { x: 0, y: 0, width: goc.width, height: goc.height });
       trang.cleanup();
@@ -75,13 +77,14 @@ async function nenAnh(file) {
 /**
  * Đọc và nén một tệp người dùng chọn. Không nén được (máy yếu, PDF hỏng/có mật khẩu...) thì dùng nguyên tệp gốc.
  * Trả về { mime, u8, ten, truoc, sau } — truoc/sau là dung lượng trước/sau nén (bằng nhau nếu giữ nguyên).
+ * giuMau: giữ màu (bút đỏ chấm bài) thay vì chuyển xám.
  */
-async function nenTep(file, tienDo) {
+async function nenTep(file, tienDo, giuMau) {
   const goc = new Uint8Array(await file.arrayBuffer());
   const laPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   let u8 = null, mime = laPdf ? 'application/pdf' : (file.type || 'application/pdf');
   try {
-    if (laPdf) u8 = await nenPdf(goc, tienDo);
+    if (laPdf) u8 = await nenPdf(goc, tienDo, giuMau);
     else if (/^image\//.test(file.type)) { u8 = await nenAnh(file); if (u8) mime = 'image/jpeg'; }
   } catch (e) { console.warn('Không nén được ' + file.name + ', dùng tệp gốc:', e); u8 = null; }
   if (!u8) { u8 = goc; mime = laPdf ? 'application/pdf' : (file.type || 'application/pdf'); }
