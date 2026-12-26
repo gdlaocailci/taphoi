@@ -231,7 +231,7 @@ async function moChiTietLop(i, k) {
       <label class="field grow"><span>Ghi chú</span><textarea name="ghiChu" rows="3" maxlength="500" placeholder="${suaDuoc ? 'Nội dung cần lưu ý' : 'Không có ghi chú'}">${esc(c.ghiChu)}</textarea></label>
     </div></fieldset>
     <datalist id="lcNguoi">${nguoi.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="de-act">${suaDuoc ? '<button class="btn primary" type="submit">💾 Lưu</button>' : `<span class="muted">🔒 ${duocDatLich() ? 'Lịch này do người khác đặt, chỉ người đặt mới sửa được.' : 'Quản trị và người được nhập điểm đăng nhập để đặt lịch.'}</span>`}</div>
+    <div class="de-act">${suaDuoc ? '<button class="btn primary" type="submit">💾 Lưu</button>' : `<span class="muted">🔒 ${duocDatLich() ? 'Lịch này do người khác đặt, chỉ người đặt hoặc quản trị sửa được.' : 'Quản trị và người được nhập điểm đăng nhập để đặt lịch.'}</span>`}</div>
   </form>`;
   $('hopThoai').hidden = false;
   const f = $('lcForm');
