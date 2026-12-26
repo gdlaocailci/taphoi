@@ -1080,7 +1080,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
 
       $('#khuNhiemVu *').prop('disabled', false); canbHientai = kq; const hs = $('#hopChonGv');
       
-      var isSelf = (kq.canb && kq.canb.taik === window.PGV_ID_TC);
+      var isSelf = (kq.canb && String(kq.canb.taik || '').trim().toLowerCase() === String(window.PGV_ID_TC || '').trim().toLowerCase());
       var quyen = kq.quyen || '';
       var perms = kq.perms || {};
       window.PGV_PERMS = perms;
@@ -1113,7 +1113,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
       if (typeof kiemTraHienThiTabTieuChi === 'function') kiemTraHienThiTabTieuChi();
       if (typeof kiemTraHienThiNutQuyChe === 'function') kiemTraHienThiNutQuyChe();
       
-      var canEditScore = coQuyen('nv_sua_diem_ct', (quyen === 'xx' && !isSelf) || quyen === 'xxx');
+      var canEditScore = !isSelf && coQuyen('nv_sua_diem_ct', quyen === 'xx' || quyen === 'xxx'); // không ai tự sửa điểm cộng/trừ của mình
       var canSaveForOther = coQuyen('nv_ghi_ykien_ld', quyen === 'xxx' || quyen === 'xx' || quyen === 'gs');
       var canSaveForSelf = coQuyen('btn_luu_tam', true);
       var canShowDeleteButton = coQuyen('nv_xoa_dong', quyen === 'xxx');

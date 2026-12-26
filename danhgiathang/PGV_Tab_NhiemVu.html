@@ -743,10 +743,8 @@ function kiemTraQuyenTruyCap() {
     var selectGv = document.getElementById("hopChonGv"); 
     var nutLuu = document.getElementById("nutLuuTam"); 
     var nutNop = document.getElementById("nutNopBcao");
-    var diemThuong = document.getElementById("nhapDiemThuong");
     var isBGH = kiemTraLaBGH();
     var isGS = kiemTraLaGS();
-    var isXXX = kiemTraLaXXX(); // <-- Kiểm tra riêng quyền xxx
 
     if (cotETonTai && selectGv && selectGv.style.display !== "none") {
         var daChon = selectGv.value && selectGv.value !== "";
@@ -773,16 +771,6 @@ function kiemTraQuyenTruyCap() {
         } 
     }
 
-    // --- QUY ĐỊNH RIÊNG CHO Ô ĐIỂM CỘNG/TRỪ ---
-    // Chỉ người được cấp quyền "Sửa ô Điểm cộng/trừ" mới được sửa, khi hồ sơ chưa Khóa và không phải hồ sơ của chính mình
-    if (diemThuong) {
-        if (pgvTabCoQuyen('nv_sua_diem_ct', isXXX) && trangThaiKhoa !== "Khóa" && !window.PGV_IS_SELF) {
-            diemThuong.disabled = false;
-        } else {
-            diemThuong.disabled = true;
-        }
-    }
-    
     apDungKhoaGiaoDien(); 
 }
 
@@ -1017,6 +1005,9 @@ function apDungKhoaGiaoDien() {
     var daChonGvKhac = selectGv && selectGv.style.display !== "none" && selectGv.value && selectGv.value !== "";
     let isBGH = kiemTraLaBGH() || pgvTabCoQuyen('nv_ghi_ykien_ld', false);
     let isGS = kiemTraLaGS();
+
+    // Điểm cộng/trừ: chỉ người có quyền "Sửa ô Điểm cộng/trừ" được sửa, khi hồ sơ chưa Khóa và không phải hồ sơ của chính mình
+    $('#nhapDiemThuong').prop('disabled', isLocked || window.PGV_IS_SELF !== false || !pgvTabCoQuyen('nv_sua_diem_ct', kiemTraLaXXX()));
 
     $('#nhapSngayNghi, #nhapLdoNghi, #oNoiDungYkienLanhDao').prop('disabled', isLocked);
     $('#nhapYkien, #nhapBcao').prop('disabled', false);
