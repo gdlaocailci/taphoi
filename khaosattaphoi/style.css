@@ -696,7 +696,7 @@ body.tab-quyen .filters{display:none}
 .bkt-tha:hover,.bkt-tha.keo,.bkt-tha:focus-within{border-color:var(--blue);background:#eff6ff}
 .bkt-tha input{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
 .bkt-tha b{color:var(--navy)}
-.bkt-ma{width:110px;padding:7px 9px}
+.bkt-ma{width:165px;padding:7px 9px}
 .bkt-ten{font-weight:600;word-break:break-all}
 .bkt-tt small{display:block;margin-top:3px;font-size:.78rem;color:var(--muted)}
 .bkt-tt progress,.bkt-tong progress{width:100%;height:10px;accent-color:var(--blue)}
