@@ -95,7 +95,6 @@ const bktMaTep = ten => BKT_MAU_TEN.test(ten) ? ten.slice(ten.lastIndexOf('_') +
 function bktThemTep(files) {
   if (BKT.dangGui) { bao('Đang tải lên, vui lòng chờ xong rồi thêm tệp.', 'warn'); return; }
   const loi = [];
-  BKT.hang = BKT.hang.filter(x => x.tt !== 'xong');
   [...files].forEach(f => {
     if (!/\.pdf$/i.test(f.name)) loi.push(f.name + ' không phải PDF');
     else if (f.size > BKT_GOC_MB * 1048576) loi.push(`${f.name} vượt quá ${BKT_GOC_MB} MB`);
@@ -144,9 +143,9 @@ function bktVeHang() {
   const dau = bktDauTen();
   box.innerHTML = `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tệp đã chọn</th><th>Mã hồ sơ (tự động)</th><th>Tên lưu trên hệ thống</th><th>Trạng thái</th><th></th></tr></thead><tbody>
     ${BKT.hang.map(x => `<tr data-id="${x.id}"><td>${esc(x.f.name)}<small class="muted de-mo">${bktDL(x.f.size)}</small></td>
-      <td><input class="bkt-ma" value="${esc(x.maHS)}" maxlength="20" aria-label="Mã hồ sơ" ${BKT.dangGui || x.tt === 'xong' ? 'disabled' : ''}></td>
+      <td><input class="bkt-ma" value="${esc(x.maHS)}" maxlength="20" aria-label="Mã hồ sơ" ${BKT.dangGui ? 'disabled' : ''}></td>
       <td class="bkt-ten"></td><td class="bkt-tt"></td>
-      <td class="de-nut">${BKT.dangGui || x.tt === 'xong' ? '' : '<button type="button" class="btn ghost small bkt-bo" title="Bỏ tệp này">✕</button>'}</td></tr>`).join('')}</tbody></table></div>
+      <td class="de-nut">${BKT.dangGui ? '' : '<button type="button" class="btn ghost small bkt-bo" title="Bỏ tệp này">✕</button>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="bkt-tong" id="bktTong" ${BKT.dangGui ? '' : 'hidden'}><progress max="100" value="0"></progress><span></span></div>
     <div class="de-act"><button class="btn primary" type="submit" id="bktNutGui"></button></div>`;
   box.querySelectorAll('tr[data-id]').forEach(tr => {
@@ -169,7 +168,6 @@ function bktCapNhatHang(dau = bktDauTen()) {
     tr.querySelector('.bkt-tt').innerHTML = bktTTHang(x, k);
   });
   const n = $('bktNutGui');
-  if (n) n.parentElement.hidden = !BKT.dangGui && BKT.hang.every(x => x.tt === 'xong'); // đã lưu hết: không cần nút
   if (n) { n.disabled = BKT.dangGui || !san; n.innerHTML = BKT.dangGui ? '<span class="spin"></span> Đang tải lên…' : `💾 Lưu ${san} bài lên hệ thống`; }
 }
 function bktTienDo(ds, i, phan) {
@@ -215,8 +213,12 @@ async function bktGui() {
     }
   }
   BKT.dangGui = false; tai(false);
-  if ($('bktForm')) bktVeHang();
   const con = ds.length - xong;
+  // Bài đã lưu có trong danh sách bên dưới nên bỏ khỏi khung tải lên; bài lỗi hoặc chưa đủ thông tin thì giữ lại
+  BKT.hang = BKT.hang.filter(x => x.tt !== 'xong');
+  const f = $('bktForm');
+  if (f && !BKT.hang.length) { f.elements.lop.value = ''; luuNhap(f, 'bkt'); } // loạt sau phải chọn lại lớp, tránh lưu nhầm lớp cũ
+  if (f) bktVeHang();
   bao(con ? `Đã lưu ${xong} bài, còn ${con} bài chưa lưu. Xem lý do ở từng dòng rồi bấm Lưu lại.` : `Đã lưu ${xong} bài kiểm tra.`, con ? 'err' : 'ok');
   if (xong) { BKT.luc = 0; if (TK.tab === 'tabBaiKT') moBaiKT(true); }
 }
