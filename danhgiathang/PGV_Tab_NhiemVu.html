@@ -555,7 +555,10 @@
   .pgv-mc-dien .o-thieu { background: #ffe3e6; }
   #dtLyDo::placeholder { color: #8a8f94; opacity: 1; }
   .pgv-mc-dong { font-size: 12.5px; line-height: 1.4; padding: 1px 4px 3px; }
-  .pgv-mc-dong summary { cursor: pointer; }
+  /* Phần đã nhập: chữ đen đậm; mô tả của mức: chữ nâu trên nền vàng nhạt */
+  .pgv-mc-dong summary { cursor: pointer; color: #111827; font-weight: 600; }
+  .pgv-mc-dong .mo-ta { color: #7A3E00; background: #FFF9EF; border-left: 3px solid #E3B873; padding: 3px 8px; margin-top: 3px; }
+  .pgv-mc-dong .mo-ta b { color: #111827; }
   .pgv-mc-dong .muc { color: #fff; border-radius: 4px; padding: 0 7px; font-weight: 700; white-space: nowrap; }
 </style>
 <!-- Modal Nhập Minh Chứng khi đạt mức điểm tối đa -->
@@ -2477,7 +2480,7 @@ function pgvMcMoTaDaDien(dong, moTa, mc) {
         if (cacO.length && cacChu.length === cacO.length) { giaTri = []; cacO.forEach((i, j) => { giaTri[i] = cacChu[j]; }); }
     } else if (cacO.length && mc.gon) giaTri = pgvMcTachNgan(phan, mc.noiDung);
     if (!giaTri) return pgvEscNV(moTa);
-    let dam = v => `<b class="text-primary">${pgvEscNV(v)}</b>`;
+    let dam = v => `<b>${pgvEscNV(v)}</b>`;
     return pgvEscNV(dau) + phan.map((x, i) => {
         if (x.k === 'chu') return pgvEscNV(x.t);
         if (x.k === 'tyle') return dam(giaTri[i][0]) + '/' + dam(giaTri[i][1]);
@@ -2697,7 +2700,7 @@ function pgvMcVeNhanMuc() {
         }
         khung.setAttribute('data-khoa', khoa);
         let nhan = laTieuChiDem(tr) ? `${pgvMcTenMuc(moTa)}: ${diem} tồn tại` : `${pgvMcTenMuc(moTa)} ${diem}${max && max.value.trim() ? '/' + max.value.trim() : ''}`.trim();
-        khung.innerHTML = `<summary><span class="muc" style="background:${mau}">${pgvEscNV(nhan)}</span> ${pgvEscNV(mc.noiDung)}</summary><div class="text-muted">${pgvMcMoTaDaDien(tr, moTa, mc)}</div>`;
+        khung.innerHTML = `<summary><span class="muc" style="background:${mau}">${pgvEscNV(nhan)}</span> ${pgvEscNV(mc.noiDung)}</summary><div class="mo-ta">${pgvMcMoTaDaDien(tr, moTa, mc)}</div>`;
     });
 }
 
