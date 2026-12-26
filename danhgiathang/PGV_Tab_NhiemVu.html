@@ -1636,6 +1636,13 @@ function kiemTraThoiGianHtHopLe(dongHienTai, thongBao = true) {
     return true;
 }
 
+// Tiêu chí ĐẾM (tên bắt đầu bằng "Số tồn tại"): ô kết quả là số tồn tại, chỉ xét ràng buộc J:M, không cộng vào tổng điểm.
+// Phải giống hệt pgv_kq_la_tieu_chi_dem trong Apps Script
+function laTieuChiDem(dong) {
+    let o = dong ? dong.querySelector('.nhapNdung') : null;
+    return !!o && /^số tồn tại(\s|,|$)/.test(o.value.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase());
+}
+
 function layGiaTriChonLonNhat(input) {
     if (!input) return null;
     let dongHienTai = input.closest('tr');
@@ -1690,7 +1697,7 @@ function layGiaTriChonLonNhat(input) {
         let tongSoMuc = dsGiaTriSo.length;
         let mucToiDaDuocChon = tongSoMuc - 1;
         
-        if (dongHienTai) {
+        if (dongHienTai && !laTieuChiDem(dongHienTai)) { // số tồn tại không bị giới hạn theo ngày hoàn thành
             let theTgGiao = dongHienTai.querySelector('.nhapTgGiao');
             let theTdo = dongHienTai.querySelector('.nhapTdo');
             let theTgHt = dongHienTai.querySelector('.nhapTgHt');
@@ -1763,6 +1770,8 @@ function xuLyNhapDiem(input) {
             coDauThapPhan = true;
         }
     }
+    
+    if (laTieuChiDem(dongHienTai)) cleanVal = cleanVal.replace(/\D.*$/, ''); // số tồn tại là số nguyên
     
     let maxVal = layGiaTriChonLonNhat(input);
     if (maxVal !== null && cleanVal !== "" && cleanVal !== "-") {
@@ -1920,7 +1929,7 @@ function moDanhSachDiem(suKien, ptu) {
         let xetDieuKien = false;
         let mucToiDaDuocChon = tongSoMuc - 1; 
         
-        if (ngayGiao !== null && ngayHt !== null) {
+        if (ngayGiao !== null && ngayHt !== null && !laTieuChiDem(ptu.closest('tr'))) {
             xetDieuKien = true;
             let timeGiao = Date.UTC(ngayGiao.getFullYear(), ngayGiao.getMonth(), ngayGiao.getDate());
             let timeHt = Date.UTC(ngayHt.getFullYear(), ngayHt.getMonth(), ngayHt.getDate());
@@ -2061,6 +2070,7 @@ function chonGiaTriDiem(ptu, giaTriDiem) {
 // Điểm nằm trong khoảng của mức nào thì nhập theo mô tả của mức đó. Bỏ trống điểm hoặc tiêu chí không có mô tả mức thì xóa dòng minh chứng cũ
 function xuLyMucGiua(dongHienTai, giaTriDiem, giaTriTruocDo) {
     let moTa = String(giaTriDiem || '').trim() === '' ? '' : layMucTieuMucDiemCuaDong(dongHienTai, giaTriDiem);
+    if (laTieuChiDem(dongHienTai) && parseFloat(giaTriDiem) === 0) moTa = ''; // không có tồn tại thì không phải kể tên
     if (moTa !== '') moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo, 'giua');
     else xoaMinhChungCuaDong(dongHienTai);
 }
@@ -2071,6 +2081,7 @@ let _giaTriDiemTruocKhiMo = "";
 let _cheDoModalMinhChung = "max";
 
 function laMucDiemToiDa(dongHienTai, giaTriDiem) {
+    if (laTieuChiDem(dongHienTai)) return false;
     if (!dongHienTai || giaTriDiem === undefined || giaTriDiem === null || String(giaTriDiem).trim() === "") return false;
     let valFloat = parseFloat(String(giaTriDiem).replace(/,/g, '.'));
     if (isNaN(valFloat) || valFloat <= 0) return false;
@@ -2099,6 +2110,7 @@ function laMucDiemToiDa(dongHienTai, giaTriDiem) {
 }
 
 function laMucDiemNhoNhat(dongHienTai, giaTriDiem) {
+    if (laTieuChiDem(dongHienTai)) return false;
     if (!dongHienTai || giaTriDiem === undefined || giaTriDiem === null || String(giaTriDiem).trim() === "") return false;
     let valFloat = parseFloat(String(giaTriDiem).replace(/,/g, '.'));
     if (isNaN(valFloat)) return false;
@@ -2261,11 +2273,15 @@ function pgvMcDocODien() {
         let a = giaTri[i][0], b = giaTri[i][1];
         if (a && b && +a > +b) loi = `Số đã làm (${a}) lớn hơn tổng số (${b}).`;
     });
-    if (!loi && soThieu > 0) {
+    let demTonTai = laTieuChiDem(_dongDangNhapMinhChung);
+    if (demTonTai && giaTri.some(v => typeof v === 'string' && /^(0*|không( có)?)$/i.test(v))) {
+        loi = 'Hãy kể tên đủ các tồn tại, hoặc chọn lại số tồn tại cho đúng.';
+        cacO.forEach(o => o.classList.toggle('o-thieu', /^(0*|không( có)?)$/i.test(o.value.trim())));
+    } else if (!loi && soThieu > 0) {
         loi = `Còn ${soThieu} ô chưa điền, hãy cập nhật. Nếu không phát sinh thì ghi 0 hoặc "không".`;
         cacO.forEach(o => o.classList.toggle('o-thieu', o.value.trim() === ''));
     }
-    return loi ? { loi: loi } : { giaTri: giaTri, ngan: pgvMcGhepNgan(phan, giaTri) };
+    return loi ? { loi: loi } : { giaTri: giaTri, ngan: demTonTai ? giaTri.filter(Boolean).join('; ') : pgvMcGhepNgan(phan, giaTri) };
 }
 
 // Mức cao nhất mà số liệu dạng a/b chưa đạt tỷ lệ ghi trong mô tả (không ghi tỷ lệ thì phải đủ 100%). Trả về câu nhắc hoặc ''
@@ -2380,6 +2396,7 @@ function pgvMcVeNhanMuc() {
         if (!mc) { if (khung) khung.remove(); return; }
         let moTa = layMucTieuMucDiemCuaDong(tr, diem), max = tr.querySelector('.nhapDiemMax');
         let cacTenMuc = [...tr.querySelectorAll('.khung-danh-sach .muc-chon')].slice(1).map(x => pgvMcTenMuc(x.textContent.replace(/^\s*[-•*]\s*/, '')));
+        cacTenMuc = [...new Set(cacTenMuc)]; // tiêu chí đếm có hai lựa chọn cùng mức Tốt
         let hang = cacTenMuc.indexOf(pgvMcTenMuc(moTa));
         let mau = hang === 0 ? '#198754' : (hang === cacTenMuc.length - 1 ? '#b02a37' : (hang === 1 ? '#0a6fb8' : '#b35c00'));
         let khoa = [diem, mc.noiDung, moTa].join('|');
@@ -2390,7 +2407,7 @@ function pgvMcVeNhanMuc() {
             oTen.insertAdjacentElement('afterend', khung);
         }
         khung.setAttribute('data-khoa', khoa);
-        let nhan = `${pgvMcTenMuc(moTa)} ${diem}${max && max.value.trim() ? '/' + max.value.trim() : ''}`.trim();
+        let nhan = laTieuChiDem(tr) ? `${pgvMcTenMuc(moTa)}: ${diem} tồn tại` : `${pgvMcTenMuc(moTa)} ${diem}${max && max.value.trim() ? '/' + max.value.trim() : ''}`.trim();
         khung.innerHTML = `<summary><span class="muc" style="background:${mau}">${pgvEscNV(nhan)}</span> ${pgvEscNV(mc.noiDung)}</summary><div class="text-muted">${pgvEscNV(moTa)}</div>`;
     });
 }
@@ -2432,6 +2449,9 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
         if (canhBaoTextEl) canhBaoTextEl.innerText = 'Vui lòng nhập nội dung minh chứng trước khi xác nhận.';
     }
 
+    let demTonTai = laTieuChiDem(dongHienTai);
+    if (demTonTai && tieuDeEl) tieuDeEl.innerHTML = '<i class="bi bi-pencil-square me-1"></i> Kể tên các tồn tại, hạn chế';
+
     let stt = dongHienTai.querySelector('.oStt') ? dongHienTai.querySelector('.oStt').innerText.trim() : "";
     let nd = dongHienTai.querySelector('.nhapNdung') ? dongHienTai.querySelector('.nhapNdung').value.trim() : "";
     let dMax = dongHienTai.querySelector('.nhapDiemMax') ? dongHienTai.querySelector('.nhapDiemMax').value.trim() : giaTriDiem;
@@ -2450,7 +2470,7 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
     if (infoEl) {
         let nhanStt = stt ? `<span class="badge bg-primary me-1">TT ${stt}</span>` : "";
         let htmlMucTieu = (mucTieuModal && !coODien) ? `<div class="mt-2 text-danger fw-bold" style="font-size: 14.5px; line-height: 1.45;"><strong>Mục tiêu yêu cầu:</strong> ${mucTieuModal.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>` : "";
-        infoEl.innerHTML = `${nhanStt}<strong>Mức điểm tự nhận/tổng điểm: ${giaTriDiem}${dMax ? '/' + dMax : ''}</strong><div class="mt-1">${nd.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>${htmlMucTieu}`;
+        infoEl.innerHTML = `${nhanStt}<strong>${demTonTai ? 'Số tồn tại: ' + giaTriDiem : 'Mức điểm tự nhận/tổng điểm: ' + giaTriDiem + (dMax ? '/' + dMax : '')}</strong><div class="mt-1">${nd.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>${htmlMucTieu}`;
     }
 
     // Lấy lại minh chứng đã ghi trong ô báo cáo, kể cả sau khi tải lại trang
@@ -2983,7 +3003,7 @@ const tinhtTdong = debounce(function() {
                 }
                 
                 let diem = parseFloat(valThuc.replace(/,/g, '.'));
-                if (!isNaN(diem)) tongDiem += diem;
+                if (!isNaN(diem) && !laTieuChiDem(dg)) tongDiem += diem;
                 
                 let j = dg.querySelector('.oColJ')?.value.trim() || "";
                 let k = dg.querySelector('.oColK')?.value.trim() || "";
