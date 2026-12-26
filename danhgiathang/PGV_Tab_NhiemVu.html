@@ -2196,20 +2196,38 @@ function pgvMcNhanSo(phan, i) {
     return { truoc: truoc, sau: sau };
 }
 
-// giaTri[i]: chuỗi, hoặc [số đã làm, tổng số] với ô tỷ lệ
+// Nhãn gọn cho báo cáo: chỉ giữ đơn vị, thêm từ khóa đứng trước khi đơn vị chung chung (tiết, lần, buổi...)
+const PGV_MC_DON_VI = ['cuộc kiểm tra', 'kế hoạch bài dạy', 'loại hồ sơ', 'hoạt động chung', 'nguy cơ', 'tiết được dự giờ', 'lượt học sinh vắng không phép',
+    'văn bản', 'báo cáo', 'ngày công', 'học sinh', 'giáo viên', 'đồng nghiệp', 'sản phẩm', 'thông báo', 'vướng mắc', 'mục tiêu', 'ý kiến', 'hạn chế', 'phản ánh',
+    'nội dung', 'cải tiến', 'công cụ số', 'việc khó', 'hư hỏng', 'kiến nghị', 'tin bài', 'em tiến bộ', 'tiết', 'buổi', 'tổ', 'lượt', 'lần', 'lớp', 'người'];
+const PGV_MC_TU_KHOA = ['ký sổ', 'dùng thiết bị', 'dự giờ', 'dạy thay', 'tuyên truyền', 'ghi nhận', 'biểu dương', 'nhắc nhở', 'nghỉ có phép', 'đi muộn, về sớm',
+    'chưa bàn giao', 'cảnh quan', 'trao đổi', 'chấm chữa', 'kiểm tra tài sản', 'nộp kiểm tra', 'cập nhật phần mềm', 'phục vụ', 'phối hợp', 'vắng không phép'];
+
+function pgvMcNhanGon(phan, i) {
+    let nhan = pgvMcNhanSo(phan, i);
+    let donVi = PGV_MC_DON_VI.find(d => nhan.sau === d || nhan.sau.startsWith(d + ' ')) || nhan.sau;
+    let cum = (phan[i - 1] && phan[i - 1].k === 'chu') ? phan[i - 1].t.replace(/\(\s*$/, '').split(/[.;:()]/).pop().toLowerCase() : '';
+    let tuKhoa = donVi.includes(' ') ? '' : (PGV_MC_TU_KHOA.find(t => cum.includes(t)) || '');
+    return { truoc: tuKhoa, sau: donVi };
+}
+
+// giaTri[i]: chuỗi, hoặc [số đã làm, tổng số] với ô tỷ lệ. Số 0 đứng riêng và chữ "không" thì bỏ, tỷ lệ a/b luôn giữ
 function pgvMcGhepNgan(phan, giaTri) {
-    let kq = [];
+    let kq = [], trong = v => /^(0+|không( có)?)$/i.test(v);
     phan.forEach((x, i) => {
         let v = giaTri[i];
         if (x.k === 'chu' || !v || (x.k === 'tyle' && !v[0])) return;
+        if (x.k !== 'tyle' && trong(v)) return;
         if (x.k === 'ten') {
-            if (kq.length) kq[kq.length - 1] += ` (${v})`; else kq.push(v);
+            let cuoi = kq.length ? kq[kq.length - 1] : '';
+            if (!cuoi) kq.push(v);
+            else kq[kq.length - 1] = cuoi.endsWith(')') ? `${cuoi.slice(0, -1)}; ${v})` : `${cuoi} (${v})`;
         } else {
-            let nhan = pgvMcNhanSo(phan, i);
+            let nhan = pgvMcNhanGon(phan, i);
             kq.push([nhan.truoc, x.k === 'tyle' ? v.join('/') : v, nhan.sau].filter(Boolean).join(' '));
         }
     });
-    return kq.join(' · ');
+    return kq.join(', ') || 'không phát sinh';
 }
 
 function pgvMcVeODien(moTa, giaTriCu) {
@@ -2267,13 +2285,13 @@ function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
 }
 
 // Đối chiếu dòng minh chứng với các ô số của mô tả. Trả về danh sách a/b, hoặc null nếu dòng thiếu số liệu (vd gõ tự do từ bản cũ)
-function pgvMcDocSoLieu(moTaMuc, noiDung) {
+function pgvMcDocSoLieu(moTaMuc, noiDung, gon) {
     let s = noiDung, truoc, tyLe = [], phan = pgvMcTachMoTa(moTaMuc);
     do { truoc = s; s = s.replace(/\([^()]*\)/g, ''); } while (s !== truoc); // phần tên trong ngoặc có thể chứa ngày tháng
     let thoat = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (let i = 0; i < phan.length; i++) {
-        if (phan[i].k !== 'so' && phan[i].k !== 'tyle') continue;
-        let nhan = pgvMcNhanSo(phan, i);
+        if (phan[i].k !== 'tyle' && (gon || phan[i].k !== 'so')) continue; // dạng gọn không ghi số 0 nên chỉ đối chiếu tỷ lệ a/b
+        let nhan = gon ? pgvMcNhanGon(phan, i) : pgvMcNhanSo(phan, i);
         let m = s.match(new RegExp([thoat(nhan.truoc), phan[i].k === 'tyle' ? '(\\d+)/(\\d+)' : '\\d+', thoat(nhan.sau)].filter(Boolean).join(' ')));
         if (!m) return null;
         if (phan[i].k === 'tyle') tyLe.push([m[1], m[2]]);
@@ -2291,8 +2309,8 @@ function pgvMcSoatTruocKhiNop() {
         if (diem === '') return;
         let moTa = layMucTieuMucDiemCuaDong(tr, diem);
         if (!pgvMcTachMoTa(moTa).some(x => x.k !== 'chu')) return;
-        let ten = pgvMcTenTieuChi(tr), mc = pgvMcTimDong(cacDong, ten);
-        let tyLe = mc ? pgvMcDocSoLieu(moTa, mc.noiDung) : null;
+        let ten = pgvMcTenTieuChi(tr), mc = pgvMcTimDong(cacDong, tr);
+        let tyLe = mc ? pgvMcDocSoLieu(moTa, mc.noiDung, mc.gon) : null;
         if (!tyLe || mc.noiDung === '' || Math.abs(mc.diem - parseFloat(diem.replace(/,/g, '.'))) > 1e-6) { thieu.push({ tr: tr, diem: diem, ten: ten }); return; }
         let cau = pgvMcNhacTyLe(tr, moTa, tyLe);
         if (cau) nhac.push(`- ${ten}: ${cau}`);
@@ -2305,21 +2323,39 @@ function pgvMcTenTieuChi(dong) {
     return o ? o.value.replace(/[\r\n]+/g, ' ').trim() : '';
 }
 
-// Tìm dòng minh chứng của một tiêu chí trong ô báo cáo (nhận cả dạng dài cũ và dạng ngắn mới)
-function pgvMcTimDong(cacDong, tenTieuChi) {
-    if (!tenTieuChi) return null;
+// Tên ngắn: cắt ở dấu phẩy, hai chấm, "&" hoặc "và" đầu tiên mà phần trước có từ 3 từ trở lên
+function pgvMcRutTen(ten) {
+    let mau = /\s*(?:[,:&]|\svà\s)\s*/g, m;
+    while ((m = mau.exec(ten)) !== null) {
+        if (ten.slice(0, m.index).split(/\s+/).length >= 3) return ten.slice(0, m.index);
+    }
+    return ten;
+}
+
+// Các tên có thể đứng đầu dòng báo cáo của tiêu chí. Tên ngắn trùng với tiêu chí khác thì chỉ dùng tên đầy đủ
+function pgvMcCacTen(dong) {
+    let ten = pgvMcTenTieuChi(dong), ngan = pgvMcRutTen(ten);
+    if (ten === '' || ngan === ten) return ten === '' ? [] : [ten];
+    let trung = [...document.querySelectorAll('#bangNviec tbody tr.dongNv')].some(tr => tr !== dong && pgvMcRutTen(pgvMcTenTieuChi(tr)) === ngan);
+    return trung ? [ten] : [ngan, ten];
+}
+
+// Tìm dòng minh chứng của một tiêu chí trong ô báo cáo. Dạng hiện nay: "Tên ngắn (Khá 8/12): số liệu".
+// Vẫn nhận hai dạng cũ: "Tên (Khá, 8/12 điểm) => 【...】" và "Tên (12 điểm - Mục tiêu: ...) => 【MINH CHỨNG: ...】"
+function pgvMcTimDong(cacDong, dong) {
+    let cacTen = pgvMcCacTen(dong);
     for (let i = 0; i < cacDong.length; i++) {
         let m = cacDong[i].match(/^\s*(\d+)\.\s+(.*)$/);
-        if (!m || !m[2].startsWith(tenTieuChi + ' (')) continue;
-        let sau = m[2].slice(tenTieuChi.length + 1);
+        let ten = m ? cacTen.find(t => m[2].startsWith(t + ' (')) : null;
+        if (!ten) continue;
+        let sau = m[2].slice(ten.length + 1);
+        let kq = { viTri: i, stt: m[1] }, so = v => parseFloat(v.replace(/,/g, '.'));
+        let moi = sau.match(/^\((?:[^()\d]*\s)?([\d.,]+)(?:\/[\d.,]+)?\): (.*)$/);
+        if (moi) return Object.assign(kq, { gon: true, diem: so(moi[1]), noiDung: moi[2].trim() });
         let d = sau.match(/^\((?:[^(),]*,\s+)?([\d.,]+)(?:\/[\d.,]+)? điểm/);
         let k = sau.lastIndexOf('=> 【');
         if (!d || k < 0) continue;
-        return {
-            viTri: i, stt: m[1],
-            diem: parseFloat(d[1].replace(/,/g, '.')),
-            noiDung: sau.slice(k + 4).replace(/】\s*$/, '').replace(/^(MINH CHỨNG|LÝ DO):\s*/, '').trim()
-        };
+        return Object.assign(kq, { gon: false, diem: so(d[1]), noiDung: sau.slice(k + 4).replace(/】\s*$/, '').replace(/^(MINH CHỨNG|LÝ DO):\s*/, '').trim() });
     }
     return null;
 }
@@ -2338,7 +2374,7 @@ function pgvMcVeNhanMuc() {
         let oTen = tr.querySelector('.nhapNdung'), oDiem = tr.querySelector('.chonKq');
         if (!oTen || !oDiem) return;
         let diem = oDiem.value.trim(), so = parseFloat(diem.replace(/,/g, '.'));
-        let mc = isNaN(so) ? null : pgvMcTimDong(cacDong, pgvMcTenTieuChi(tr));
+        let mc = isNaN(so) ? null : pgvMcTimDong(cacDong, tr);
         if (mc && Math.abs(mc.diem - so) > 1e-6) mc = null; // đang đổi điểm, chưa xác nhận minh chứng mới
         let khung = tr.querySelector('.pgv-mc-dong');
         if (!mc) { if (khung) khung.remove(); return; }
@@ -2418,7 +2454,7 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
     }
 
     // Lấy lại minh chứng đã ghi trong ô báo cáo, kể cả sau khi tải lại trang
-    let dongCu = pgvMcTimDong((oBcao.value || "").split(/\r?\n/), pgvMcTenTieuChi(dongHienTai));
+    let dongCu = pgvMcTimDong((oBcao.value || "").split(/\r?\n/), dongHienTai);
     let minhChungCu = (dongCu && Math.abs(dongCu.diem - parseFloat(String(giaTriDiem).replace(/,/g, '.'))) < 1e-6) ? dongCu.noiDung : "";
     txtEl.value = minhChungCu;
     if (coODien && minhChungCu && giaTriCu.length === 0 && ghiChuEl) ghiChuEl.innerText = 'Đang ghi: ' + minhChungCu;
@@ -2499,7 +2535,12 @@ function xoaMinhChungCuaDong(dongHienTai) {
         let cacDong = noiDungHienTai.split(/\r?\n/);
         let daXoa = false;
 
-        let cacDongSauKhiXoa = cacDong.filter(dong => {
+        let dongTim = pgvMcTimDong(cacDong, dongHienTai);
+        let cacDongSauKhiXoa = cacDong.filter((dong, viTri) => {
+            if (dongTim && viTri === dongTim.viTri) {
+                daXoa = true;
+                return false;
+            }
             let m = dong.match(/^\s*(\d+)\.\s+(.*)$/);
             if (m) {
                 let phanNoiDung = m[2].trim();
@@ -2579,7 +2620,14 @@ function layCacDongMinhChungBaoVe(noiDung) {
         if (d && d.trim() !== "") tapDongDaLuu.add(d.trim());
     });
 
-    return noiDung.split(/\r?\n/).filter(dong => {
+    let cacDong = noiDung.split(/\r?\n/), viTriGon = new Set();
+    document.querySelectorAll('#bangNviec tbody tr.dongNv').forEach(tr => {
+        let t = pgvMcTimDong(cacDong, tr);
+        if (t) viTriGon.add(t.viTri);
+    });
+
+    return cacDong.filter((dong, viTri) => {
+        if (viTriGon.has(viTri)) return true;
         let m = dong.match(/^\s*(\d+)\.\s+(.*)$/);
         if (!m) return false;
         let phanSau = m[2].trim();
@@ -2672,15 +2720,13 @@ function xacNhanMinhChung() {
         return;
     }
 
-    let tenTieuChi = pgvMcTenTieuChi(_dongDangNhapMinhChung);
     let diemDat = _dongDangNhapMinhChung.querySelector('.chonKq') ? _dongDangNhapMinhChung.querySelector('.chonKq').value.trim() : "";
     let oMax = _dongDangNhapMinhChung.querySelector('.nhapDiemMax');
     let diemToiDa = oMax ? oMax.value.trim() : "";
     let moTaMuc = layMucTieuMucDiemCuaDong(_dongDangNhapMinhChung, diemDat, _cheDoModalMinhChung);
     let tenMuc = pgvMcTenMuc(moTaMuc);
-    // Dạng ngắn: "Tên tiêu chí (Tốt, 12/12 điểm) => 【nội dung】". Mô tả đầy đủ đã lưu ở cột Điểm đánh giá nên không chép lại.
-    // Giữ nguyên "tên + dấu cách + (" và chữ " điểm" vì phần khóa và xóa dòng minh chứng nhận dạng theo mẫu này.
-    let dongDinhDang = `${tenTieuChi} (${tenMuc ? tenMuc + ', ' : ''}${diemDat}${diemToiDa ? '/' + diemToiDa : ''} điểm) => 【${noiDungMc}】`.trim();
+    // Dạng gọn "Tên ngắn (Khá 8/12): số liệu". Mô tả đầy đủ đã lưu ở cột Điểm đánh giá nên không chép lại. Đổi dạng này phải sửa cùng lúc pgvMcTimDong
+    let dongDinhDang = `${pgvMcCacTen(_dongDangNhapMinhChung)[0] || ''} (${tenMuc ? tenMuc + ' ' : ''}${diemDat}${diemToiDa ? '/' + diemToiDa : ''}): ${noiDungMc}`.trim();
 
     let mcCu = _dongDangNhapMinhChung.getAttribute('data-minh-chung') || "";
     let mcDongCu = _dongDangNhapMinhChung.getAttribute('data-minh-chung-dong') || "";
@@ -2701,7 +2747,7 @@ function xacNhanMinhChung() {
 
     if (!daCapNhatTaiCho) {
         // Sau khi tải lại trang không còn thuộc tính tạm: tìm theo tên tiêu chí để không sinh dòng trùng
-        let dongCu = pgvMcTimDong(cacDong, tenTieuChi);
+        let dongCu = pgvMcTimDong(cacDong, _dongDangNhapMinhChung);
         if (dongCu) {
             cacDong[dongCu.viTri] = `${dongCu.stt}. ${dongDinhDang}`;
             daCapNhatTaiCho = true;
