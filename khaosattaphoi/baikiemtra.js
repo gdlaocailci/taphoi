@@ -2,6 +2,7 @@
  * BÀI KIỂM TRA CỦA HỌC SINH (máy chủ: BaiKiemTra.gs)
  * - Tải lên: mọi người đã đăng nhập bằng email, và quản trị.
  * - Xem, tải xuống: người tải lên, quản trị, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
+ * - Hết năm học, bài chuyển sang lưu trữ: chỉ quản trị xem được.
  * - Xoá: chỉ quản trị. Máy chủ kiểm tra lại mọi quyền; ẩn/hiện ở đây chỉ để hiển thị.
  * - Tệp PDF được nén trên trình duyệt (nenpdf.js, giữ màu để còn thấy bút đỏ) rồi gửi lần lượt từng bài.
  * - Tên tệp: [Lớp]_[Môn]_[Đợt]_[Mã HS hoặc STT].pdf, ví dụ 5A2_Toan_GK1_07.pdf.
@@ -230,8 +231,9 @@ function bktVeLoc() {
 }
 function bktVeBang() {
   const L = BKT.loc, ds = BKT.d.ds.filter(x => Object.keys(L).every(k => !L[k] || x[k] === L[k]));
-  $('bktMoTa').textContent = BKT.d.xoa ? 'Quản trị thấy mọi bài.' : 'Chỉ gồm bài bạn tải lên và bài bạn được chỉ định xem.';
-  $('bktBang').innerHTML = !ds.length ? `<div class="empty">${BKT.d.ds.length ? 'Không có bài nào khớp bộ lọc.' : 'Chưa có bài kiểm tra nào trong năm học này.'}</div>`
+  const an = BKT.d.luuTru && !BKT.d.xoa; // năm học đã lưu trữ, người xem không phải quản trị
+  $('bktMoTa').textContent = BKT.d.xoa ? (BKT.d.luuTru ? 'Năm học đã lưu trữ: chỉ quản trị thấy các bài này.' : 'Quản trị thấy mọi bài.') : 'Chỉ gồm bài bạn tải lên và bài bạn được chỉ định xem.';
+  $('bktBang').innerHTML = !ds.length ? `<div class="empty">${an ? '🗄 Năm học này đã kết thúc, bài kiểm tra chuyển sang lưu trữ và chỉ quản trị xem được.' : BKT.d.ds.length ? 'Không có bài nào khớp bộ lọc.' : 'Chưa có bài kiểm tra nào trong năm học này.'}</div>`
     : `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tên tệp</th><th>Lớp</th><th>Môn</th><th>Đợt</th><th>Ngày tải</th><th>Người tải</th><th>Trạng thái</th><th></th></tr></thead><tbody>
     ${ds.map(x => { const con = x.trangThai === 'Đã lưu';
       return `<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.lop)}</td><td>${esc(x.mon)}</td><td>${esc(x.dot)}</td>

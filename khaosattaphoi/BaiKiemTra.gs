@@ -6,6 +6,7 @@
  * Quy định (nhà trường chốt 26/12/2026):
  *  - Tải lên: mọi người đã đăng nhập bằng email, và quản trị.
  *  - Xem, tải xuống: người tải lên, quản trị, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
+ *  - Hết năm học (từ BKT_NGAY_LUU_TRU_ của năm sau): bài chuyển sang lưu trữ, chỉ quản trị xem, tải và bổ sung được.
  *  - Xoá: chỉ quản trị (tệp vào thùng rác Drive, dòng dữ liệu giữ lại với trạng thái "Đã xoá").
  *  - Nơi lưu: ĐỀ THI / Năm học ... / Bài kiểm tra / <lần kiểm tra>. Không chia sẻ công khai, không trả ID tệp cho web.
  *  - Tên tệp: [Lớp]_[Môn]_[Đợt]_[Mã HS hoặc STT].pdf, ví dụ 5A2_Toan_GK1_07.pdf, 5A2_Toan_KST10L1_07.pdf.
@@ -15,6 +16,7 @@ const BKT_SHEET_ = 'BaiKiemTra';
 const BKT_COT_ = ['Mã', 'Năm học', 'Lớp', 'Khối', 'Môn', 'Lần kiểm tra', 'Mã HS/STT', 'Tên tệp', 'ID tệp', 'Dung lượng gốc (byte)',
   'Dung lượng lưu (byte)', 'Người tải', 'Email', 'Ngày tải', 'Trạng thái'];
 const BKT_MB_ = 10;
+const BKT_NGAY_LUU_TRU_ = '08-01'; // tháng-ngày: năm học 2026-2027 chuyển sang lưu trữ từ 01/8/2027
 const BKT_KHOA_XEM_ = 'BKT_EMAIL_XEM';
 const BKT_DA_LUU_ = 'Đã lưu', BKT_DA_XOA_ = 'Đã xoá', BKT_MAT_ = 'Không còn trên Drive';
 // Phải giống BKT_MAU_TEN trong baikiemtra.js
@@ -42,12 +44,17 @@ function bktDsXem_() {
     return { khoa: String(khoa), email, mon: mon || '', lop: lop || '' };
   }).filter(p => p.email);
 }
+/** Năm học đã kết thúc (bài ở chế độ lưu trữ) chưa, theo ngày Việt Nam của máy chủ. */
+function bktLuuTru_(namHoc) {
+  const k = String(namHoc).match(/(\d{4})\s*$/);
+  return !!k && isoHomNay_() >= k[1] + '-' + BKT_NGAY_LUU_TRU_;
+}
 /** Trả về hàm xét quyền xem từng bài (đọc danh sách chỉ định một lần). */
 function bktLocQuyen_(u) {
   if (u.vaiTro === 'admin') return () => true;
   const pv = bktDsXem_().filter(p => p.email === u.email);
-  return x => x.email === u.email
-    || pv.some(p => (!p.mon || p.mon === x.mon) && (!p.lop || p.lop === x.lop || p.lop === 'K' + x.khoi));
+  return x => !bktLuuTru_(x.namHoc) && (x.email === u.email
+    || pv.some(p => (!p.mon || p.mon === x.mon) && (!p.lop || p.lop === x.lop || p.lop === 'K' + x.khoi)));
 }
 
 /* ---------- Trang tính ---------- */
@@ -116,12 +123,13 @@ function dsBaiKiemTra(req) {
   const ds = bktDoc_().filter(x => x.namHoc === nam && duoc(x)).map(x => ({
     ma: x.ma, lop: x.lop, khoi: x.khoi, mon: x.mon, dot: x.dot, ten: x.ten, truoc: x.truoc, sau: x.sau,
     nguoi: x.nguoi, ngay: x.ngay, trangThai: x.trangThai, cuaToi: x.email === u.email }));
-  return { ds: ds.reverse(), xoa: u.vaiTro === 'admin', mon: bktMon_(), toiDaMB: BKT_MB_ };
+  return { ds: ds.reverse(), xoa: u.vaiTro === 'admin', luuTru: bktLuuTru_(nam), mon: bktMon_(), toiDaMB: BKT_MB_ };
 }
 
 /** Lưu MỘT bài: req { namHoc, lop, mon, dot, thang, lan, maHS, b64, truoc }. Web đã nén PDF trước khi gửi. */
 function themBaiKiemTra(req) {
   const u = bktNguoiDung_(req), x = bktThongTin_(req);
+  if (u.vaiTro !== 'admin' && bktLuuTru_(x.namHoc)) throw new Error(`Năm học ${x.namHoc} đã kết thúc và chuyển sang lưu trữ, chỉ quản trị được bổ sung bài.`);
   const bytes = Utilities.base64Decode(String(req.b64 || ''));
   if (bytes.length > BKT_MB_ * 1024 * 1024) throw new Error(`Tệp sau khi nén vẫn vượt quá ${BKT_MB_} MB.`);
   if (bytes.slice(0, 5).map(b => String.fromCharCode(b)).join('') !== '%PDF-') throw new Error('Tệp không phải PDF hợp lệ.');
