@@ -57,21 +57,20 @@ async function moBaiKT(lamMoi) {
 function bktVeKhung() {
   const dm = state.dm || {}, m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
   $('bktKetQua').innerHTML = `<form class="de-form" id="bktForm">
-    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">Tệp PDF tự nén trước khi lưu. Tên tệp tự đặt theo mẫu <b>Lớp_Môn_Đợt_Mã hồ sơ.pdf</b>, trong đó mã hồ sơ tự điền theo ngày giờ, không cần nhập.
-      Bài lưu trên Google Drive của trường, chỉ bạn, quản trị và người được chỉ định xem được.</p></header>
-    <div class="de-fields">
+    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">PDF tự nén, tự đặt tên <b>Lớp_Môn_Đợt_Mã hồ sơ.pdf</b> và lưu trên Google Drive của trường. Chỉ bạn, quản trị và người được chỉ định xem được.</p></header>
+    <div class="bkt-nhap">
       <label class="field"><span>Lớp</span><select name="lop" required>${bktOpt(bktDsLop(''), '', 'Chọn lớp')}</select></label>
       <label class="field"><span>Môn</span><select name="mon" required>${bktOpt(BKT.d.mon, '', 'Chọn môn')}</select></label>
       <label class="field"><span>Đợt kiểm tra</span><select name="dot" required>${bktOpt(['Khảo sát', ...Object.keys(BKT_KY_HIEU)], '', 'Chọn đợt')}</select></label>
       <label class="field bkt-ks" hidden><span>Tháng</span><select name="thang">${bktOpt(dm.thang || [], m)}</select></label>
       <label class="field bkt-ks" hidden><span>Lần</span><select name="lan">${bktOpt((dm.lan || []).filter(l => /^Lần \d$/.test(l)), '')}</select></label>
-    </div>
     <label class="bkt-tha" id="bktTha"><input type="file" id="bktTep" accept=".pdf,application/pdf" multiple>
       <b>📄 Kéo thả tệp PDF vào đây</b><span class="muted">hoặc bấm để chọn, chọn được nhiều tệp một lúc</span></label>
+    </div>
     <div id="bktHang"></div>
   </form>
-  <div class="panel-head bkt-dau"><div><h2>Bài kiểm tra đã tải lên</h2><p class="muted" id="bktMoTa"></p></div></div>
-  <div class="bkt-loc" id="bktLoc"></div>
+  <div class="panel-head bkt-dau"><div><h2>Bài kiểm tra đã tải lên</h2><p class="muted" id="bktMoTa"></p></div>
+    <div class="bkt-loc" id="bktLoc"></div></div>
   <div id="bktBang"></div>`;
   const f = $('bktForm'), tha = $('bktTha'), tep = $('bktTep');
   khoiPhucNhap(f, 'bkt');
@@ -170,6 +169,7 @@ function bktCapNhatHang(dau = bktDauTen()) {
     tr.querySelector('.bkt-tt').innerHTML = bktTTHang(x, k);
   });
   const n = $('bktNutGui');
+  if (n) n.parentElement.hidden = !BKT.dangGui && BKT.hang.every(x => x.tt === 'xong'); // đã lưu hết: không cần nút
   if (n) { n.disabled = BKT.dangGui || !san; n.innerHTML = BKT.dangGui ? '<span class="spin"></span> Đang tải lên…' : `💾 Lưu ${san} bài lên hệ thống`; }
 }
 function bktTienDo(ds, i, phan) {
@@ -229,12 +229,9 @@ function bktVeLoc() {
     if (L[k] && !gt.includes(L[k])) L[k] = '';
     return `<label class="field"><span>${nhan}</span><select data-loc="${k}">${bktOpt(gt, L[k], tat)}</select></label>`;
   };
-  $('bktLoc').innerHTML = `<label class="field"><span>Năm học</span><select id="bktNam">${bktOpt(state.dm?.namHoc || [BKT.nam], BKT.nam)}</select></label>`
-    + o('khoi', 'Khối', co('khoi'), 'Tất cả') + o('lop', 'Lớp', co('lop').filter(l => !L.khoi || ds.some(x => x.lop === l && x.khoi === L.khoi)), 'Tất cả')
+  $('bktLoc').innerHTML = o('khoi', 'Khối', co('khoi'), 'Tất cả') + o('lop', 'Lớp', co('lop').filter(l => !L.khoi || ds.some(x => x.lop === l && x.khoi === L.khoi)), 'Tất cả')
     + o('mon', 'Môn', co('mon'), 'Tất cả') + o('dot', 'Đợt', co('dot'), 'Tất cả');
   $('bktLoc').querySelectorAll('[data-loc]').forEach(s => s.onchange = () => { L[s.dataset.loc] = s.value; if (BKT.d) { bktVeLoc(); bktVeBang(); } });
-  $('bktNam').disabled = BKT.dangGui;
-  $('bktNam').onchange = ev => { $('namHoc').value = ev.target.value; moBaiKT(true); };
 }
 function bktVeBang() {
   const L = BKT.loc, ds = BKT.d.ds.filter(x => Object.keys(L).every(k => !L[k] || x[k] === L[k]));
