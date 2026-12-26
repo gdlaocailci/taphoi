@@ -1109,7 +1109,7 @@ function nopBcaoChinh() {
     let soat = pgvMcSoatTruocKhiNop();
     if (soat.thieu.length > 0) {
         let dau = soat.thieu[0];
-        let cauThieu = `Chưa nộp được: còn ${soat.thieu.length} tiêu chí chưa điền số liệu.`;
+        let cauThieu = `Chưa nộp được: còn ${soat.thieu.length} tiêu chí chưa điền đủ số liệu, hoặc ghi 0 ở mức cao nhất.`;
         let cheDo = laMucDiemToiDa(dau.tr, dau.diem) ? 'max' : (laMucDiemNhoNhat(dau.tr, dau.diem) ? 'min' : 'giua');
         moModalMinhChung(dau.tr, dau.diem, dau.diem, cheDo);
         if (_dongDangNhapMinhChung === dau.tr) {
@@ -2184,7 +2184,7 @@ let _daNhacTyLe = false; // đã nhắc số liệu chưa đủ; sửa số li�
 
 function pgvMcTachMoTa(moTa) {
     // a/b; "....... (ghi rõ)" là một ô; "......."; "(... ghi rõ ...)"; ", ghi rõ ..." ở cuối câu mô tả
-    const mau = /\.{4,}\s*\/\s*\.{4,}|\.{4,}\s*\(ghi rõ\)|\.{4,}|\([^().]*ghi rõ[^().]*\)|, ghi rõ [^.()]*$/g;
+    const mau = /\.{4,}\s*\/\s*\.{4,}|\.{4,}\s*\(ghi rõ\)|\.{4,}|\([^().]*ghi rõ[^().]*\)|, ghi rõ [^.()]*(?:\(nếu có\))?$/g;
     let phan = [], viTri = 0, m;
     while ((m = mau.exec(moTa)) !== null) {
         if (m.index > viTri) phan.push({ k: 'chu', t: moTa.slice(viTri, m.index) });
@@ -2200,7 +2200,7 @@ function pgvMcTachMoTa(moTa) {
 
 // Nhãn đi sau con số; nhãn chỉ một từ (lần, buổi...) thì ghép thêm cụm chữ đứng trước để không mất nghĩa
 function pgvMcNhanSo(phan, i) {
-    let sau = (phan[i + 1] && phan[i + 1].k === 'chu') ? phan[i + 1].t : '';
+    let sau = (phan[i + 1] && phan[i + 1].k === 'chu') ? phan[i + 1].t.replace(/^\)\s*/, '') : '';
     sau = sau.split(/[,.:;()]| và | hoặc /)[0].trim();
     if (sau.split(/\s+/).length > 1) return { truoc: '', sau: sau };
     let truoc = (phan[i - 1] && phan[i - 1].k === 'chu') ? phan[i - 1].t.replace(/\(\s*$/, '') : '';
@@ -2259,6 +2259,32 @@ function pgvMcVeODien(moTa, giaTriCu) {
     return _phanMoTaDangDien.length > 0;
 }
 
+const PGV_MC_TRONG = /^(0*|không( có)?)$/i; // ô để trống, ghi 0 hoặc "không"
+
+function pgvMcLaMucCaoNhat(dong, moTaMuc) {
+    return !!moTaMuc && !laTieuChiDem(dong) && moTaMuc === layMucTieuMucDiemCuaDong(dong, '', 'max');
+}
+
+// Vị trí các ô được ghi 0 ở mức cao nhất: cụm chứa ô đó có chữ "nếu có".
+// Mỗi cụm gồm một ô số và phần chữ sau nó trong cùng câu; hai ô số nối bằng ", hoặc " thuộc cùng một cụm
+function pgvMcOMien(phan) {
+    let mien = new Set(), cum = { o: [], coSo: false, chu: '' };
+    let dong = () => { if (/nếu có/i.test(cum.chu)) cum.o.forEach(i => mien.add(i)); cum = { o: [], coSo: false, chu: '' }; };
+    phan.forEach((x, i) => {
+        if (x.k === 'chu') {
+            x.t.split(/\.\s/).forEach((t, n) => { if (n > 0) dong(); cum.chu += t; });
+            return;
+        }
+        if (x.k !== 'ten') {
+            if (cum.coSo && !/, hoặc /.test(cum.chu)) dong();
+            cum.coSo = true;
+        } else cum.chu += ' ' + x.goiY;
+        cum.o.push(i);
+    });
+    dong();
+    return mien;
+}
+
 // Đọc và kiểm tra các ô điền. Trả về { loi } hoặc { giaTri, ngan }
 function pgvMcDocODien() {
     let phan = _phanMoTaDangDien, giaTri = [], soThieu = 0, loi = '';
@@ -2274,12 +2300,19 @@ function pgvMcDocODien() {
         if (a && b && +a > +b) loi = `Số đã làm (${a}) lớn hơn tổng số (${b}).`;
     });
     let demTonTai = laTieuChiDem(_dongDangNhapMinhChung);
+    let mucCaoNhat = pgvMcLaMucCaoNhat(_dongDangNhapMinhChung, layMucTieuMucDiemCuaDong(_dongDangNhapMinhChung, _dongDangNhapMinhChung.querySelector('.chonKq').value.trim(), _cheDoModalMinhChung));
     if (demTonTai && giaTri.some(v => typeof v === 'string' && /^(0*|không( có)?)$/i.test(v))) {
         loi = 'Hãy kể tên đủ các tồn tại, hoặc chọn lại số tồn tại cho đúng.';
         cacO.forEach(o => o.classList.toggle('o-thieu', /^(0*|không( có)?)$/i.test(o.value.trim())));
     } else if (!loi && soThieu > 0) {
-        loi = `Còn ${soThieu} ô chưa điền, hãy cập nhật. Nếu không phát sinh thì ghi 0 hoặc "không".`;
+        loi = `Còn ${soThieu} ô chưa điền, hãy cập nhật. ` + (mucCaoNhat ? 'Ở mức cao nhất chỉ chỗ có chữ "nếu có" mới được ghi 0.' : 'Nếu không phát sinh thì ghi 0 hoặc "không".');
         cacO.forEach(o => o.classList.toggle('o-thieu', o.value.trim() === ''));
+    } else if (!loi && mucCaoNhat) {
+        let mien = pgvMcOMien(phan), oKhong = [...cacO].filter(o => !mien.has(+o.dataset.i) && PGV_MC_TRONG.test(o.value.trim()));
+        if (oKhong.length > 0) {
+            loi = 'Mức cao nhất không nhận giá trị 0. Hãy điền số liệu đã làm được hoặc chọn mức thấp hơn.';
+            cacO.forEach(o => o.classList.toggle('o-thieu', oKhong.includes(o)));
+        }
     }
     return loi ? { loi: loi } : { giaTri: giaTri, ngan: demTonTai ? giaTri.filter(Boolean).join('; ') : pgvMcGhepNgan(phan, giaTri) };
 }
@@ -2301,15 +2334,18 @@ function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
 }
 
 // Đối chiếu dòng minh chứng với các ô số của mô tả. Trả về danh sách a/b, hoặc null nếu dòng thiếu số liệu (vd gõ tự do từ bản cũ)
-function pgvMcDocSoLieu(moTaMuc, noiDung, gon) {
+// camSo0: mức cao nhất, ô không ghi "nếu có" mà bằng 0 (dạng gọn thì không còn trong dòng) cũng coi là thiếu
+function pgvMcDocSoLieu(moTaMuc, noiDung, gon, camSo0) {
     let s = noiDung, truoc, tyLe = [], phan = pgvMcTachMoTa(moTaMuc);
     do { truoc = s; s = s.replace(/\([^()]*\)/g, ''); } while (s !== truoc); // phần tên trong ngoặc có thể chứa ngày tháng
+    let mien = pgvMcOMien(phan);
     let thoat = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (let i = 0; i < phan.length; i++) {
-        if (phan[i].k !== 'tyle' && (gon || phan[i].k !== 'so')) continue; // dạng gọn không ghi số 0 nên chỉ đối chiếu tỷ lệ a/b
+        let batSo = camSo0 && !mien.has(i);
+        if (phan[i].k !== 'tyle' && ((gon && !batSo) || phan[i].k !== 'so')) continue; // dạng gọn không ghi số 0 nên chỉ đối chiếu tỷ lệ a/b
         let nhan = gon ? pgvMcNhanGon(phan, i) : pgvMcNhanSo(phan, i);
-        let m = s.match(new RegExp([thoat(nhan.truoc), phan[i].k === 'tyle' ? '(\\d+)/(\\d+)' : '\\d+', thoat(nhan.sau)].filter(Boolean).join(' ')));
-        if (!m) return null;
+        let m = s.match(new RegExp([thoat(nhan.truoc), phan[i].k === 'tyle' ? '(\\d+)/(\\d+)' : '(\\d+)', thoat(nhan.sau)].filter(Boolean).join(' ')));
+        if (!m || (batSo && (+m[1] === 0 || (phan[i].k === 'tyle' && +m[2] === 0)))) return null;
         if (phan[i].k === 'tyle') tyLe.push([m[1], m[2]]);
         s = s.slice(m.index + m[0].length);
     }
@@ -2326,7 +2362,7 @@ function pgvMcSoatTruocKhiNop() {
         let moTa = layMucTieuMucDiemCuaDong(tr, diem);
         if (!pgvMcTachMoTa(moTa).some(x => x.k !== 'chu')) return;
         let ten = pgvMcTenTieuChi(tr), mc = pgvMcTimDong(cacDong, tr);
-        let tyLe = mc ? pgvMcDocSoLieu(moTa, mc.noiDung, mc.gon) : null;
+        let tyLe = mc ? pgvMcDocSoLieu(moTa, mc.noiDung, mc.gon, pgvMcLaMucCaoNhat(tr, moTa)) : null;
         if (!tyLe || mc.noiDung === '' || Math.abs(mc.diem - parseFloat(diem.replace(/,/g, '.'))) > 1e-6) { thieu.push({ tr: tr, diem: diem, ten: ten }); return; }
         let cau = pgvMcNhacTyLe(tr, moTa, tyLe);
         if (cau) nhac.push(`- ${ten}: ${cau}`);
