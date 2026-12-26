@@ -20,11 +20,13 @@ async function moDe(lamMoi) {
   const box = $('deKetQua');
   const cu = !DE.d || Date.now() - DE.luc > 60000 || DE.ai !== AUTH.email + '|' + AUTH.vaiTro;
   if (lamMoi || cu) {
+    const ai = AUTH.email + '|' + AUTH.vaiTro;
+    if (DE.ai !== ai) { DE.d = null; DE.ai = ai; } // ghi nhận ngay khi hỏi để bộ theo dõi tài khoản không hỏi trùng
     if (!DE.d) box.innerHTML = '<div class="row skeleton"></div>'.repeat(3);
     tai(true);
     try {
       DE.d = await api.post('dsDeKiemTra', { idToken: AUTH.token || '', namHoc: $('namHoc').value });
-      DE.ai = AUTH.email + '|' + AUTH.vaiTro; DE.luc = Date.now();
+      DE.luc = Date.now();
     } catch (e) {
       box.innerHTML = `<div class="empty">Không tải được danh sách đề: ${esc(e.message)}</div>`;
       bao(e.message, 'err'); return;
