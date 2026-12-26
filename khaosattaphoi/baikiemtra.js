@@ -197,8 +197,10 @@ async function bktGui() {
     const buoc = (pt, moTa) => { x.pt = pt; x.moTa = moTa; bktCapNhatHang(dau); bktTienDo(ds, i, pt / 100); };
     x.tt = 'chay'; buoc(2, 'Đang đọc tệp…');
     try {
-      const t = await nenTep(x.f, (tr, n) => buoc(5 + 55 * tr / n, `Đang nén trang ${tr}/${n}`), true);
-      if (t.u8.length > toiDaMB * 1048576) throw new Error(`Sau khi nén còn ${bktDL(t.u8.length)}, vượt quá ${toiDaMB} MB.`);
+      const t = await nenTep(x.f, (tr, n) => buoc(5 + 55 * tr / n, `Đang nén trang ${tr}/${n}`), true, toiDaMB * 1048576);
+      if (t.u8.length > toiDaMB * 1048576) throw new Error(t.loi
+        ? `Không nén được tệp (${/password/i.test(t.loi) ? 'PDF có mật khẩu' : t.loi}), tệp gốc ${bktDL(t.truoc)} vượt quá ${toiDaMB} MB.`
+        : `Đã nén mức cao nhất vẫn còn ${bktDL(t.sau)}, vượt quá ${toiDaMB} MB. Hãy tách tệp theo từng học sinh rồi tải lại.`);
       buoc(65, `Đang gửi ${bktDL(t.sau)}…`);
       await api.post('themBaiKiemTra', { idToken: AUTH.token, ...chung, maHS: x.maHS, truoc: t.truoc, b64: cbBase64(t.u8) });
       x.tt = 'xong'; xong++;
