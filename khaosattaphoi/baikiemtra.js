@@ -57,7 +57,6 @@ async function moBaiKT(lamMoi) {
 function bktVeKhung() {
   const dm = state.dm || {}, m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
   $('bktKetQua').innerHTML = `<form class="de-form" id="bktForm">
-    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">PDF tự nén, tự đặt tên <b>Lớp_Môn_Đợt_Mã hồ sơ.pdf</b> và lưu trên Google Drive của trường. Chỉ bạn, quản trị, người được nhập điểm và người được chỉ định xem được.</p></header>
     <div class="bkt-nhap">
       <label class="field"><span>Lớp</span><select name="lop" required>${bktOpt(bktDsLop(''), '', 'Chọn lớp')}</select></label>
       <label class="field"><span>Môn</span><select name="mon" required>${bktOpt(BKT.d.mon, '', 'Chọn môn')}</select></label>
