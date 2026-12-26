@@ -1105,7 +1105,24 @@ function nopBcaoChinh() {
     }); 
     if (!bhl) return;
 
-    hienThongb('xn', "Hệ thống sẽ đồng bộ nhật ký và nộp báo cáo. Xác nhận?", function() {
+    // Chỗ "......." trong mô tả không được để trống: mở ngay tiêu chí còn thiếu đầu tiên để cập nhật
+    let soat = pgvMcSoatTruocKhiNop();
+    if (soat.thieu.length > 0) {
+        let dau = soat.thieu[0];
+        let cauThieu = `Chưa nộp được: còn ${soat.thieu.length} tiêu chí chưa điền số liệu.`;
+        let cheDo = laMucDiemToiDa(dau.tr, dau.diem) ? 'max' : (laMucDiemNhoNhat(dau.tr, dau.diem) ? 'min' : 'giua');
+        moModalMinhChung(dau.tr, dau.diem, dau.diem, cheDo);
+        if (_dongDangNhapMinhChung === dau.tr) {
+            document.getElementById('mcCanhBaoText').innerText = cauThieu + ' Hãy điền tiêu chí này rồi bấm Nộp báo cáo lại.';
+            document.getElementById('mcCanhBaoLoi').style.display = 'block';
+        } else {
+            hienThongb('loi', cauThieu + '\n- ' + soat.thieu.map(x => x.ten).join('\n- '));
+        }
+        return;
+    }
+    let cauNhac = soat.nhac.length ? 'Lưu ý: nhận mức cao nhất nhưng số liệu chưa đủ:\n' + soat.nhac.join('\n') + '\n\n' : '';
+
+    hienThongb('xn', cauNhac + "Hệ thống sẽ đồng bộ nhật ký và nộp báo cáo. Xác nhận?", function() {
       const ntn = document.getElementById('nutNopBcao'); if(ntn) ntn.disabled = true; hienTaiDl("🚀 Bước 1: Đang lưu vào nhật ký cá nhân...");
       xulyLuuTam(true, function() {
           hienTaiDl("🚀 Bước 2: Đang ghi vào dữ liệu tổng...");
@@ -2151,13 +2168,16 @@ function layMucTieuMucDiemCuaDong(dongHienTai, giaTriDiem, cheDo = "") {
 
 // ----- Ô ĐIỀN TRONG MÔ TẢ: chữ cố định, chỉ nhập số và chữ ở chỗ "......." hoặc "(ghi rõ ...)" -----
 let _phanMoTaDangDien = [];
+let _daNhacTyLe = false; // đã nhắc số liệu chưa đủ; sửa số liệu thì nhắc lại
 
 function pgvMcTachMoTa(moTa) {
-    const mau = /\.{4,}\s*\/\s*\.{4,}|\.{4,}|\([^().]*ghi rõ[^().]*\)/g;
+    // a/b; "....... (ghi rõ)" là một ô; "......."; "(... ghi rõ ...)"; ", ghi rõ ..." ở cuối câu mô tả
+    const mau = /\.{4,}\s*\/\s*\.{4,}|\.{4,}\s*\(ghi rõ\)|\.{4,}|\([^().]*ghi rõ[^().]*\)|, ghi rõ [^.()]*$/g;
     let phan = [], viTri = 0, m;
     while ((m = mau.exec(moTa)) !== null) {
         if (m.index > viTri) phan.push({ k: 'chu', t: moTa.slice(viTri, m.index) });
         if (m[0].startsWith('(')) phan.push({ k: 'ten', goiY: m[0].slice(1, -1) });
+        else if (m[0].startsWith(', ')) phan.push({ k: 'chu', t: ', ' }, { k: 'ten', goiY: m[0].slice(2) });
         else if (m[0].includes('/')) phan.push({ k: 'tyle' });
         else phan.push({ k: /:\s*$/.test(moTa.slice(0, m.index)) ? 'ten' : 'so', goiY: 'ghi rõ' });
         viTri = m.index + m[0].length;
@@ -2211,25 +2231,73 @@ function pgvMcVeODien(moTa, giaTriCu) {
 
 // Đọc và kiểm tra các ô điền. Trả về { loi } hoặc { giaTri, ngan }
 function pgvMcDocODien() {
-    let phan = _phanMoTaDangDien, giaTri = [], soThieu = 0, soCo = 0, loi = '';
+    let phan = _phanMoTaDangDien, giaTri = [], soThieu = 0, loi = '';
     let cacO = document.querySelectorAll('#mcVungDien input');
     cacO.forEach(o => {
         let v = o.value.replace(/[【】\[\]\r\n]+/g, ' ').trim(), i = +o.dataset.i;
         if (o.dataset.j !== '') { (giaTri[i] = giaTri[i] || [])[+o.dataset.j] = v; } else giaTri[i] = v;
-        if (v) soCo++; else soThieu++;
+        if (!v) soThieu++;
     });
-    let coHoac = phan.some(x => x.k === 'chu' && /, hoặc /.test(x.t)); // mức gồm nhiều trường hợp: chỉ điền trường hợp của mình
     phan.forEach((x, i) => {
         if (x.k !== 'tyle') return;
         let a = giaTri[i][0], b = giaTri[i][1];
         if (a && b && +a > +b) loi = `Số đã làm (${a}) lớn hơn tổng số (${b}).`;
-        else if (coHoac && !a !== !b) loi = 'Hãy điền đủ cả số đã làm và tổng số.';
     });
-    if (!loi && (coHoac ? soCo === 0 : soThieu > 0)) {
-        loi = coHoac ? 'Hãy điền ít nhất một ô đúng với trường hợp của mình.' : `Còn ${soThieu} ô chưa điền.`;
+    if (!loi && soThieu > 0) {
+        loi = `Còn ${soThieu} ô chưa điền, hãy cập nhật. Nếu không phát sinh thì ghi 0 hoặc "không".`;
         cacO.forEach(o => o.classList.toggle('o-thieu', o.value.trim() === ''));
     }
     return loi ? { loi: loi } : { giaTri: giaTri, ngan: pgvMcGhepNgan(phan, giaTri) };
+}
+
+// Mức cao nhất mà số liệu dạng a/b chưa đạt tỷ lệ ghi trong mô tả (không ghi tỷ lệ thì phải đủ 100%). Trả về câu nhắc hoặc ''
+function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
+    if (!moTaMuc || moTaMuc !== layMucTieuMucDiemCuaDong(dong, '', 'max')) return '';
+    let phan = pgvMcTachMoTa(moTaMuc), thieu = [], thuTu = 0;
+    if (phan.filter(x => x.k === 'tyle').length !== cacTyLe.length) return '';
+    phan.forEach((x, i) => {
+        if (x.k !== 'tyle') return;
+        let a = +cacTyLe[thuTu][0], b = +cacTyLe[thuTu][1];
+        thuTu++;
+        let sau = (phan[i + 1] && phan[i + 1].k === 'chu') ? phan[i + 1].t.split('. ')[0] : '';
+        let m = sau.match(/(\d+)\s*%/), nguong = m ? +m[1] : 100;
+        if (b > 0 && a * 100 < nguong * b) thieu.push(`${a}/${b} ${pgvMcNhanSo(phan, i).sau} (cần ${nguong}%)`);
+    });
+    return thieu.join(', ');
+}
+
+// Đối chiếu dòng minh chứng với các ô số của mô tả. Trả về danh sách a/b, hoặc null nếu dòng thiếu số liệu (vd gõ tự do từ bản cũ)
+function pgvMcDocSoLieu(moTaMuc, noiDung) {
+    let s = noiDung, truoc, tyLe = [], phan = pgvMcTachMoTa(moTaMuc);
+    do { truoc = s; s = s.replace(/\([^()]*\)/g, ''); } while (s !== truoc); // phần tên trong ngoặc có thể chứa ngày tháng
+    let thoat = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (let i = 0; i < phan.length; i++) {
+        if (phan[i].k !== 'so' && phan[i].k !== 'tyle') continue;
+        let nhan = pgvMcNhanSo(phan, i);
+        let m = s.match(new RegExp([thoat(nhan.truoc), phan[i].k === 'tyle' ? '(\\d+)/(\\d+)' : '\\d+', thoat(nhan.sau)].filter(Boolean).join(' ')));
+        if (!m) return null;
+        if (phan[i].k === 'tyle') tyLe.push([m[1], m[2]]);
+        s = s.slice(m.index + m[0].length);
+    }
+    return tyLe;
+}
+
+// Soát trước khi nộp: tiêu chí còn chỗ trống chưa điền, và tiêu chí ở mức cao nhất có số liệu chưa đủ
+function pgvMcSoatTruocKhiNop() {
+    let oBcao = document.getElementById('nhapBcao');
+    let cacDong = ((oBcao && oBcao.value) || '').split(/\r?\n/), thieu = [], nhac = [];
+    document.querySelectorAll('#bangNviec tbody tr.dongNv').forEach(tr => {
+        let oDiem = tr.querySelector('.chonKq'), diem = oDiem ? oDiem.value.trim() : '';
+        if (diem === '') return;
+        let moTa = layMucTieuMucDiemCuaDong(tr, diem);
+        if (!pgvMcTachMoTa(moTa).some(x => x.k !== 'chu')) return;
+        let ten = pgvMcTenTieuChi(tr), mc = pgvMcTimDong(cacDong, ten);
+        let tyLe = mc ? pgvMcDocSoLieu(moTa, mc.noiDung) : null;
+        if (!tyLe || mc.noiDung === '' || Math.abs(mc.diem - parseFloat(diem.replace(/,/g, '.'))) > 1e-6) { thieu.push({ tr: tr, diem: diem, ten: ten }); return; }
+        let cau = pgvMcNhacTyLe(tr, moTa, tyLe);
+        if (cau) nhac.push(`- ${ten}: ${cau}`);
+    });
+    return { thieu: thieu, nhac: nhac };
 }
 
 function pgvMcTenTieuChi(dong) {
@@ -2366,6 +2434,7 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
 }
 
 function anCanhBaoModalMinhChung() {
+    _daNhacTyLe = false;
     let cbEl = document.getElementById('mcCanhBaoLoi');
     let txtEl = document.getElementById('txtMinhChungModal');
     if (cbEl) cbEl.style.display = 'none';
@@ -2580,6 +2649,18 @@ function xacNhanMinhChung() {
         if (cbText) cbText.innerText = odien.loi;
         if (cbEl) cbEl.style.display = 'block';
         return;
+    }
+    if (odien && !_daNhacTyLe) {
+        let dongDien = _dongDangNhapMinhChung;
+        let moTaDien = layMucTieuMucDiemCuaDong(dongDien, dongDien.querySelector('.chonKq').value.trim(), _cheDoModalMinhChung);
+        let cau = pgvMcNhacTyLe(dongDien, moTaDien, odien.giaTri.filter(Array.isArray));
+        if (cau) {
+            let cbEl = document.getElementById('mcCanhBaoLoi'), cbText = document.getElementById('mcCanhBaoText');
+            if (cbText) cbText.innerText = `Số liệu chưa đủ để đạt mức này: ${cau}. Hãy sửa số liệu hoặc chọn mức thấp hơn. Nếu vẫn giữ mức này, bấm Xác nhận lần nữa.`;
+            if (cbEl) cbEl.style.display = 'block';
+            _daNhacTyLe = true;
+            return;
+        }
     }
 
     let noiDungMc = odien ? odien.ngan : txtEl.value.replace(/[\r\n]+/g, ' ').trim();
