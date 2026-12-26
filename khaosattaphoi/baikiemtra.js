@@ -1,0 +1,326 @@
+/* =====================================================================
+ * BÀI KIỂM TRA CỦA HỌC SINH (máy chủ: BaiKiemTra.gs)
+ * - Tải lên: mọi người đã đăng nhập bằng email, và quản trị.
+ * - Xem, tải xuống: người tải lên, quản trị, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
+ * - Xoá: chỉ quản trị. Máy chủ kiểm tra lại mọi quyền; ẩn/hiện ở đây chỉ để hiển thị.
+ * - Tệp PDF được nén trên trình duyệt (nenpdf.js, giữ màu để còn thấy bút đỏ) rồi gửi lần lượt từng bài.
+ * - Tên tệp: [Lớp]_[Môn]_[Đợt]_[Mã HS hoặc STT].pdf, ví dụ 5A2_Toan_GK1_07.pdf.
+ * ===================================================================== */
+const BKT = { d: null, ai: null, nam: '', luc: 0, luot: 0, hang: [], soHang: 0, dangGui: false, loc: { khoi: '', lop: '', mon: '', dot: '' }, quyen: null };
+// Phải giống BKT_MAU_TEN_ trong BaiKiemTra.gs
+const BKT_MAU_TEN = /^[A-Za-z0-9]{2,10}_[A-Za-z0-9]{2,40}_(?:KST(?:0[1-9]|1[0-2])L[1-9]|GK[12]|CK[12])_[A-Za-z0-9]{1,20}\.pdf$/;
+const BKT_KY_HIEU = { 'Giữa kỳ I': 'GK1', 'Cuối kỳ I': 'CK1', 'Giữa kỳ II': 'GK2', 'Cuối kỳ II': 'CK2' };
+const BKT_GOC_MB = 60; // tệp gốc lớn hơn mức này dễ làm treo trình duyệt khi nén
+const bktDL = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : nenMB(n);
+const bktAi = () => AUTH.email + '|' + AUTH.vaiTro;
+const bktDaDN = () => !!AUTH.email && AUTH.exp - Date.now() > 30000;
+const bktBoDau = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '');
+const bktOpt = (ds, chon, dau) => (dau === undefined ? '' : `<option value="">${esc(dau)}</option>`)
+  + ds.map(v => `<option value="${esc(v)}"${v === chon ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const bktKhoiCua = lop => { const l = (state.dm?.lop || []).find(x => x.lop === lop); return l ? (String(l.khoi).match(/\d+/) || [l.khoi])[0] : ''; };
+const bktDsLop = khoi => (state.dm?.lop || []).map(l => l.lop).filter(l => !khoi || bktKhoiCua(l) === khoi);
+
+/* ---------- Mở tab, tải danh sách ---------- */
+async function moBaiKT(lamMoi) {
+  const box = $('bktKetQua'), nam = $('namHoc').value;
+  if (!bktDaDN()) {
+    BKT.d = null; BKT.ai = null;
+    box.innerHTML = `<div class="empty">🔒 Đăng nhập Google bằng email để tải lên và xem bài kiểm tra.
+      <p><button class="btn primary" id="bktDN">Đăng nhập</button></p></div>`;
+    $('bktDN').onclick = moDangNhap;
+    return;
+  }
+  if (lamMoi || !BKT.d || BKT.ai !== bktAi() || BKT.nam !== nam || Date.now() - BKT.luc > 60000) {
+    const luot = ++BKT.luot, ai = bktAi();
+    if (BKT.ai !== ai || BKT.nam !== nam) { BKT.d = null; if (!$('bktForm') || BKT.ai !== ai) box.innerHTML = '<div class="row skeleton"></div>'.repeat(3); }
+    tai(true);
+    try {
+      const d = await api.post('dsBaiKiemTra', { idToken: AUTH.token, namHoc: nam });
+      if (luot !== BKT.luot) return; // đã đổi năm học hoặc tài khoản trong lúc chờ
+      Object.assign(BKT, { d, ai, nam, luc: Date.now() });
+    } catch (e) {
+      if (luot !== BKT.luot) return;
+      BKT.ai = ai; BKT.nam = nam; // không tự hỏi lại liên tục khi lỗi
+      box.innerHTML = `<div class="empty">Không tải được danh sách bài kiểm tra: ${esc(e.message)}</div>`;
+      bao(e.message, 'err'); xuLyLoiQuyen(e.message); return;
+    } finally { tai(false); }
+  }
+  if (!$('bktForm')) bktVeKhung();
+  bktVeHang(); bktVeLoc(); bktVeBang();
+}
+
+/** Khung tab vẽ một lần, để không mất lựa chọn và tệp đang chờ khi danh sách được tải lại. */
+function bktVeKhung() {
+  const dm = state.dm || {}, m = 'Tháng ' + String(new Date().getMonth() + 1).padStart(2, '0');
+  $('bktKetQua').innerHTML = `<form class="de-form" id="bktForm">
+    <header><h3>⬆ Tải bài kiểm tra lên</h3><p class="muted">Mỗi học sinh một tệp PDF, tự nén trước khi lưu. Tên tệp tự đặt theo mẫu <b>Lớp_Môn_Đợt_STT.pdf</b>, ví dụ <b>5A2_Toan_GK1_07.pdf</b>.
+      Bài lưu trên Google Drive của trường, chỉ bạn, quản trị và người được chỉ định xem được.</p></header>
+    <div class="de-fields">
+      <label class="field"><span>Lớp</span><select name="lop" required>${bktOpt(bktDsLop(''), '', 'Chọn lớp')}</select></label>
+      <label class="field"><span>Môn</span><select name="mon" required>${bktOpt(BKT.d.mon, '', 'Chọn môn')}</select></label>
+      <label class="field"><span>Đợt kiểm tra</span><select name="dot" required>${bktOpt(['Khảo sát', ...Object.keys(BKT_KY_HIEU)], '', 'Chọn đợt')}</select></label>
+      <label class="field bkt-ks" hidden><span>Tháng</span><select name="thang">${bktOpt(dm.thang || [], m)}</select></label>
+      <label class="field bkt-ks" hidden><span>Lần</span><select name="lan">${bktOpt((dm.lan || []).filter(l => /^Lần \d$/.test(l)), '')}</select></label>
+    </div>
+    <label class="bkt-tha" id="bktTha"><input type="file" id="bktTep" accept=".pdf,application/pdf" multiple>
+      <b>📄 Kéo thả tệp PDF vào đây</b><span class="muted">hoặc bấm để chọn, chọn được nhiều tệp một lúc</span></label>
+    <div id="bktHang"></div>
+  </form>
+  <div class="panel-head bkt-dau"><div><h2>Bài kiểm tra đã tải lên</h2><p class="muted" id="bktMoTa"></p></div></div>
+  <div class="bkt-loc" id="bktLoc"></div>
+  <div id="bktBang"></div>`;
+  const f = $('bktForm'), tha = $('bktTha'), tep = $('bktTep');
+  khoiPhucNhap(f, 'bkt');
+  const doi = () => { f.querySelectorAll('.bkt-ks').forEach(e => e.hidden = f.elements.dot.value !== 'Khảo sát'); bktVeHang(); };
+  f.querySelectorAll('select').forEach(s => s.addEventListener('change', doi));
+  doi();
+  f.onsubmit = ev => { ev.preventDefault(); bktGui(); };
+  tep.onchange = () => { bktThemTep(tep.files); tep.value = ''; };
+  ['dragenter', 'dragover'].forEach(t => tha.addEventListener(t, ev => { ev.preventDefault(); tha.classList.add('keo'); }));
+  ['dragleave', 'drop'].forEach(t => tha.addEventListener(t, ev => { ev.preventDefault(); tha.classList.remove('keo'); }));
+  tha.addEventListener('drop', ev => bktThemTep(ev.dataTransfer.files));
+}
+
+/* ---------- Hàng chờ tải lên ---------- */
+/** Đoán STT từ tên tệp: đúng mẫu thì lấy phần cuối; không thì lấy số 1–2 chữ số đứng riêng ở cuối tên ("bai 7.pdf"). */
+function bktDoanMa(ten) {
+  if (BKT_MAU_TEN.test(ten)) return ten.slice(ten.lastIndexOf('_') + 1, -4);
+  const k = ten.replace(/\.pdf$/i, '').match(/(?:^|[\s_.-])(\d{1,2})$/);
+  return k ? k[1].padStart(2, '0') : '';
+}
+function bktThemTep(files) {
+  if (BKT.dangGui) { bao('Đang tải lên, vui lòng chờ xong rồi thêm tệp.', 'warn'); return; }
+  const loi = [];
+  BKT.hang = BKT.hang.filter(x => x.tt !== 'xong');
+  [...files].forEach(f => {
+    if (!/\.pdf$/i.test(f.name)) loi.push(f.name + ' không phải PDF');
+    else if (f.size > BKT_GOC_MB * 1048576) loi.push(`${f.name} vượt quá ${BKT_GOC_MB} MB`);
+    else BKT.hang.push({ id: ++BKT.soHang, f, maHS: bktDoanMa(f.name), tt: 'cho', pt: 0, moTa: '' });
+  });
+  if (loi.length) bao('Bỏ qua: ' + loi.join('; '), 'err');
+  bktVeHang();
+}
+/** Phần đầu tên tệp theo lựa chọn hiện tại, ví dụ "5A2_Toan_GK1"; rỗng nếu chưa chọn đủ. */
+function bktDauTen() {
+  const g = $('bktForm').elements, lop = g.lop.value, mon = g.mon.value, dot = g.dot.value;
+  if (!lop || !mon || !dot) return '';
+  let kh = BKT_KY_HIEU[dot];
+  if (!kh) {
+    const t = g.thang.value.match(/(\d{1,2})$/), l = g.lan.value.match(/(\d)$/);
+    if (!t || !l) return '';
+    kh = 'KST' + t[1].padStart(2, '0') + 'L' + l[1];
+  }
+  return [bktBoDau(lop), bktBoDau(mon), kh].join('_');
+}
+/** Kiểm tra một dòng chờ: { ten, loi, canh } */
+function bktKiem(x, dau) {
+  if (!dau) return { ten: '', loi: 'Chọn lớp, môn, đợt' };
+  if (!x.maHS) return { ten: '', loi: 'Nhập STT hoặc mã HS' };
+  const ten = `${dau}_${x.maHS}.pdf`, thuong = ten.toLowerCase();
+  if (!BKT_MAU_TEN.test(ten)) return { ten, loi: 'STT/mã HS chỉ gồm chữ không dấu và số' };
+  if (BKT.hang.some(y => y !== x && y.maHS.toLowerCase() === x.maHS.toLowerCase())) return { ten, loi: 'Trùng STT với tệp khác' };
+  if (BKT.d && BKT.d.ds.some(y => y.ten.toLowerCase() === thuong && y.trangThai === 'Đã lưu')) return { ten, loi: 'Bài này đã có trên hệ thống' };
+  const goc = x.f.name;
+  return { ten, canh: BKT_MAU_TEN.test(goc) && goc.slice(0, goc.lastIndexOf('_')).toLowerCase() !== dau.toLowerCase() };
+}
+function bktTTHang(x, k) {
+  if (x.tt === 'chay') return `<progress max="100" value="${x.pt}"></progress><small>${esc(x.moTa)}</small>`;
+  if (x.tt === 'xong') return `<span class="badge green">Đã lưu</span><small>${esc(x.moTa)}</small>`;
+  if (x.tt === 'loi') return `<span class="badge red">Lỗi</span><small>${esc(x.moTa)}</small>`;
+  if (k.loi) return `<span class="badge amber">Cần bổ sung</span><small>${esc(k.loi)}</small>`;
+  if (k.canh) return '<span class="badge amber">Kiểm tra lại</span><small>Tên tệp gốc ghi lớp, môn hoặc đợt khác</small>';
+  return '<span class="badge">Sẵn sàng</span>';
+}
+function bktVeHang() {
+  const box = $('bktHang'); if (!box) return;
+  const g = $('bktForm').elements;
+  ['lop', 'mon', 'dot', 'thang', 'lan'].forEach(n => g[n].disabled = BKT.dangGui);
+  $('bktTep').disabled = BKT.dangGui;
+  if (!BKT.hang.length) { box.innerHTML = ''; return; }
+  const dau = bktDauTen();
+  box.innerHTML = `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tệp đã chọn</th><th>STT/Mã HS</th><th>Tên lưu trên hệ thống</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    ${BKT.hang.map(x => `<tr data-id="${x.id}"><td>${esc(x.f.name)}<small class="muted de-mo">${bktDL(x.f.size)}</small></td>
+      <td><input class="bkt-ma" value="${esc(x.maHS)}" maxlength="20" aria-label="STT hoặc mã học sinh" ${BKT.dangGui || x.tt === 'xong' ? 'disabled' : ''}></td>
+      <td class="bkt-ten"></td><td class="bkt-tt"></td>
+      <td class="de-nut">${BKT.dangGui || x.tt === 'xong' ? '' : '<button type="button" class="btn ghost small bkt-bo" title="Bỏ tệp này">✕</button>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="bkt-tong" id="bktTong" ${BKT.dangGui ? '' : 'hidden'}><progress max="100" value="0"></progress><span></span></div>
+    <div class="de-act"><button class="btn primary" type="submit" id="bktNutGui"></button></div>`;
+  box.querySelectorAll('tr[data-id]').forEach(tr => {
+    const x = BKT.hang.find(y => y.id === +tr.dataset.id), o = tr.querySelector('.bkt-ma'), bo = tr.querySelector('.bkt-bo');
+    o.oninput = () => { x.maHS = o.value.trim(); if (x.tt === 'loi') x.tt = 'cho'; bktCapNhatHang(); };
+    o.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); }; // Enter ở ô STT không gửi cả loạt
+    if (bo) bo.onclick = () => { BKT.hang = BKT.hang.filter(y => y !== x); bktVeHang(); };
+  });
+  bktCapNhatHang(dau);
+}
+/** Cập nhật tên, trạng thái từng dòng và nút gửi mà không vẽ lại ô đang gõ. */
+function bktCapNhatHang(dau = bktDauTen()) {
+  const box = $('bktHang'); if (!box) return;
+  let san = 0;
+  BKT.hang.forEach(x => {
+    const tr = box.querySelector(`tr[data-id="${x.id}"]`); if (!tr) return;
+    const k = x.tt === 'cho' || x.tt === 'loi' ? bktKiem(x, dau) : { ten: x.ten };
+    if ((x.tt === 'cho' || x.tt === 'loi') && !k.loi) san++;
+    tr.querySelector('.bkt-ten').textContent = k.ten || '–';
+    tr.querySelector('.bkt-tt').innerHTML = bktTTHang(x, k);
+  });
+  const n = $('bktNutGui');
+  if (n) { n.disabled = BKT.dangGui || !san; n.innerHTML = BKT.dangGui ? '<span class="spin"></span> Đang tải lên…' : `💾 Lưu ${san} bài lên hệ thống`; }
+}
+function bktTienDo(ds, i, phan) {
+  const t = $('bktTong'); if (!t) return;
+  t.querySelector('progress').value = (i + phan) / ds.length * 100;
+  t.querySelector('span').textContent = `${i}/${ds.length} bài`;
+}
+
+async function bktGui() {
+  if (BKT.dangGui) return;
+  if (!bktDaDN()) { bao('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'err'); moDangNhap(); return; }
+  const dau = bktDauTen(), ds = [];
+  let canh = 0;
+  BKT.hang.forEach(x => {
+    if (x.tt !== 'cho' && x.tt !== 'loi') return;
+    const k = bktKiem(x, dau); if (k.loi) return;
+    x.ten = k.ten; if (k.canh) canh++; ds.push(x);
+  });
+  if (!ds.length) return;
+  if (canh && !confirm(`${canh} tệp có tên gốc ghi lớp, môn hoặc đợt khác với lựa chọn hiện tại (${dau}).\nVẫn lưu theo lựa chọn hiện tại?`)) return;
+  const g = $('bktForm').elements, toiDaMB = BKT.d.toiDaMB; // BKT.d có thể được tải lại giữa chừng
+  const chung = { namHoc: $('namHoc').value, lop: g.lop.value, mon: g.mon.value, dot: g.dot.value, thang: g.thang.value, lan: g.lan.value };
+  BKT.dangGui = true; bktVeHang(); tai(true);
+  let xong = 0;
+  for (let i = 0; i < ds.length; i++) {
+    const x = ds[i];
+    const buoc = (pt, moTa) => { x.pt = pt; x.moTa = moTa; bktCapNhatHang(dau); bktTienDo(ds, i, pt / 100); };
+    x.tt = 'chay'; buoc(2, 'Đang đọc tệp…');
+    try {
+      const t = await nenTep(x.f, (tr, n) => buoc(5 + 55 * tr / n, `Đang nén trang ${tr}/${n}`), true);
+      if (t.u8.length > toiDaMB * 1048576) throw new Error(`Sau khi nén còn ${bktDL(t.u8.length)}, vượt quá ${toiDaMB} MB.`);
+      buoc(65, `Đang gửi ${bktDL(t.sau)}…`);
+      await api.post('themBaiKiemTra', { idToken: AUTH.token, ...chung, maHS: x.maHS, truoc: t.truoc, b64: cbBase64(t.u8) });
+      x.tt = 'xong'; xong++;
+      buoc(100, t.sau < t.truoc ? `Đã nén ${bktDL(t.truoc)} còn ${bktDL(t.sau)}` : 'Tệp đã nhẹ, giữ nguyên');
+    } catch (e) {
+      x.tt = 'loi'; buoc(100, e.message);
+      if (/đăng nhập/i.test(e.message)) { xuLyLoiQuyen(e.message); break; } // hết phiên: các bài còn lại giữ trong hàng chờ
+    }
+  }
+  BKT.dangGui = false; tai(false);
+  if ($('bktForm')) bktVeHang();
+  const con = ds.length - xong;
+  bao(con ? `Đã lưu ${xong} bài, còn ${con} bài chưa lưu. Xem lý do ở từng dòng rồi bấm Lưu lại.` : `Đã lưu ${xong} bài kiểm tra.`, con ? 'err' : 'ok');
+  if (xong) { BKT.luc = 0; if (TK.tab === 'tabBaiKT') moBaiKT(true); }
+}
+window.addEventListener('beforeunload', ev => { if (BKT.dangGui) ev.preventDefault(); });
+
+/* ---------- Bộ lọc và bảng ---------- */
+function bktVeLoc() {
+  const L = BKT.loc, ds = BKT.d.ds;
+  const co = k => [...new Set(ds.map(x => x[k]))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+  const o = (k, nhan, gt, tat) => {
+    if (L[k] && !gt.includes(L[k])) L[k] = '';
+    return `<label class="field"><span>${nhan}</span><select data-loc="${k}">${bktOpt(gt, L[k], tat)}</select></label>`;
+  };
+  $('bktLoc').innerHTML = `<label class="field"><span>Năm học</span><select id="bktNam">${bktOpt(state.dm?.namHoc || [BKT.nam], BKT.nam)}</select></label>`
+    + o('khoi', 'Khối', co('khoi'), 'Tất cả') + o('lop', 'Lớp', co('lop').filter(l => !L.khoi || ds.some(x => x.lop === l && x.khoi === L.khoi)), 'Tất cả')
+    + o('mon', 'Môn', co('mon'), 'Tất cả') + o('dot', 'Đợt', co('dot'), 'Tất cả');
+  $('bktLoc').querySelectorAll('[data-loc]').forEach(s => s.onchange = () => { L[s.dataset.loc] = s.value; bktVeLoc(); bktVeBang(); });
+  $('bktNam').disabled = BKT.dangGui;
+  $('bktNam').onchange = ev => { $('namHoc').value = ev.target.value; moBaiKT(true); };
+}
+function bktVeBang() {
+  const L = BKT.loc, ds = BKT.d.ds.filter(x => Object.keys(L).every(k => !L[k] || x[k] === L[k]));
+  $('bktMoTa').textContent = BKT.d.xoa ? 'Quản trị thấy mọi bài.' : 'Chỉ gồm bài bạn tải lên và bài bạn được chỉ định xem.';
+  $('bktBang').innerHTML = !ds.length ? `<div class="empty">${BKT.d.ds.length ? 'Không có bài nào khớp bộ lọc.' : 'Chưa có bài kiểm tra nào trong năm học này.'}</div>`
+    : `<div class="tablebox"><table class="tbl de-tbl"><thead><tr><th>Tên tệp</th><th>Lớp</th><th>Môn</th><th>Đợt</th><th>Ngày tải</th><th>Người tải</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    ${ds.map(x => { const con = x.trangThai === 'Đã lưu';
+      return `<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.lop)}</td><td>${esc(x.mon)}</td><td>${esc(x.dot)}</td>
+      <td>${esc(ngayVN(x.ngay.slice(0, 10)) + x.ngay.slice(10))}</td><td>${esc(x.nguoi)}${x.cuaToi ? ' <span class="muted">(bạn)</span>' : ''}</td>
+      <td><span class="badge ${con ? 'green' : 'red'}">${esc(x.trangThai)}</span><small class="muted de-mo">${bktDL(x.sau)}${x.sau < x.truoc ? ' (gốc ' + bktDL(x.truoc) + ')' : ''}</small></td>
+      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
+        ${BKT.d.xoa ? `<button class="btn ghost small de-xoa" data-bo="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+  $('bktBang').querySelectorAll('[data-xem]').forEach(b => b.onclick = () => bktLay(b.dataset.xem, true, b));
+  $('bktBang').querySelectorAll('[data-taive]').forEach(b => b.onclick = () => bktLay(b.dataset.taive, false, b));
+  $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
+}
+async function bktLay(ma, xem, btn) {
+  // Mở thẻ mới ngay lúc bấm, nếu chờ máy chủ trả lời mới mở thì trình duyệt chặn
+  const cua = xem ? window.open('', '_blank') : null;
+  if (cua) cua.document.body.textContent = 'Đang mở bài kiểm tra…';
+  const cu = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
+  try {
+    const r = await api.post('layBaiKiemTra', { idToken: AUTH.token, ma, xem });
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))], { type: 'application/pdf' }));
+    if (cua) cua.location.href = url;
+    else { // Tải xuống, hoặc Xem mà trình duyệt chặn thẻ mới
+      const a = document.createElement('a');
+      a.href = url; a.download = r.ten; document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), xem ? 600000 : 30000);
+  } catch (e) {
+    if (cua) cua.close();
+    bao(e.message, 'err'); xuLyLoiQuyen(e.message);
+    if (/không còn trên Drive|Không tìm thấy/.test(e.message)) moBaiKT(true);
+  } finally { btn.disabled = false; btn.innerHTML = cu; tai(false); }
+}
+async function bktXoa(ma, btn) {
+  const x = BKT.d.ds.find(y => y.ma === ma);
+  if (!x || !confirm(`Xoá bài ${x.ten}?\nTệp được chuyển vào thùng rác Drive (khôi phục được trong 30 ngày).`)) return;
+  btn.disabled = true; tai(true);
+  try {
+    await api.post('xoaBaiKiemTra', { idToken: AUTH.token, ma });
+    BKT.d.ds = BKT.d.ds.filter(y => y.ma !== ma);
+    bktVeLoc(); bktVeBang(); bktCapNhatHang();
+    bao('Đã xoá bài ' + x.ten + '.');
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); btn.disabled = false; }
+  finally { tai(false); }
+}
+
+/* ---------- Trang Phân quyền: người được chỉ định xem bài kiểm tra ---------- */
+async function moQuyenBai() {
+  $('bktQuyen').innerHTML = '<div class="row skeleton"></div>';
+  try { BKT.quyen = await api.post('dsQuyenXemBai', { idToken: AUTH.token }); bktVeQuyen(); }
+  catch (e) { $('bktQuyen').innerHTML = `<div class="empty">Không tải được danh sách: ${esc(e.message)}</div>`; }
+}
+const bktTenLop = l => !l ? 'Mọi lớp' : /^K\d$/.test(l) ? 'Khối ' + l[1] : 'Lớp ' + l;
+function bktVeQuyen() {
+  const d = BKT.quyen, khoi = [...new Set(d.lop.map(bktKhoiCua))].filter(k => /^\d$/.test(k)).sort();
+  $('bktQuyen').innerHTML = `<section class="q-card"><header><h3>Người được xem bài kiểm tra <span class="q-dem">${d.ds.length}</span></h3>
+      <p class="muted">Xem và tải xuống được bài trong phạm vi đã chọn, không xoá được. Người tải lên và quản trị luôn xem được, không cần thêm.</p></header>
+    <form class="q-them" data-loai="tai" id="bktQThem">
+      <input type="text" name="email" placeholder="Nhập email, nhiều email cách nhau bằng dấu phẩy" autocomplete="off" aria-label="Email được xem bài kiểm tra">
+      <select name="mon" aria-label="Môn được xem">${bktOpt(d.mon, '', 'Mọi môn')}</select>
+      <select name="lop" aria-label="Lớp được xem"><option value="">Mọi lớp</option>${khoi.map(k => `<option value="K${k}">Khối ${k}</option>`).join('')}${d.lop.map(l => `<option value="${esc(l)}">Lớp ${esc(l)}</option>`).join('')}</select>
+      <button class="btn primary small" type="submit">💾 Lưu</button></form>
+    <ul class="q-list">${d.ds.map(p => `<li><span class="q-av">${esc(p.email[0].toUpperCase())}</span>
+      <span class="q-mail">${esc(p.email)} <em class="q-pv">${esc((p.mon || 'Mọi môn') + ' · ' + bktTenLop(p.lop))}</em></span>
+      <button class="q-xoa" data-khoa="${esc(p.khoa)}" title="Xoá dòng này">✕</button></li>`).join('') || '<li class="muted q-trong">Chưa chỉ định ai.</li>'}</ul></section>`;
+  const f = $('bktQThem');
+  khoiPhucNhap(f, 'q_bkt');
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const g = f.elements, emails = tachEmail(g.email.value), sai = emails.filter(e => !emailHopLe(e));
+    if (!emails.length) { g.email.focus(); return; }
+    if (sai.length) { bao('Email không hợp lệ: ' + sai.join(', '), 'err'); return; }
+    bktGuiQuyen({ thaoTac: 'them', emails, mon: g.mon.value, lop: g.lop.value }, f.querySelector('button'));
+  };
+  $('bktQuyen').querySelectorAll('.q-xoa').forEach(b => b.onclick = () => {
+    if (confirm(`Xoá quyền xem bài kiểm tra của ${b.dataset.khoa.split('|')[0]}?`)) bktGuiQuyen({ thaoTac: 'xoa', khoa: b.dataset.khoa }, b);
+  });
+}
+async function bktGuiQuyen(noiDung, btn) {
+  btn.disabled = true; tai(true);
+  try {
+    BKT.quyen = await api.post('capNhatQuyenXemBai', { idToken: AUTH.token, ...noiDung });
+    if (noiDung.thaoTac === 'them') xoaNhap('q_bkt');
+    bktVeQuyen(); bao('Đã cập nhật người được xem bài kiểm tra.');
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); btn.disabled = false; }
+  finally { tai(false); }
+}
+
+/** Đăng nhập, đăng xuất, đổi tài khoản khi đang mở tab: vẽ lại theo quyền mới. */
+setInterval(() => {
+  if (TK.tab !== 'tabBaiKT' || BKT.dangGui) return;
+  if (bktDaDN() ? BKT.ai !== bktAi() : !$('bktDN')) moBaiKT();
+}, 1500);

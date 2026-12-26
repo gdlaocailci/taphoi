@@ -35,6 +35,7 @@
     <button class="tab" data-tab="tabBanDoCL">🗺️ Bản đồ chất lượng</button>
     <button class="tab" data-tab="tabLich">📅 Lịch khảo sát</button>
     <button class="tab" data-tab="tabDe">📝 Đề kiểm tra</button>
+    <button class="tab" data-tab="tabBaiKT">📄 Bài kiểm tra</button>
     <button class="tab" data-tab="tabLopHS">👥 Danh sách lớp</button>
     <button class="tab" data-tab="tabQuyen" id="nutTabQuyen" hidden>🔐 Phân quyền</button>
   </nav>
@@ -134,6 +135,11 @@
    <div id="deKetQua"></div>
  </div>
 
+ <!-- Bài kiểm tra của học sinh: tải PDF lên Drive, xem theo quyền (baikiemtra.js) -->
+ <div id="tabBaiKT" class="tabpane" hidden>
+   <div id="bktKetQua"></div>
+ </div>
+
  <!-- Danh sách lớp: thêm, xoá học sinh; nhập danh sách toàn trường từ Excel -->
  <div id="tabLopHS" class="tabpane" hidden>
    <div class="lh-thanh">
@@ -158,6 +164,7 @@
      <p class="muted">Chỉ quản trị thấy trang này. Danh sách được lưu trong trang Danh_Muc (cột H: quản trị, cột I: giáo viên). Người có tên dưới đây đăng nhập Google bằng đúng email này là nhập được điểm.</p></div>
      <button class="btn ghost" id="btnTaiQuyen">⟳ Tải lại</button></div>
    <div id="quyenKetQua" class="quyen-grid"></div>
+   <div id="bktQuyen"></div>
    <div class="panel-head" style="margin-top:22px"><div><h2>Danh mục môn khảo sát</h2>
      <p class="muted">Thêm môn: ghi vào Danh_Muc cột F và chèn cột điểm mới vào DaTa ngay sau môn cuối (đúng quy ước "thứ tự môn = thứ tự cột điểm"). Ngừng khảo sát: môn không còn xuất hiện ở bản đồ và màn nhập điểm, dữ liệu cũ giữ nguyên để thống kê. Chỉ xoá hẳn được môn chưa có điểm nào.</p></div></div>
    <div id="monKetQua"></div>
@@ -185,5 +192,6 @@
 <script src="dekiemtra.js"></script>
 <script src="nenpdf.js"></script>
 <script src="chambai.js"></script>
+<script src="baikiemtra.js"></script>
 </body>
 </html>
