@@ -2208,14 +2208,117 @@ function pgvMcNhanSo(phan, i) {
     return { truoc: truoc, sau: sau };
 }
 
-// Nhãn gọn cho báo cáo: chỉ giữ đơn vị, thêm từ khóa đứng trước khi đơn vị chung chung (tiết, lần, buổi...)
+// Nhãn của số liệu trong báo cáo, để mỗi con số đều nói rõ là số gì. Tên không chứa dấu phẩy vì dấu phẩy dùng để ngăn các số liệu.
+// [chữ đứng trước ô (có thể bỏ trống), chữ đứng ngay sau ô, từ ghi trước số, tên ghi sau số]; xét từ trên xuống, dòng khớp đầu tiên được dùng.
+// Mô tả không có trong bảng thì lấy nguyên cụm chữ quanh ô (pgvMcNhanSo)
+const PGV_MC_NHAN = [
+    // Phần 1
+    ['', 'buổi sinh hoạt chính trị', 'dự', 'buổi sinh hoạt chính trị và học tập nghị quyết'],
+    ['tuyên truyền', 'lần', 'tuyên truyền', 'lần'],
+    ['', 'nguy cơ tiêu cực', 'phòng ngừa', 'nguy cơ tiêu cực'],
+    ['', 'phản ánh về dạy thêm, thu chi', '', 'phản ánh về dạy thêm và thu chi'],
+    ['', 'phản ánh về thu chi', '', 'phản ánh về thu chi'],
+    ['', 'phản ánh về thái độ phục vụ', '', 'phản ánh về thái độ phục vụ'],
+    ['', 'phản ánh về phục vụ', '', 'phản ánh về phục vụ'],
+    ['biểu dương', 'lần', 'được ghi nhận và biểu dương', 'lần'],
+    ['nhắc nhở', 'lần về tác phong', 'bị nhắc nhở', 'lần về tác phong'],
+    ['giúp', 'đồng nghiệp', 'giúp', 'đồng nghiệp'],
+    ['', 'báo cáo của tháng', 'nộp đúng hạn', 'báo cáo'],
+    ['', 'báo cáo phải sửa', '', 'báo cáo phải sửa'],
+    ['', 'báo cáo nộp chậm', '', 'báo cáo nộp chậm'],
+    ['', 'việc bất đồng', '', 'việc bất đồng phải hòa giải'],
+    ['', 'nội dung tự học hoặc cải tiến', 'áp dụng', 'nội dung tự học hoặc cải tiến'],
+    ['', 'nội dung chuyên môn', 'tự học', 'nội dung chuyên môn'],
+    ['tự học', 'nội dung', 'tự học', 'nội dung'],
+    ['', 'buổi tập huấn', 'vắng có phép', 'buổi tập huấn'],
+    ['', 'lần về cách làm mới', 'phải nhắc', 'lần về cách làm mới'],
+    ['', 'công cụ số', 'dùng', 'công cụ số'],
+    ['', 'vướng mắc', 'giải quyết', 'vướng mắc'],
+    ['', 'cam kết', 'thực hiện', 'cam kết và lời hứa'],
+    ['', 'lần khi dùng công cụ số', 'phải nhắc hoặc hỗ trợ', 'lần khi dùng công cụ số'],
+    ['tiếp thu', 'ý kiến', 'tiếp thu', 'ý kiến góp ý'],
+    ['', 'ý kiến góp ý hợp lý', '', 'ý kiến góp ý chưa tiếp thu'],
+    ['', 'hạn chế của tháng trước', 'sửa xong', 'hạn chế của tháng trước'],
+    ['', 'việc khó', 'nhận', 'việc khó'],
+    // Phần 2, giáo viên
+    ['', 'kế hoạch bài dạy', '', 'kế hoạch bài dạy được duyệt'],
+    ['ký sổ', 'tiết', 'dạy và ký sổ', 'tiết'],
+    ['dùng thiết bị', 'tiết có yêu cầu', 'dùng thiết bị', 'tiết'],
+    ['', 'tiết được dự giờ', '', 'tiết được dự giờ'],
+    ['', 'lớp, môn chấm chữa', '', 'lớp và môn chấm chữa chậm'],
+    ['', 'lớp, môn', 'chấm chữa đúng tiến độ', 'lớp và môn'],
+    ['', 'tiết lên lớp không có kế hoạch', '', 'tiết không có kế hoạch bài dạy'],
+    ['', 'ngày công', 'đủ', 'ngày công'],
+    ['chưa bàn giao', 'lần', 'nghỉ có phép chưa bàn giao bài', 'lần'],
+    ['nghỉ có phép', 'buổi', 'nghỉ có phép', 'buổi'],
+    ['đi muộn', 'lần', 'đi muộn hoặc về sớm', 'lần'],
+    ['hỗ trợ', 'học sinh', 'hỗ trợ', 'học sinh'],
+    ['tổng', 'lượt', 'tổng', 'lượt hỗ trợ'],
+    ['trao đổi', 'lượt với phụ huynh', 'trao đổi', 'lượt với phụ huynh và giáo viên'],
+    ['trao đổi', 'lượt', 'trao đổi', 'lượt'],
+    ['báo trong ngày', 'lượt học sinh vắng', 'báo trong ngày', 'lượt học sinh vắng không phép'],
+    ['', 'lượt học sinh vắng', '', 'lượt học sinh vắng không phép báo chậm'],
+    ['vắng không phép', 'buổi sinh hoạt chuyên môn', 'vắng không phép', 'buổi sinh hoạt chuyên môn'],
+    ['', 'buổi sinh hoạt chuyên môn', 'dự', 'buổi sinh hoạt chuyên môn'],
+    ['', 'ý kiến ghi trong biên bản', '', 'ý kiến trong biên bản'],
+    ['tự dự giờ', 'tiết', 'tự dự giờ', 'tiết'],
+    ['dự giờ', 'tiết', 'dự giờ', 'tiết'],
+    ['chia sẻ', 'giáo viên', 'chia sẻ và hỗ trợ', 'giáo viên'],
+    ['góp ý', 'giáo viên', 'góp ý', 'giáo viên'],
+    ['', 'nhiệm vụ chuyên môn', 'từ chối', 'nhiệm vụ chuyên môn'],
+    ['bỏ', 'buổi trực', 'bỏ', 'buổi trực và hoạt động'],
+    ['', 'buổi trực', 'thực hiện', 'buổi trực và hoạt động chung'],
+    ['cảnh quan', 'buổi', 'chăm sóc cảnh quan', 'buổi'],
+    ['', 'thông báo', 'phản hồi đúng hạn', 'thông báo'],
+    // Phần 2, nhân viên
+    ['', 'loại hồ sơ', 'đủ', 'loại hồ sơ và sổ sách'],
+    ['nộp kiểm tra chậm', 'lần', 'nộp kiểm tra hồ sơ chậm', 'lần'],
+    ['nộp kiểm tra', 'lần', 'nộp kiểm tra hồ sơ đúng hạn', 'lần'],
+    ['nộp kiểm tra', 'lỗi', '', 'lỗi hồ sơ đã sửa'],
+    ['thiếu', 'loại nhưng', 'thiếu', 'loại hồ sơ đã bổ sung'],
+    ['', 'việc được giao', 'hoàn thành đúng hạn', 'việc được giao'],
+    ['cập nhật phần mềm', 'lần', 'cập nhật phần mềm đúng hạn', 'lần'],
+    ['', 'lỗi dữ liệu phải nhắc', '', 'lỗi dữ liệu phải nhắc'],
+    ['kiểm tra tài sản', 'lần', 'kiểm tra tài sản', 'lần'],
+    ['', 'hư hỏng được báo', 'xử lý', 'hư hỏng'],
+    ['', 'hư hỏng báo chậm', '', 'hư hỏng báo chậm'],
+    ['', 'hư hỏng', 'báo trong ngày', 'hư hỏng'],
+    ['', 'lượt giáo viên, học sinh', 'phục vụ', 'lượt giáo viên/học sinh/phụ huynh'],
+    ['', 'việc với bộ phận khác', 'phối hợp', 'việc với bộ phận khác'],
+    ['', 'hoạt động chung', 'tham gia', 'hoạt động chung'],
+    ['', 'hoạt động mà không báo', 'bỏ', 'hoạt động không báo'],
+    // Phần 2, quản lý
+    ['ban hành', 'văn bản', 'ban hành đúng hạn', 'văn bản và kế hoạch'],
+    ['', 'văn bản, kế hoạch ban hành chậm', '', 'văn bản và kế hoạch chậm hoặc chưa sát'],
+    ['để', 'tổ chuyên môn', '', 'tổ và bộ phận thực hiện chưa đúng'],
+    ['', 'tổ chuyên môn', '', 'tổ và bộ phận thực hiện đúng'],
+    ['', 'tổ thực hiện đúng', '', 'tổ thực hiện đúng'],
+    ['', 'cuộc kiểm tra', 'hoàn thành', 'cuộc kiểm tra'],
+    ['công khai', 'nội dung', 'công khai đúng hạn', 'nội dung'],
+    ['', 'nội dung công khai chậm', '', 'nội dung công khai chậm'],
+    ['trực, kiểm tra', 'buổi', 'trực và kiểm tra', 'buổi'],
+    ['', 'nguy cơ mất an toàn', 'khắc phục', 'nguy cơ mất an toàn'],
+    ['', 'báo cáo, dữ liệu nộp chậm', '', 'báo cáo và dữ liệu nộp chậm'],
+    ['', 'báo cáo, dữ liệu ngành', 'nộp đúng hạn', 'báo cáo và dữ liệu ngành'],
+    ['', 'kiến nghị', 'trả lời đúng hạn', 'kiến nghị'],
+    ['', 'tin bài', 'đăng', 'tin bài']
+];
+
+function pgvMcNhanGon(phan, i) {
+    let sau = (phan[i + 1] && phan[i + 1].k === 'chu') ? phan[i + 1].t.replace(/^\)\s*/, '').trim() : '';
+    let truoc = (phan[i - 1] && phan[i - 1].k === 'chu') ? phan[i - 1].t.split(/\.\s/).pop().toLowerCase() : '';
+    let n = PGV_MC_NHAN.find(x => truoc.includes(x[0]) && sau.startsWith(x[1]) && !/^[\p{L}]/u.test(sau.slice(x[1].length)));
+    return n ? { truoc: n[2], sau: n[3] } : pgvMcNhanSo(phan, i);
+}
+
+// Nhãn của báo cáo nhập trước V2.11 (vd "1/1 buổi"), chỉ dùng để đọc lại các dòng đó
 const PGV_MC_DON_VI = ['cuộc kiểm tra', 'kế hoạch bài dạy', 'loại hồ sơ', 'hoạt động chung', 'nguy cơ', 'tiết được dự giờ', 'lượt học sinh vắng không phép',
     'văn bản', 'báo cáo', 'ngày công', 'học sinh', 'giáo viên', 'đồng nghiệp', 'sản phẩm', 'thông báo', 'vướng mắc', 'mục tiêu', 'ý kiến', 'hạn chế', 'phản ánh',
     'nội dung', 'cải tiến', 'công cụ số', 'việc khó', 'hư hỏng', 'kiến nghị', 'tin bài', 'em tiến bộ', 'tiết', 'buổi', 'tổ', 'lượt', 'lần', 'lớp', 'người'];
 const PGV_MC_TU_KHOA = ['ký sổ', 'dùng thiết bị', 'dự giờ', 'dạy thay', 'tuyên truyền', 'ghi nhận', 'biểu dương', 'nhắc nhở', 'nghỉ có phép', 'đi muộn, về sớm',
     'chưa bàn giao', 'cảnh quan', 'trao đổi', 'chấm chữa', 'kiểm tra tài sản', 'nộp kiểm tra', 'cập nhật phần mềm', 'phục vụ', 'phối hợp', 'vắng không phép'];
 
-function pgvMcNhanGon(phan, i) {
+function pgvMcNhanCu(phan, i) {
     let nhan = pgvMcNhanSo(phan, i);
     let donVi = PGV_MC_DON_VI.find(d => nhan.sau === d || nhan.sau.startsWith(d + ' ')) || nhan.sau;
     let cum = (phan[i - 1] && phan[i - 1].k === 'chu') ? phan[i - 1].t.replace(/\(\s*$/, '').split(/[.;:()]/).pop().toLowerCase() : '';
@@ -2224,7 +2327,7 @@ function pgvMcNhanGon(phan, i) {
 }
 
 // giaTri[i]: chuỗi, hoặc [số đã làm, tổng số] với ô tỷ lệ. Mọi số 0 đều hiện (0/0 buổi, 0 nguy cơ), chỉ bỏ ô chữ ghi "không"
-function pgvMcGhepNgan(phan, giaTri) {
+function pgvMcGhepNgan(phan, giaTri, layNhan = pgvMcNhanGon) {
     let kq = [], trong = v => /^(0+|không( có)?)$/i.test(v);
     phan.forEach((x, i) => {
         let v = giaTri[i];
@@ -2235,7 +2338,7 @@ function pgvMcGhepNgan(phan, giaTri) {
             if (!cuoi) kq.push(v);
             else kq[kq.length - 1] = cuoi.endsWith(')') ? `${cuoi.slice(0, -1)}; ${v})` : `${cuoi} (${v})`;
         } else {
-            let nhan = pgvMcNhanGon(phan, i);
+            let nhan = layNhan(phan, i);
             kq.push([nhan.truoc, x.k === 'tyle' ? v.join('/') : v, nhan.sau].filter(Boolean).join(' '));
         }
     });
@@ -2244,6 +2347,10 @@ function pgvMcGhepNgan(phan, giaTri) {
 
 // Ngược với pgvMcGhepNgan: tách dòng minh chứng gọn về giá trị từng ô. Trả về null nếu dòng không khớp mô tả
 function pgvMcTachNgan(phan, noiDung) {
+    return pgvMcTachTheoNhan(phan, noiDung, pgvMcNhanGon) || pgvMcTachTheoNhan(phan, noiDung, pgvMcNhanCu);
+}
+
+function pgvMcTachTheoNhan(phan, noiDung, layNhan) {
     let thoat = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     let cum = [], giaTri = []; // mỗi cụm: một ô số (hoặc không có) và các ô chữ đứng sau nó
     phan.forEach((x, i) => {
@@ -2255,7 +2362,7 @@ function pgvMcTachNgan(phan, noiDung) {
     if (noiDung !== 'không phát sinh') {
         let mau = cum.map(c => {
             if (c.o < 0) return '(.+?)??'; // ô chữ đứng đầu ghi "không" thì không có trong báo cáo
-            let nhan = pgvMcNhanGon(phan, c.o), tyLe = phan[c.o].k === 'tyle';
+            let nhan = layNhan(phan, c.o), tyLe = phan[c.o].k === 'tyle';
             let so = '(?:^|, )' + [thoat(nhan.truoc), tyLe ? '(\\d+/\\d+)' : '(\\d+)', thoat(nhan.sau)].filter(Boolean).join(' ') + (c.ten.length ? '(?: \\((.+?)\\))?' : '()');
             return tyLe ? so : `(?:${so})?`; // báo cáo nhập trước V2.9 không ghi số 0 đứng riêng
         }).join('');
@@ -2269,7 +2376,7 @@ function pgvMcTachNgan(phan, noiDung) {
             if (cacChu.length !== c.ten.length) return null;
             c.ten.forEach((i, j) => { giaTri[i] = cacChu[j]; });
         }
-        if (pgvMcGhepNgan(phan, giaTri) !== noiDung) return null;
+        if (pgvMcGhepNgan(phan, giaTri, layNhan) !== noiDung) return null;
     }
     phan.forEach((x, i) => { if (x.k !== 'chu' && !giaTri[i]) giaTri[i] = x.k === 'tyle' ? ['0', '0'] : (x.k === 'so' ? '0' : 'không'); });
     return giaTri;
@@ -2387,6 +2494,11 @@ function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
 // Đối chiếu dòng minh chứng với các ô số của mô tả. Trả về danh sách a/b, hoặc null nếu dòng thiếu số liệu (vd gõ tự do từ bản cũ)
 // camSo0: mức cao nhất, ô không ghi "nếu có" mà bằng 0 cũng coi là thiếu
 function pgvMcDocSoLieu(moTaMuc, noiDung, gon, camSo0) {
+    if (!gon) return pgvMcDocTheoNhan(moTaMuc, noiDung, gon, camSo0, pgvMcNhanSo);
+    return pgvMcDocTheoNhan(moTaMuc, noiDung, gon, camSo0, pgvMcNhanGon) || pgvMcDocTheoNhan(moTaMuc, noiDung, gon, camSo0, pgvMcNhanCu);
+}
+
+function pgvMcDocTheoNhan(moTaMuc, noiDung, gon, camSo0, layNhan) {
     let s = noiDung, truoc, tyLe = [], phan = pgvMcTachMoTa(moTaMuc);
     do { truoc = s; s = s.replace(/\([^()]*\)/g, ''); } while (s !== truoc); // phần tên trong ngoặc có thể chứa ngày tháng
     let mien = pgvMcOMien(phan);
@@ -2394,7 +2506,7 @@ function pgvMcDocSoLieu(moTaMuc, noiDung, gon, camSo0) {
     for (let i = 0; i < phan.length; i++) {
         let batSo = camSo0 && !mien.has(i);
         if (phan[i].k !== 'tyle' && phan[i].k !== 'so') continue;
-        let nhan = gon ? pgvMcNhanGon(phan, i) : pgvMcNhanSo(phan, i);
+        let nhan = layNhan(phan, i);
         if (gon && phan[i].k === 'so' && !batSo) { // báo cáo nhập trước V2.9 không có số 0 nên không bắt buộc, chỉ bỏ qua số 0 đứng đúng chỗ
             s = s.replace(new RegExp('^[,\\s]*' + [thoat(nhan.truoc), '0+', thoat(nhan.sau)].filter(Boolean).join(' ') + '(?=\\s*(,|$))'), '');
             continue;
@@ -2553,8 +2665,13 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
         let luu = JSON.parse(dongHienTai.getAttribute('data-minh-chung-o') || 'null');
         if (luu && luu.moTa === mucTieuModal) giaTriCu = luu.giaTri;
     } catch (e) { giaTriCu = []; }
+    // Lấy lại minh chứng đã ghi trong ô báo cáo, kể cả sau khi tải lại trang
+    let dongCu = pgvMcTimDong((oBcao.value || "").split(/\r?\n/), dongHienTai);
+    let minhChungCu = (dongCu && Math.abs(dongCu.diem - parseFloat(String(giaTriDiem).replace(/,/g, '.'))) < 1e-6) ? dongCu.noiDung : "";
     // Bỏ phần "Tốt (10 - 12 điểm):" ở đầu, chỉ vẽ ô điền trong phần mô tả
-    let coODien = pgvMcVeODien(mucTieuModal.replace(/^[^(:]{1,25}\([^)]*\)\s*:\s*/, ''), giaTriCu);
+    let moTaDien = mucTieuModal.replace(/^[^(:]{1,25}\([^)]*\)\s*:\s*/, '');
+    if (giaTriCu.length === 0 && minhChungCu && dongCu.gon && !laTieuChiDem(dongHienTai)) giaTriCu = pgvMcTachNgan(pgvMcTachMoTa(moTaDien), minhChungCu) || [];
+    let coODien = pgvMcVeODien(moTaDien, giaTriCu);
     txtEl.style.display = coODien ? 'none' : '';
     if (coODien && nhanEl) nhanEl.innerHTML = 'Điền vào các ô trống trong mô tả <span class="text-danger">*</span>';
 
@@ -2564,9 +2681,6 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
         infoEl.innerHTML = `${nhanStt}<strong>${demTonTai ? 'Số tồn tại: ' + giaTriDiem : 'Mức điểm tự nhận/tổng điểm: ' + giaTriDiem + (dMax ? '/' + dMax : '')}</strong><div class="mt-1">${nd.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>${htmlMucTieu}`;
     }
 
-    // Lấy lại minh chứng đã ghi trong ô báo cáo, kể cả sau khi tải lại trang
-    let dongCu = pgvMcTimDong((oBcao.value || "").split(/\r?\n/), dongHienTai);
-    let minhChungCu = (dongCu && Math.abs(dongCu.diem - parseFloat(String(giaTriDiem).replace(/,/g, '.'))) < 1e-6) ? dongCu.noiDung : "";
     txtEl.value = minhChungCu;
     if (coODien && minhChungCu && giaTriCu.length === 0 && ghiChuEl) ghiChuEl.innerText = 'Đang ghi: ' + minhChungCu;
     anCanhBaoModalMinhChung();
