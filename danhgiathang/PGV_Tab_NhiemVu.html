@@ -469,7 +469,7 @@
                 
                 <div class="d-inline-flex align-items-center border-start ps-2">
                   <label class="me-1 fw-bold nhanNhiemVu text-nowrap" style="font-size:13px; margin-bottom: 0;">Điểm cộng/trừ:</label>
-                  <input type="number" id="nhapDiemThuong" oninput="capnhTdong(); pgvDtCapNhatGoiY()" class="nhapTuyChinh text-center fw-bold diemKhong shadow-sm" style="width: 50px; height: 26px; border-radius: 4px; display:inline-block;" value="0">
+                  <input type="number" id="nhapDiemThuong" oninput="capnhTdong()" onblur="pgvDtRoiO()" onkeydown="if (event.key === 'Enter') this.blur()" class="nhapTuyChinh text-center fw-bold diemKhong shadow-sm" style="width: 50px; height: 26px; border-radius: 4px; display:inline-block;" value="0">
                 </div>
               </div>
             </div>
@@ -515,7 +515,7 @@
               <div id="hienThiYkienNguoiKhac" class="p-2 mb-1 bg-light border border-success rounded text-danger fw-bold" style="font-size: 13px; color: red !important; display: none; white-space: pre-wrap; font-style: italic;"></div>
               
               <!-- Vùng nhập ý kiến của chính giám sát viên hiện tại -->
-              <textarea id="oNoiDungYkienLanhDao" class="form-control border-success text-danger fw-bold" placeholder="* Ý kiến của đồng chí..." style="width: 100%; height: 45px; min-height: 45px; overflow-y: hidden; resize: none; font-size: 13px; color: red !important; -webkit-text-fill-color: red !important; opacity: 1 !important; border: 1px dashed #198754; padding: 3px; border-radius: 4px;" oninput="gdang(this); this.classList.remove('pgv-thieu-ly-do')" onfocus="gdang(this)" onblur="cgon(this, '45px')"></textarea>
+              <textarea id="oNoiDungYkienLanhDao" class="form-control border-success text-danger fw-bold" placeholder="* Ý kiến của đồng chí..." style="width: 100%; height: 45px; min-height: 45px; overflow-y: hidden; resize: none; font-size: 13px; color: red !important; -webkit-text-fill-color: red !important; opacity: 1 !important; border: 1px dashed #198754; padding: 3px; border-radius: 4px;" oninput="gdang(this)" onfocus="gdang(this)" onblur="cgon(this, '45px')"></textarea>
             </div>
         </div>
     </div>
@@ -553,8 +553,7 @@
   .pgv-mc-dien .o-so { width: 48px; text-align: center; }
   .pgv-mc-dien .o-chu { width: 260px; max-width: 100%; }
   .pgv-mc-dien .o-thieu { background: #ffe3e6; }
-  #oNoiDungYkienLanhDao::placeholder { color: #8a8f94; -webkit-text-fill-color: #8a8f94; font-weight: 400; opacity: 1; }
-  #oNoiDungYkienLanhDao.pgv-thieu-ly-do { border: 2px solid #dc3545 !important; background: #fdecee; }
+  #dtLyDo::placeholder { color: #8a8f94; opacity: 1; }
   .pgv-mc-dong { font-size: 12.5px; line-height: 1.4; padding: 1px 4px 3px; }
   .pgv-mc-dong summary { cursor: pointer; }
   .pgv-mc-dong .muc { color: #fff; border-radius: 4px; padding: 0 7px; font-weight: 700; white-space: nowrap; }
@@ -577,6 +576,27 @@
     <div class="card-footer bg-light d-flex justify-content-end gap-2 py-2 px-3">
       <button type="button" class="btn btn-sm btn-secondary" onclick="dongModalMinhChung()">Hủy</button>
       <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="xacNhanMinhChung()"><i class="bi bi-check-circle me-1"></i> Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- Khung bắt buộc nhập lý do khi người giám sát đổi điểm cộng/trừ -->
+<div id="modalLyDoDiemThuong" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;" onkeydown="if (event.key === 'Escape') pgvDtDongKhung()">
+  <div class="card shadow-lg border-0" style="width: 100%; max-width: 480px; border-radius: 8px; overflow: hidden; animation: fadeIn 0.15s ease;">
+    <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between py-2 px-3">
+      <span class="fw-bold" style="font-size: 14px;"><i class="bi bi-pencil-square me-1"></i> Lý do thưởng/trừ điểm</span>
+      <button type="button" class="btn-close btn-close-white" style="font-size: 11px;" onclick="pgvDtDongKhung()" aria-label="Đóng"></button>
+    </div>
+    <div class="card-body p-3">
+      <div id="dtThongTin" class="p-2 mb-2 bg-light border rounded text-dark" style="font-size: 14px;"></div>
+      <label for="dtLyDo" class="form-label fw-bold small text-primary mb-1">Lý do <span class="text-danger">*</span></label>
+      <textarea id="dtLyDo" class="form-control" rows="3" placeholder="Thưởng/trừ ở tiêu chí nào, bao nhiêu điểm và lý do cụ thể" style="font-size: 13px; resize: vertical;" oninput="document.getElementById('dtCanhBao').style.display = 'none'"></textarea>
+      <div id="dtCanhBao" class="alert alert-danger py-1 px-2 mt-2 mb-0 small fw-bold" style="display: none; font-size: 12px;"><i class="bi bi-exclamation-triangle-fill me-1"></i> Hãy nhập lý do, hoặc bấm Hủy để trở về điểm cũ.</div>
+      <div class="form-text small text-muted mt-1">Lý do sẽ tự động gán vào ô ý kiến. Không nhập thì điểm trở về <span id="dtDiemCu"></span>.</div>
+    </div>
+    <div class="card-footer bg-light d-flex justify-content-end gap-2 py-2 px-3">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="pgvDtDongKhung()">Hủy</button>
+      <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="pgvDtXacNhan()"><i class="bi bi-check-circle me-1"></i> Xác nhận</button>
     </div>
   </div>
 </div>
@@ -643,32 +663,66 @@ function kiemTraLaGS() {
     if (typeof canbHientai !== 'undefined' && canbHientai.quyen === 'gs') return true;
     return false;
 }
-// ----- ĐIỂM CỘNG/TRỪ: người có quyền sửa điểm phải ghi lý do ở ô ý kiến thì mới lưu được -----
-const PGV_DT_GOI_Y = 'Thưởng/trừ ở tiêu chí nào, bao nhiêu điểm và lý do cụ thể';
-let _dtLyDoDaLuu = { ttrg: '', chu: '' }; // ý kiến vừa lưu ở hồ sơ đang mở: đổi điểm lần nữa thì phải ghi lý do mới
+// ----- ĐIỂM CỘNG/TRỪ: sửa xong, rời khỏi ô thì phải nhập lý do; không nhập thì điểm trở về giá trị trước khi sửa -----
+let _dtLyDo = null; // { diem, chu }: điểm mới đã có lý do nhưng chưa lưu ở hồ sơ đang mở
 
 function pgvDtSo(v) { return parseFloat(String(v === undefined || v === null ? 0 : v).replace(/,/g, '.')) || 0; }
 
-function pgvDtMaHoSo() { return (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? String(canbHientai.canb.ttrg || '') : ''; }
+function pgvDtDaLuu() { return pgvDtSo((typeof canbHientai !== 'undefined' && canbHientai && canbHientai.tde) ? canbHientai.tde.dthuong : 0); }
 
-function pgvDtDaDoi() {
+// Điểm gần nhất được chấp nhận: điểm mới đã có lý do, nếu không có thì là điểm đang lưu
+function pgvDtDiemHopLe() {
+    let y = document.getElementById('oNoiDungYkienLanhDao');
+    return (_dtLyDo && y && y.value.trim() !== '') ? _dtLyDo.diem : pgvDtDaLuu();
+}
+
+function pgvDtThieuLyDo() { return pgvDtSo(document.getElementById('nhapDiemThuong').value) !== pgvDtDiemHopLe(); }
+
+function pgvDtDatDiem(diem) {
+    document.getElementById('nhapDiemThuong').value = diem;
+    capnhTdong();
+}
+
+// Ghi lý do vào ô ý kiến của người giám sát; lý do cũ chưa lưu thì thay bằng lý do mới
+function pgvDtGanLyDo(chu) {
+    let y = document.getElementById('oNoiDungYkienLanhDao'), cacDong = y.value.trim() === '' ? [] : y.value.trim().split('\n');
+    let viTri = _dtLyDo ? cacDong.indexOf(_dtLyDo.chu) : -1;
+    if (viTri >= 0) cacDong.splice(viTri, 1);
+    if (chu) cacDong.splice(viTri >= 0 ? viTri : cacDong.length, 0, chu);
+    y.value = cacDong.join('\n');
+}
+
+function pgvDtRoiO() {
     let o = document.getElementById('nhapDiemThuong');
-    let goc = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.tde) ? canbHientai.tde.dthuong : 0;
-    return !!o && Math.abs(pgvDtSo(o.value) - pgvDtSo(goc)) > 1e-6;
+    if (o.disabled || o.readOnly || window.PGV_IS_SELF || document.activeElement === o) return; // chỉ chuyển cửa sổ, chưa rời ô
+    if (o.value.trim() === '') { pgvDtDatDiem(pgvDtDiemHopLe()); return; }
+    if (_dtLyDo && pgvDtSo(o.value) === pgvDtDaLuu()) { pgvDtGanLyDo(''); _dtLyDo = null; return; } // đã đưa về điểm đang lưu
+    if (pgvDtThieuLyDo()) pgvDtMoKhung();
 }
 
-function pgvDtThieuLyDo() {
-    let o = document.getElementById('oNoiDungYkienLanhDao');
-    if (!o || !pgvDtDaDoi()) return false;
-    let chu = o.value.trim();
-    return chu === '' || (_dtLyDoDaLuu.ttrg === pgvDtMaHoSo() && _dtLyDoDaLuu.chu === chu);
+function pgvDtMoKhung() {
+    let cu = pgvDtDiemHopLe(), moi = pgvDtSo(document.getElementById('nhapDiemThuong').value), chu = v => String(v).replace('.', ',');
+    let ten = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.tde && canbHientai.tde.tenn) || '';
+    document.getElementById('dtThongTin').innerHTML = `${ten ? pgvEscNV(ten) + '<br>' : ''}Điểm cộng/trừ: <b>${chu(cu)}</b> đổi thành <b class="${moi < 0 ? 'text-danger' : 'text-primary'}">${chu(moi)}</b>`;
+    document.getElementById('dtDiemCu').innerText = chu(cu);
+    document.getElementById('dtLyDo').value = '';
+    document.getElementById('dtCanhBao').style.display = 'none';
+    document.getElementById('modalLyDoDiemThuong').style.display = 'flex';
+    setTimeout(() => document.getElementById('dtLyDo').focus(), 50);
 }
 
-function pgvDtCapNhatGoiY() {
-    let o = document.getElementById('oNoiDungYkienLanhDao');
-    if (!o) return;
-    o.placeholder = pgvDtDaDoi() ? PGV_DT_GOI_Y : '* Ý kiến của đồng chí...';
-    if (!pgvDtDaDoi()) o.classList.remove('pgv-thieu-ly-do');
+function pgvDtXacNhan() {
+    let chu = document.getElementById('dtLyDo').value.replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim(); // ngoặc vuông dùng để đánh dấu người ghi
+    if (chu === '') { document.getElementById('dtCanhBao').style.display = 'block'; document.getElementById('dtLyDo').focus(); return; }
+    pgvDtGanLyDo(chu);
+    _dtLyDo = { diem: pgvDtSo(document.getElementById('nhapDiemThuong').value), chu: chu };
+    document.getElementById('modalLyDoDiemThuong').style.display = 'none';
+    gdang(document.getElementById('oNoiDungYkienLanhDao'));
+}
+
+function pgvDtDongKhung() {
+    document.getElementById('modalLyDoDiemThuong').style.display = 'none';
+    pgvDtDatDiem(pgvDtDiemHopLe());
 }
 
 function kiemTraQuyenTruyCap() {
@@ -714,7 +768,6 @@ function kiemTraQuyenTruyCap() {
             diemThuong.disabled = true;
         }
     }
-    pgvDtCapNhatGoiY();
     
     apDungKhoaGiaoDien(); 
 }
@@ -1049,14 +1102,7 @@ function xulyLuuTam(ath = false, xltc = null) {
         return;
     }
 
-    if (!window.PGV_IS_SELF && pgvDtThieuLyDo()) {
-        let oLyDo = document.getElementById('oNoiDungYkienLanhDao');
-        pgvDtCapNhatGoiY();
-        oLyDo.classList.add('pgv-thieu-ly-do');
-        if (typeof hienThongb === 'function') hienThongb('cbh', 'Điểm cộng/trừ đã thay đổi nên bắt buộc ghi lý do vào ô ý kiến:\n' + PGV_DT_GOI_Y + '.');
-        $('#hopThoaiTb').one('hidden.bs.modal', () => oLyDo.focus());
-        return;
-    }
+    if (!window.PGV_IS_SELF && pgvDtThieuLyDo()) { pgvDtMoKhung(); return; } // điểm cộng/trừ đã đổi mà chưa có lý do
 
     const ntl = document.getElementById("nutLuuTam"); if(ntl && !ath) ntl.disabled = true; if(!ath) hienTaiDl("✨ Đang ghi nhớ kết quả...");
     
@@ -1095,7 +1141,7 @@ function xulyLuuTam(ath = false, xltc = null) {
 
     khachApi.luuTam(ht, function(kq) {
         if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if(typeof mokBcao === 'function') mokBcao();
-        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; } if (pgvDtMaHoSo() === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; let oLyDo = document.getElementById('oNoiDungYkienLanhDao'); _dtLyDoDaLuu = { ttrg: maTrangDich, chu: oLyDo ? oLyDo.value.trim() : '' }; pgvDtCapNhatGoiY(); } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
+        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; _dtLyDo = null; } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
         else { if (ath) moKhoaSauLoiNop(); let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
     }, function(loi) { if(!ath) anTaiDl(); else moKhoaSauLoiNop(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
 }
@@ -3449,6 +3495,7 @@ window.tepdinhkBcao = window.tepdinhkBcao || [];
             Object.defineProperty(oYkien, 'value', {
                 set: function(val) {
                     let chuGoc = String(val || "");
+                    _dtLyDo = null; // hồ sơ vừa được nạp lại
                     let oLanhDao = document.getElementById('oNoiDungYkienLanhDao');
                     let vungNguoiKhac = document.getElementById('hienThiYkienNguoiKhac');
 
