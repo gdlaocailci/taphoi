@@ -25,6 +25,7 @@ const bktDsLop = khoi => (state.dm?.lop || []).map(l => l.lop).filter(l => !khoi
 async function moBaiKT(lamMoi) {
   const box = $('bktKetQua'), nam = $('namHoc').value;
   if (!bktDaDN()) {
+    if (BKT.ai) bktDonKhoXem();
     BKT.d = null; BKT.ai = null; BKT.luot++; // bỏ kết quả của lượt đang chờ
     box.innerHTML = `<div class="empty">🔒 Đăng nhập Google bằng email để tải lên và xem bài kiểm tra.
       <p><button class="btn primary" id="bktDN">Đăng nhập</button></p></div>`;
@@ -34,6 +35,7 @@ async function moBaiKT(lamMoi) {
   if (lamMoi || !BKT.d || BKT.ai !== bktAi() || BKT.nam !== nam || Date.now() - BKT.luc > 60000) {
     const luot = ++BKT.luot, ai = bktAi();
     if (BKT.ai !== ai || BKT.nam !== nam) { BKT.d = null; if (!$('bktForm') || BKT.ai !== ai) box.innerHTML = '<div class="row skeleton"></div>'.repeat(3); }
+    if (BKT.ai && BKT.ai !== ai) bktDonKhoXem(); // đổi tài khoản: xoá bài người trước đã xem trên máy này
     // Ghi nhận tài khoản NGAY khi hỏi: nếu chờ có kết quả mới ghi, bộ theo dõi 1,5 giây ở cuối tệp sẽ hỏi lại mãi
     BKT.ai = ai; BKT.nam = nam;
     tai(true);
@@ -250,6 +252,35 @@ function bktVeBang() {
   $('bktBang').querySelectorAll('[data-taive]').forEach(b => b.onclick = () => bktLay(b.dataset.taive, false, b));
   $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
 }
+/* Xem bài bằng địa chỉ https thay cho blob:, để Gemini trong Chrome đọc được bài (xem sw-xembai.js). */
+const BKT_KHO_XEM = 'ks-xem-bai', BKT_PHUT_XEM = 60;
+/** Xoá mọi bài trong kho xem tạm trên máy này; chiQuaHan: chỉ xoá bài đã quá hạn. */
+async function bktDonKhoXem(chiQuaHan) {
+  if (!window.caches) return;
+  try {
+    if (!chiQuaHan) { await caches.delete(BKT_KHO_XEM); return; }
+    if (!await caches.has(BKT_KHO_XEM)) return;
+    const kho = await caches.open(BKT_KHO_XEM);
+    for (const k of await kho.keys()) if (!(Number((await kho.match(k))?.headers.get('X-Het-Han')) > Date.now())) await kho.delete(k);
+  } catch (e) { /* trình duyệt chặn kho tạm: không có gì để xoá */ }
+}
+bktDonKhoXem(true);
+/** Đưa bài vào kho tạm trên máy, trả về địa chỉ https; trình duyệt không hỗ trợ thì trả về ''. */
+async function bktDiaChiXem(ten, blob) {
+  try {
+    const reg = await navigator.serviceWorker.register('sw-xembai.js', { scope: 'xem-bai/' });
+    const sw = reg.active || reg.waiting || reg.installing;
+    if (sw.state !== 'activated') await new Promise((ok, loi) => {
+      setTimeout(() => loi(new Error('Quá thời gian chờ')), 5000);
+      sw.addEventListener('statechange', () => { if (sw.state === 'activated') ok(); else if (sw.state === 'redundant') loi(new Error('Không khởi động được')); });
+    });
+    const url = new URL(`xem-bai/${crypto.randomUUID()}/${ten}`, location.href).href;
+    await bktDonKhoXem(true);
+    await (await caches.open(BKT_KHO_XEM)).put(url, new Response(blob, { headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(blob.size),
+      'Content-Disposition': `inline; filename="${ten}"`, 'Cache-Control': 'no-store', 'X-Het-Han': String(Date.now() + BKT_PHUT_XEM * 60000) } }));
+    return url;
+  } catch (e) { console.warn('Xem bài bằng blob:', e); return ''; }
+}
 async function bktLay(ma, xem, btn) {
   // Mở thẻ mới ngay lúc bấm, nếu chờ máy chủ trả lời mới mở thì trình duyệt chặn
   const cua = xem ? window.open('', '_blank') : null;
@@ -258,7 +289,10 @@ async function bktLay(ma, xem, btn) {
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
   try {
     const r = await api.post('layBaiKiemTra', { idToken: AUTH.token, ma, xem });
-    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))], { type: 'application/pdf' }));
+    const blob = new Blob([Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))], { type: 'application/pdf' });
+    const https = cua && await bktDiaChiXem(r.ten, blob);
+    if (https) { cua.location.href = https; return; }
+    const url = URL.createObjectURL(blob);
     if (cua) cua.location.href = url;
     else { // Tải xuống, hoặc Xem mà trình duyệt chặn thẻ mới
       const a = document.createElement('a');

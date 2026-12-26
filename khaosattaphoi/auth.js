@@ -73,6 +73,7 @@ async function nhanToken(resp, quaSSO) {
 }
 
 function dangXuat(tuTrangChu) {
+  if (typeof bktDonKhoXem === 'function') bktDonKhoXem(); // bài kiểm tra đã xem trên máy này
   if (window.google && AUTH.email) google.accounts.id.disableAutoSelect();
   // Đăng xuất trên trang này: không tự đăng nhập lại bằng token trang chủ đang giữ
   if (!tuTrangChu && AUTH.token) sessionStorage.setItem('ksBoQuaSSO', AUTH.token);
