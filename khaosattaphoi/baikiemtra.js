@@ -205,7 +205,8 @@ async function bktGui() {
         ? `Không nén được tệp (${/password/i.test(t.loi) ? 'PDF có mật khẩu' : t.loi}), tệp gốc ${bktDL(t.truoc)} vượt quá ${toiDaMB} MB.`
         : `Đã nén mức cao nhất vẫn còn ${bktDL(t.sau)}, vượt quá ${toiDaMB} MB. Hãy tách thành nhiều tệp nhỏ hơn rồi tải lại.`);
       buoc(65, `Đang gửi ${bktDL(t.sau)}…`);
-      await api.post('themBaiKiemTra', { idToken: AUTH.token, ...chung, maHS: x.maHS, truoc: t.truoc, b64: cbBase64(t.u8) });
+      const r = await api.post('themBaiKiemTra', { idToken: AUTH.token, ...chung, maHS: x.maHS, truoc: t.truoc, b64: cbBase64(t.u8) });
+      await bktCatKho(r, new Blob([t.u8], { type: 'application/pdf' })); // vừa tải lên: mở xem ngay, không phải tải về
       x.tt = 'xong'; xong++;
       buoc(100, t.sau < t.truoc ? `Đã nén ${bktDL(t.truoc)} còn ${bktDL(t.sau)}` : 'Tệp đã nhẹ, giữ nguyên');
     } catch (e) {
@@ -250,7 +251,8 @@ function bktVeBang() {
   $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
 }
 /* Xem bài bằng địa chỉ https thay cho blob:, để Gemini trong Chrome đọc được bài (xem sw-xembai.js). */
-const BKT_KHO_XEM = 'ks-xem-bai', BKT_PHUT_XEM = 60;
+const BKT_KHO_XEM = 'ks-xem-bai', BKT_PHUT_XEM = 60, BKT_SO_KHO = 10;
+const BKT_CO_PHAN = 1.2 * 1048576, BKT_SO_PHAN = 5; // bài nặng tải tối đa 5 phần song song, mỗi phần khoảng 1,2 MB trở lên
 /** Xoá mọi bài trong kho xem tạm trên máy này; chiQuaHan: chỉ xoá bài đã quá hạn. */
 async function bktDonKhoXem(chiQuaHan) {
   if (!window.caches) return;
@@ -262,8 +264,28 @@ async function bktDonKhoXem(chiQuaHan) {
   } catch (e) { /* trình duyệt chặn kho tạm: không có gì để xoá */ }
 }
 bktDonKhoXem(true);
-/** Đưa bài vào kho tạm trên máy, trả về địa chỉ https; trình duyệt không hỗ trợ thì trả về ''. */
-async function bktDiaChiXem(ten, blob) {
+const bktDiaChi = x => new URL(`xem-bai/${x.ma}/${x.ten}`, location.href).href;
+/** Cất bài vào kho tạm trên máy này (giữ BKT_SO_KHO bài mới nhất) để lần mở sau không phải tải lại. */
+async function bktCatKho(x, blob) {
+  try {
+    await bktDonKhoXem(true);
+    const kho = await caches.open(BKT_KHO_XEM);
+    await kho.put(bktDiaChi(x), new Response(blob, { headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(blob.size),
+      'Content-Disposition': `inline; filename="${x.ten}"`, 'Cache-Control': 'no-store', 'X-Het-Han': String(Date.now() + BKT_PHUT_XEM * 60000) } }));
+    const ds = await kho.keys();
+    for (const k of ds.slice(0, Math.max(0, ds.length - BKT_SO_KHO))) await kho.delete(k);
+    return true;
+  } catch (e) { console.warn('Không dùng được kho tạm:', e); return false; }
+}
+/** Bài còn hạn trong kho tạm → Blob, không có → null. */
+async function bktTrongKho(x) {
+  try {
+    const r = await caches.has(BKT_KHO_XEM) && await (await caches.open(BKT_KHO_XEM)).match(bktDiaChi(x));
+    return r && Number(r.headers.get('X-Het-Han')) > Date.now() + 60000 ? await r.blob() : null;
+  } catch (e) { return null; }
+}
+/** Bật sw-xembai.js để trả lời các địa chỉ xem-bai/; trình duyệt không hỗ trợ thì trả về false. */
+async function bktBatSW() {
   try {
     const reg = await navigator.serviceWorker.register('sw-xembai.js', { scope: 'xem-bai/' });
     const sw = reg.active || reg.waiting || reg.installing;
@@ -271,29 +293,57 @@ async function bktDiaChiXem(ten, blob) {
       setTimeout(() => loi(new Error('Quá thời gian chờ')), 5000);
       sw.addEventListener('statechange', () => { if (sw.state === 'activated') ok(); else if (sw.state === 'redundant') loi(new Error('Không khởi động được')); });
     });
-    const url = new URL(`xem-bai/${crypto.randomUUID()}/${ten}`, location.href).href;
-    await bktDonKhoXem(true);
-    await (await caches.open(BKT_KHO_XEM)).put(url, new Response(blob, { headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(blob.size),
-      'Content-Disposition': `inline; filename="${ten}"`, 'Cache-Control': 'no-store', 'X-Het-Han': String(Date.now() + BKT_PHUT_XEM * 60000) } }));
-    return url;
-  } catch (e) { console.warn('Xem bài bằng blob:', e); return ''; }
+    return true;
+  } catch (e) { console.warn('Xem bài bằng blob:', e); return false; }
+}
+const bktGiaiMa = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+/** Tải nội dung bài từ máy chủ. Bài nặng thì tải nhiều phần song song; phần nào hỏng thì tải lại cả tệp một lượt. */
+async function bktTaiNoiDung(x, xem, tienDo) {
+  const goi = them => api.post('layBaiKiemTra', { idToken: AUTH.token, ma: x.ma, xem, ...them });
+  const n = BKT.d?.chiaPhan ? Math.min(BKT_SO_PHAN, Math.ceil(x.sau / BKT_CO_PHAN)) : 1;
+  if (n > 1) {
+    let xong = 0;
+    tienDo(0, n);
+    try {
+      const phan = await Promise.all(Array.from({ length: n }, (_, i) => goi({ phan: i, soPhan: n }).then(r => { tienDo(++xong, n); return bktGiaiMa(r.b64); })));
+      const blob = new Blob(phan, { type: 'application/pdf' });
+      if (blob.size === x.sau) return blob;
+    } catch (e) { if (!/từng phần/.test(e.message)) throw e; }
+  }
+  tienDo(0, 0);
+  return new Blob([bktGiaiMa((await goi({})).b64)], { type: 'application/pdf' });
 }
 async function bktLay(ma, xem, btn) {
+  const x = BKT.d?.ds.find(y => y.ma === ma);
+  if (!x) return;
   // Mở thẻ mới ngay lúc bấm, nếu chờ máy chủ trả lời mới mở thì trình duyệt chặn
   const cua = xem ? window.open('', '_blank') : null;
-  if (cua) cua.document.body.textContent = 'Đang mở bài kiểm tra…';
-  const cu = btn.innerHTML;
+  if (cua) {
+    cua.document.title = x.ten;
+    cua.document.body.innerHTML = `<div style="font:16px system-ui,sans-serif;max-width:420px;margin:18vh auto;text-align:center;color:#1e3a8a">
+      <b>Đang mở bài kiểm tra</b><p style="color:#64748b;margin:6px 0 14px">${esc(x.ten)} · ${bktDL(x.sau)}</p><progress style="width:100%;height:12px"></progress></div>`;
+  }
+  const tienDo = (i, n) => { // thẻ mới có thể đã bị người dùng đóng
+    const p = cua && !cua.closed && cua.document.querySelector('progress');
+    if (!p) return;
+    if (n) { p.max = n; p.value = i; } else p.removeAttribute('value');
+  };
+  const cu = btn.innerHTML, ai = BKT.ai;
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
   try {
-    const r = await api.post('layBaiKiemTra', { idToken: AUTH.token, ma, xem });
-    const blob = new Blob([Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))], { type: 'application/pdf' });
-    const https = cua && await bktDiaChiXem(r.ten, blob);
-    if (https) { cua.location.href = https; return; }
+    const sw = cua ? bktBatSW() : false; // khởi động song song với việc tải
+    let blob = await bktTrongKho(x), coKho = !!blob;
+    if (!blob) {
+      blob = await bktTaiNoiDung(x, xem, tienDo);
+      if (BKT.ai !== ai) throw new Error('Tài khoản đã thay đổi, vui lòng mở lại bài.');
+      coKho = await bktCatKho(x, blob);
+    }
+    if (cua && coKho && await sw) { cua.location.href = bktDiaChi(x); return; }
     const url = URL.createObjectURL(blob);
     if (cua) cua.location.href = url;
     else { // Tải xuống, hoặc Xem mà trình duyệt chặn thẻ mới
       const a = document.createElement('a');
-      a.href = url; a.download = r.ten; document.body.appendChild(a); a.click(); a.remove();
+      a.href = url; a.download = x.ten; document.body.appendChild(a); a.click(); a.remove();
     }
     setTimeout(() => URL.revokeObjectURL(url), xem ? 600000 : 30000);
   } catch (e) {

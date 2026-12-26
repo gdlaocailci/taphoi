@@ -140,7 +140,7 @@ function dsBaiKiemTra(req) {
   const ds = bktDoc_().filter(x => x.namHoc === nam && duoc(x)).map(x => ({
     ma: x.ma, lop: x.lop, khoi: x.khoi, mon: x.mon, dot: x.dot, ten: x.ten, truoc: x.truoc, sau: x.sau,
     nguoi: x.nguoi, ngay: x.ngay, trangThai: x.trangThai, cuaToi: x.email === u.email }));
-  return { ds: ds.reverse(), xoa: u.vaiTro === 'admin', luuTru: bktLuuTru_(nam), mon: bktMon_(), toiDaMB: BKT_MB_ };
+  return { ds: ds.reverse(), xoa: u.vaiTro === 'admin', luuTru: bktLuuTru_(nam), mon: bktMon_(), toiDaMB: BKT_MB_, chiaPhan: true };
 }
 
 /** Lưu MỘT bài: req { namHoc, lop, mon, dot, thang, lan, maHS, b64, truoc }. Web đã nén PDF trước khi gửi. */
@@ -175,9 +175,27 @@ function bktTim_(req, u) {
   if (!x || !bktLocQuyen_(u)(x)) throw new Error('Không tìm thấy bài kiểm tra hoặc bạn không có quyền xem.');
   return x;
 }
-/** Nội dung một bài (dùng cho cả Xem và Tải xuống). */
+/** Đọc một đoạn của tệp Drive bằng yêu cầu Range; trả về null nếu Drive không trả đúng đoạn. */
+function bktDocDoan_(id, tu, den) {
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true',
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: `bytes=${tu}-${den}` }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 206) return null;
+  const b = r.getContent();
+  return b.length === den - tu + 1 ? b : null;
+}
+/** Nội dung một bài (dùng cho cả Xem và Tải xuống).
+ * req.soPhan > 1: chỉ trả phần thứ req.phan (từ 0), web gọi các phần song song cho nhanh. Mỗi phần đều kiểm tra quyền;
+ * riêng phần 0 kiểm tra tệp còn trên Drive và ghi nhật ký. */
 function layBaiKiemTra(req) {
   const u = bktNguoiDung_(req), x = bktTim_(req, u);
+  const n = Math.min(8, Math.floor(Number(req.soPhan)) || 1), i = Math.floor(Number(req.phan)) || 0;
+  if (i < 0 || i >= n) throw new Error('Phần tệp không hợp lệ.');
+  const doan = () => {
+    const co = Math.ceil(x.sau / n), b = bktDocDoan_(x.id, i * co, Math.min(x.sau, (i + 1) * co) - 1);
+    if (!b) throw new Error('Không đọc được từng phần của tệp.');
+    return { ten: x.ten, phan: i, b64: Utilities.base64Encode(b) };
+  };
+  if (i > 0) return doan();
   let tep = null;
   try { tep = DriveApp.getFileById(x.id); } catch (e) { /* đã bị xoá hẳn hoặc mất quyền */ }
   if (!tep || tep.isTrashed()) {
@@ -185,9 +203,9 @@ function layBaiKiemTra(req) {
     throw new Error(`Tệp ${x.ten} không còn trên Drive. Liên hệ quản trị.`);
   }
   if (x.trangThai === BKT_MAT_) bktDatTrangThai_(x, BKT_DA_LUU_); // tệp đã được khôi phục từ thùng rác
-  const b64 = Utilities.base64Encode(tep.getBlob().getBytes());
+  const kq = n > 1 ? doan() : { ten: x.ten, b64: Utilities.base64Encode(tep.getBlob().getBytes()) };
   ghiNhatKyDe_(u, req.xem ? 'Xem bài' : 'Tải bài xuống', x.ten, x.namHoc);
-  return { ten: x.ten, b64 };
+  return kq;
 }
 function xoaBaiKiemTra(req) {
   const u = bktNguoiDung_(req);
