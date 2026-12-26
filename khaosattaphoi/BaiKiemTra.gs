@@ -5,7 +5,8 @@
  *
  * Quy định (nhà trường chốt 26/12/2026):
  *  - Tải lên: mọi người đã đăng nhập bằng email, và quản trị.
- *  - Xem, tải xuống: người tải lên, quản trị, người được chỉ định (trang Phân quyền). Người khác không thấy bài.
+ *  - Xem, tải xuống mọi bài: quản trị và người được nhập điểm (Danh_Muc cột I), không theo phạm vi nhập điểm.
+ *  - Xem, tải xuống có giới hạn: người tải lên (bài của mình), người được chỉ định (trang Phân quyền). Người khác không thấy bài.
  *  - Hết năm học (từ BKT_NGAY_LUU_TRU_ của năm sau): bài chuyển sang lưu trữ, chỉ quản trị xem, tải và bổ sung được.
  *  - Xoá: chỉ quản trị (tệp vào thùng rác Drive, xoá hẳn dòng trong trang BaiKiemTra; việc xoá được ghi ở De_NhatKy).
  *  - Nơi lưu: ĐỀ THI / Năm học ... / Bài kiểm tra / <lần kiểm tra>. Không chia sẻ công khai, không trả ID tệp cho web.
@@ -52,6 +53,7 @@ function bktLuuTru_(namHoc) {
 /** Trả về hàm xét quyền xem từng bài (đọc danh sách chỉ định một lần). */
 function bktLocQuyen_(u) {
   if (u.vaiTro === 'admin') return () => true;
+  if (u.vaiTro === 'gv') return x => !bktLuuTru_(x.namHoc);
   const pv = bktDsXem_().filter(p => p.email === u.email);
   return x => !bktLuuTru_(x.namHoc) && (x.email === u.email
     || pv.some(p => (!p.mon || p.mon === x.mon) && (!p.lop || p.lop === x.lop || p.lop === 'K' + x.khoi)));
@@ -140,7 +142,7 @@ function dsBaiKiemTra(req) {
   const ds = bktDoc_().filter(x => x.namHoc === nam && duoc(x)).map(x => ({
     ma: x.ma, lop: x.lop, khoi: x.khoi, mon: x.mon, dot: x.dot, ten: x.ten, truoc: x.truoc, sau: x.sau,
     nguoi: x.nguoi, ngay: x.ngay, trangThai: x.trangThai, cuaToi: x.email === u.email }));
-  return { ds: ds.reverse(), xoa: u.vaiTro === 'admin', luuTru: bktLuuTru_(nam), mon: bktMon_(), toiDaMB: BKT_MB_, chiaPhan: true };
+  return { ds: ds.reverse(), xoa: u.vaiTro === 'admin', xemHet: !!u.vaiTro, luuTru: bktLuuTru_(nam), mon: bktMon_(), toiDaMB: BKT_MB_, chiaPhan: true };
 }
 
 /** Lưu MỘT bài: req { namHoc, lop, mon, dot, thang, lan, maHS, b64, truoc }. Web đã nén PDF trước khi gửi. */
