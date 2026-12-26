@@ -304,7 +304,7 @@ async function bktLay(ma, xem, btn) {
 }
 async function bktXoa(ma, btn) {
   const x = BKT.d?.ds.find(y => y.ma === ma);
-  if (!x || !confirm(`Xoá bài ${x.ten}?\nTệp được chuyển vào thùng rác Drive (khôi phục được trong 30 ngày).`)) return;
+  if (!x || !confirm(`Xoá bài ${x.ten}?\nBài bị xoá khỏi trang tính, tệp được chuyển vào thùng rác Drive (khôi phục được trong 30 ngày).`)) return;
   btn.disabled = true; tai(true);
   try {
     await api.post('xoaBaiKiemTra', { idToken: AUTH.token, ma });
