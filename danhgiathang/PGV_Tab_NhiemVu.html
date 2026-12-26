@@ -2346,7 +2346,7 @@ function moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo = "", cheDo = "
     if (infoEl) {
         let nhanStt = stt ? `<span class="badge bg-primary me-1">TT ${stt}</span>` : "";
         let htmlMucTieu = (mucTieuModal && !coODien) ? `<div class="mt-2 text-danger fw-bold" style="font-size: 14.5px; line-height: 1.45;"><strong>Mục tiêu yêu cầu:</strong> ${mucTieuModal.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>` : "";
-        infoEl.innerHTML = `${nhanStt}<strong>Điểm đạt: ${giaTriDiem}${dMax ? '/' + dMax : ''}</strong><div class="mt-1">${nd.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>${htmlMucTieu}`;
+        infoEl.innerHTML = `${nhanStt}<strong>Mức điểm tự nhận/tổng điểm: ${giaTriDiem}${dMax ? '/' + dMax : ''}</strong><div class="mt-1">${nd.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>${htmlMucTieu}`;
     }
 
     // Lấy lại minh chứng đã ghi trong ô báo cáo, kể cả sau khi tải lại trang
