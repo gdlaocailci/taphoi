@@ -193,8 +193,117 @@ window.kichHoatXemTruocSGK = async function(tenKhoiGoc, tenMonGoc, tenBaiHoc, th
         return;
     }
 
-    window.open(linkTepHienTai, '_blank', 'noopener,noreferrer');
+    const idPdf = trichXuatIdTuLink(linkTepHienTai);
+    if (!idPdf) {
+        alert(`Link sách Tập ${kyHocPhanDong} của môn ${tenMonGoc} không đúng dạng link tệp Google Drive. Vui lòng kiểm tra lại ở Danh mục SGK.`);
+        return;
+    }
+
+    // Trình duyệt điện thoại không có trình xem PDF trong thẻ (sẽ tải tệp về máy) nên dùng cửa sổ xem sách có sẵn của app
+    if (navigator.pdfViewerEnabled === false || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        idTepHienTai = idPdf;
+        heSoThuPhong = 2; // đủ nét trên màn hình điện thoại
+        thongTinBaiHocHienTai = {
+            khoi: tenKhoiChuan, mon: tenMonGoc, bai: tenBaiHoc,
+            idKy1: trichXuatIdTuLink(duLieuMonHoc.linkKy1), idKy2: trichXuatIdTuLink(duLieuMonHoc.linkKy2), kyDangXem: kyHocPhanDong
+        };
+        hienThiModalXemTruoc(tenKhoiChuan, tenMonGoc, tenBaiHoc, kyHocPhanDong);
+        await xuLyDocPDF(idPdf);
+        return;
+    }
+
+    await moSachTrongTheMoi(idPdf, `${tenMonGoc} ${tenKhoiChuan} Tap ${kyHocPhanDong}`);
 };
+
+// =========================================================================
+// KHỐI 3B: MỞ SÁCH BẰNG TRÌNH XEM PDF CỦA TRÌNH DUYỆT, ĐỊA CHỈ xem-sgk/ (xem sw-xemsgk.js)
+// =========================================================================
+const KHO_XEM_SGK = 'sdb-xem-sgk', SO_NGAY_GIU_SGK = 7, SO_SACH_GIU_SGK = 6;
+
+/** Tải tệp sách từ máy chủ của trường (lệnh taiPdfSGK có sẵn), trả về mảng byte. */
+async function taiSachTuMayChu(idPdf) {
+    const phanHoi = await fetch(`${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=taiPdfSGK&idPdf=${encodeURIComponent(idPdf)}`);
+    if (!phanHoi.ok) throw new Error(`Lỗi HTTP: ${phanHoi.status}`);
+    const kq = await phanHoi.json();
+    if (kq.trangThai !== 'thanh_cong' || !kq.base64) throw new Error(kq.thongBao || 'Máy chủ không trả về tệp sách.');
+    const chuoi = atob(kq.base64);
+    const mangByte = new Uint8Array(chuoi.length);
+    for (let i = 0; i < chuoi.length; i++) mangByte[i] = chuoi.charCodeAt(i);
+    return mangByte;
+}
+
+/** Bật sw-xemsgk.js để trả lời các địa chỉ xem-sgk/; trình duyệt không hỗ trợ thì trả về false. */
+async function batTrinhTraSachSGK() {
+    try {
+        const reg = await navigator.serviceWorker.register('sw-xemsgk.js', { scope: 'xem-sgk/' });
+        const sw = reg.active || reg.waiting || reg.installing;
+        if (sw.state !== 'activated') await new Promise((ok, loi) => {
+            setTimeout(() => loi(new Error('Quá thời gian chờ')), 5000);
+            sw.addEventListener('statechange', () => {
+                if (sw.state === 'activated') ok();
+                else if (sw.state === 'redundant') loi(new Error('Không khởi động được'));
+            });
+        });
+        return true;
+    } catch (e) { console.warn('Mở sách bằng blob:', e); return false; }
+}
+
+/** Sách còn hạn trong kho tạm thì trả về true. */
+async function coSachTrongKho(diaChi) {
+    try {
+        const r = await (await caches.open(KHO_XEM_SGK)).match(diaChi);
+        return !!r && Number(r.headers.get('X-Het-Han')) > Date.now();
+    } catch (e) { return false; }
+}
+
+/** Cất sách vào kho tạm, chỉ giữ SO_SACH_GIU_SGK cuốn mới nhất. */
+async function catSachVaoKho(diaChi, blob) {
+    try {
+        const kho = await caches.open(KHO_XEM_SGK);
+        await kho.delete(diaChi); // để cuốn vừa tải đứng cuối danh sách
+        const ds = await kho.keys();
+        for (const k of ds.slice(0, Math.max(0, ds.length - SO_SACH_GIU_SGK + 1))) await kho.delete(k);
+        await kho.put(diaChi, new Response(blob, { headers: {
+            'Content-Type': 'application/pdf', 'Content-Length': String(blob.size), 'Content-Disposition': 'inline',
+            'X-Het-Han': String(Date.now() + SO_NGAY_GIU_SGK * 86400000)
+        } }));
+        return true;
+    } catch (e) { console.warn('Không dùng được kho tạm:', e); return false; }
+}
+
+async function moSachTrongTheMoi(idPdf, tenSach) {
+    // Tên tệp không dấu, chỉ gồm chữ, số và gạch dưới
+    const tenTep = tenSach.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_') + '.pdf';
+    const diaChi = new URL(`xem-sgk/${idPdf}/${tenTep}`, location.href).href;
+
+    // Mở thẻ mới ngay lúc bấm, nếu chờ tải xong mới mở thì trình duyệt chặn
+    const the = window.open('', '_blank');
+    if (!the) {
+        alert('Trình duyệt đang chặn mở thẻ mới. Vui lòng cho phép cửa sổ bật lên rồi bấm lại.');
+        return;
+    }
+    the.document.title = tenTep;
+    the.document.body.innerHTML = `<div style="font:16px system-ui,sans-serif;max-width:420px;margin:18vh auto;text-align:center;color:#1e3a8a">
+        <b>Đang mở sách giáo khoa</b><p style="color:#64748b;margin:6px 0 14px">${tenTep}<br>Lần đầu mất khoảng 10 đến 20 giây, các lần sau mở ngay.</p><progress style="width:100%;height:12px"></progress></div>`;
+
+    try {
+        const choSw = batTrinhTraSachSGK(); // khởi động song song với việc tải
+        let blob = null, coKho = await coSachTrongKho(diaChi);
+        if (!coKho || !await choSw) {
+            blob = new Blob([await taiSachTuMayChu(idPdf)], { type: 'application/pdf' });
+            coKho = await catSachVaoKho(diaChi, blob);
+        }
+        if (the.closed) return;
+        if (coKho && await choSw) { the.location.href = diaChi; return; }
+        const url = URL.createObjectURL(blob);
+        the.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 600000);
+    } catch (loi) {
+        console.error('Lỗi mở sách giáo khoa:', loi);
+        if (!the.closed) the.close();
+        alert(`Chưa mở được sách giáo khoa: ${loi.message}`);
+    }
+}
 
 window.chuyenKyHocThuCong = async function(kyMoi) {
     if (thongTinBaiHocHienTai.kyDangXem === kyMoi) return; 
@@ -257,8 +366,8 @@ function xayDungKhungGiaoDienXemTruoc() {
 
                     <div id="nhomCongCuCanvas" class="hidden items-center">
                         <div class="h-6 w-px bg-white/30 mx-1"></div>
-                        <button onclick="dieuChinhThuPhong(0.2)" class="p-1.5 bg-white/10 hover:bg-white/20 rounded-md text-white transition" title="Phóng to"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg></button>
-                        <button onclick="dieuChinhThuPhong(-0.2)" class="p-1.5 bg-white/10 hover:bg-white/20 rounded-md text-white transition mr-2" title="Thu nhỏ"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg></button>
+                        <button onclick="dieuChinhThuPhong(0.5)" class="p-1.5 bg-white/10 hover:bg-white/20 rounded-md text-white transition" title="Phóng to"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg></button>
+                        <button onclick="dieuChinhThuPhong(-0.5)" class="p-1.5 bg-white/10 hover:bg-white/20 rounded-md text-white transition mr-2" title="Thu nhỏ"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg></button>
                     </div>
 
                     <button onclick="dongModalXemTruoc()" class="p-1.5 bg-red-500 hover:bg-red-600 rounded-lg text-white shadow-sm transition ml-1" title="Đóng">
@@ -343,61 +452,18 @@ function dongModalXemTruoc() {
 // =========================================================================
 // KHỐI 5: ĐỘNG CƠ TẢI SIÊU TỐC (MẠNG + CACHE + RENDER LÕI)
 // =========================================================================
-// Thuật toán: Bấm giờ mạng. Nếu proxy quá 20s không trả file, ngắt lập tức để khỏi treo máy.
-async function fetchVoiTimeout(url, thoiGianMax = 20000) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), thoiGianMax);
-    try {
-        const phanHoi = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-        return phanHoi;
-    } catch (loi) {
-        clearTimeout(timeoutId);
-        throw loi;
-    }
-}
-
 async function taiDuLieuPdfAnToan(idPdf) {
     // Bước 1: Đọc DB an toàn nhờ luồng Promise (Không bao giờ bị lỗi vượt mặt)
     let banGhiCache = await docTepTuBoNhoCucBo(idPdf);
-    if (banGhiCache) {
-        // [CƠ CHẾ DANH SÁCH ĐEN]: Nếu lần trước file này đã thất bại (mạng yếu/file quá to)
-        // Hệ thống sẽ NHỚ LỖI và đẩy ngay sang Iframe trong 0.1s, không bắt chờ 20s nữa.
-        if (banGhiCache.loi) {
-            throw new Error("Tệp lớn, chuyển thẳng lưới an toàn Iframe.");
-        }
+    if (banGhiCache && !banGhiCache.loi) {
         document.getElementById('vanBanTrangThaiSgk').innerText = "Truy xuất tức thì từ ổ cứng (Không cần mạng)...";
         return banGhiCache.duLieu;
     }
 
     document.getElementById('vanBanTrangThaiSgk').innerText = "Đang tải Sách nguyên bản từ máy chủ (Chỉ đợi 1 lần duy nhất)...";
-    const dsProxy = [
-        'https://corsproxy.io/?',
-        'https://api.allorigins.win/raw?url=',
-        'https://api.codetabs.com/v1/proxy?quest='
-    ];
-    const linkGoc = encodeURIComponent(`https://drive.google.com/uc?export=download&confirm=t&id=${idPdf}`);
-    
-    for (let proxy of dsProxy) {
-        try {
-            let phanHoi = await fetchVoiTimeout(proxy + linkGoc, 20000); 
-            if (!phanHoi.ok) continue;
-            
-            let boDem = await phanHoi.arrayBuffer();
-            let kiemTra = new Uint8Array(boDem.slice(0, 5));
-            if (kiemTra[0]===37 && kiemTra[1]===80 && kiemTra[2]===68 && kiemTra[3]===70 && kiemTra[4]===45) {
-                // Tải thành công -> Lưu vào ổ cứng với cờ loi = false
-                await luuTepVaoBoNhoCucBo(idPdf, boDem, false);
-                return boDem;
-            }
-        } catch (loi) {
-            console.warn("Proxy quá tải / Timeout:", proxy);
-        }
-    }
-    
-    // Nếu cả 3 proxy đều treo -> Lưu trạng thái LỖI vào ổ cứng để lần sau bypass thẳng proxy
-    await luuTepVaoBoNhoCucBo(idPdf, null, true);
-    throw new Error("Vượt quá giới hạn Proxy, tự động nhảy Iframe.");
+    const mangByte = await taiSachTuMayChu(idPdf);
+    await luuTepVaoBoNhoCucBo(idPdf, mangByte.buffer.slice(0), false);
+    return mangByte;
 }
 
 async function xuLyDocPDF(idPdf) {
@@ -471,6 +537,9 @@ async function veTrangCanVasPdf(soTrang) {
     const viewport = trang.getViewport({ scale: heSoThuPhong });
     canvas.height = viewport.height;
     canvas.width = viewport.width;
+    // Mức 2 = vừa khít bề ngang khung; phóng to hơn thì kéo ngang để xem
+    canvas.style.maxWidth = 'none';
+    canvas.style.width = `${heSoThuPhong * 50}%`;
 
     const renderContext = { canvasContext: ctx, viewport: viewport };
     await trang.render(renderContext).promise;
@@ -499,8 +568,8 @@ function nhayDenTrangHoc(giaTriTrang) {
 function dieuChinhThuPhong(heSoThuThayDoi) {
     if (!theHienPdfHienTai) return;
     heSoThuPhong += heSoThuThayDoi;
-    if (heSoThuPhong < 0.6) heSoThuPhong = 0.6;
-    if (heSoThuPhong > 3.0) heSoThuPhong = 3.0;
+    if (heSoThuPhong < 1) heSoThuPhong = 1;
+    if (heSoThuPhong > 5) heSoThuPhong = 5;
     veTrangCanVasPdf(trangHienTaiPDF);
 }
 
