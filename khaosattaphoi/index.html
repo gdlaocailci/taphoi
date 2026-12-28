@@ -173,7 +173,7 @@
 
 <footer class="chan-trang">
   <span><b>Khảo sát chất lượng học sinh</b> · Theo dõi sự tiến bộ của học sinh</span>
-  <button type="button" onclick="scrollTo({top:0,behavior:'smooth'})">↑ Lên đầu trang</button>
+  <button type="button" onclick="[window,...document.querySelectorAll('#bktBang .tablebox')].forEach(x=>x.scrollTo({top:0,behavior:'smooth'}))">↑ Lên đầu trang</button>
 </footer>
 
 <div id="hopThoai" class="modal" hidden><div class="modal-box"><button class="modal-x" id="dongHop">✕</button><div id="hopNoiDung"></div></div></div>
