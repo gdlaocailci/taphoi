@@ -478,6 +478,8 @@ body.tab-quyen .filters{display:none}
 
 /* ===== Đề kiểm tra ===== */
 .de-form{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:18px}
+#deForm{padding:14px 18px;margin-bottom:10px}
+#deKetQua .panel-head{margin-bottom:8px}
 .de-form.sua{box-shadow:none;padding:0;margin:0}
 .de-form header h3,.de-form h3{margin:0 0 4px}
 .de-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
@@ -750,19 +752,10 @@ body.tab-quyen .filters{display:none}
   #bktHang .tablebox{max-height:24vh}
   .lh-ds-lop{top:0}
 }
-/* Tab Đề kiểm tra: màn đủ cao thì khung thêm đề đứng yên, chỉ bảng đề cuộn; màn thấp hơn thì vùng nội dung cuộn */
-@media screen and (min-width:721px) and (min-height:900px){
-  body:not(.entry) .wrap:has(>#tabDe:not([hidden]) #deForm):not(:has(#tabDe .de-grid)){overflow:hidden;display:flex;flex-direction:column;padding-bottom:12px}
-  #tabDe:not([hidden]):has(#deForm):not(:has(.de-grid)),#tabDe:has(#deForm):not(:has(.de-grid))>#deKetQua{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
-  #tabDe:has(#deForm):not(:has(.de-grid))>#deKetQua>*{flex:none}
-  #tabDe:has(#deForm):not(:has(.de-grid)){--de-dinh:0px}
-  #tabDe:has(#deForm):not(:has(.de-grid))>#deKetQua>.tablebox{flex:0 1 auto;min-height:0;overflow:auto}
-}
 /* Bảng nằm trong vùng nội dung cuộn: hàng tiêu đề vẫn dính ở mép trên */
 @media screen and (min-width:1100px) and (min-height:560px){
   .tabpane:not(.vua-man) .tablebox{overflow:visible}
   .tabpane:not(.vua-man) .tbl th{top:-12px} /* bù khoảng đệm trên của .wrap */
-  #tabDe .tbl th{top:var(--de-dinh,-12px)}
 }
 /* Màn thấp: đang chọn tệp thì nhường chỗ cho bảng tệp, lưu xong danh sách hiện lại */
 @media (min-width:721px) and (min-height:560px) and (max-height:800px){

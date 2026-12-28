@@ -52,11 +52,11 @@ function veDe() {
   let h = '';
   if (coQ) h += formDe();
   if (qt) {
-    h += `<div class="panel-head" style="margin-top:18px"><div><h2>Tất cả đề – năm học ${esc($('namHoc').value)}</h2>
+    h += `<div class="panel-head" style="margin-top:10px"><div><h2>Tất cả đề – năm học ${esc($('namHoc').value)}</h2>
       <p class="muted">Quản trị luôn thấy và tải được mọi đề. Đổi năm học ở ô <b>Năm học</b> đầu trang.</p></div></div>`;
     h += d.ds.length ? bangDe(d.ds, true) : '<div class="empty">Năm học này chưa có đề nào.</div>';
   } else {
-    h += `<div class="panel-head" style="margin-top:${coQ ? 18 : 0}px"><div><h2>Đề đang mở</h2></div></div>`;
+    h += `<div class="panel-head" style="margin-top:${coQ ? 10 : 0}px"><div><h2>Đề đang mở</h2></div></div>`;
     h += d.ds.length ? `<div class="de-grid">${d.ds.map(theDe).join('')}</div>`
       : '<div class="empty de-trong">📭 Không có đợt kiểm tra</div>';
     if (coQ && d.cuaToi.length) {
