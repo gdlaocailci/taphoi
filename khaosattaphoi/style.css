@@ -733,14 +733,22 @@ body.tab-quyen .filters{display:none}
   .bkt-loc select{flex:1;min-width:0;max-width:none}
 }
 #bktQuyen{margin-top:16px}
-/* Bảng dài theo trang, chỉ dùng thanh cuộn ngoài cùng. Màn hẹp vẫn kéo ngang được trong bảng. */
+/* Tab Bài kiểm tra: trang vừa khít màn hình, chỉ bảng danh sách cuộn; đầu trang và chân trang luôn hiện.
+   Điện thoại hoặc cửa sổ quá thấp không đủ chỗ cho bảng: ngược lại, chỉ trang cuộn. */
 #tabBaiKT .tablebox{max-height:none}
-@media (min-width:1100px){
-  #tabBaiKT .tablebox{overflow:visible}
-  #bktBang .tbl th{top:var(--cao-top,0px)} /* hàng tiêu đề dính ngay dưới thanh trên cùng */
-  #tabBaiKT .tbl th:first-child{border-top-left-radius:var(--radius)}
-  #tabBaiKT .tbl th:last-child{border-top-right-radius:var(--radius)}
-  #bktHang .tbl th{position:static}
+@media (min-width:721px) and (min-height:560px){
+  body:has(#tabBaiKT:not([hidden])){height:100vh;height:100dvh;overflow:hidden}
+  body:has(#tabBaiKT:not([hidden])) .wrap{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding-bottom:12px}
+  #tabBaiKT:not([hidden]),#bktKetQua,#bktBang{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+  #bktKetQua>*{flex:none}
+  #bktKetQua>#bktBang{flex:1 1 0}
+  #bktBang .tablebox{min-height:0}
+  #bktHang .tablebox{max-height:24vh}
+}
+/* Màn thấp: đang chọn tệp thì nhường chỗ cho bảng tệp, lưu xong danh sách hiện lại */
+@media (min-width:721px) and (min-height:560px) and (max-height:800px){
+  #bktHang .tablebox{max-height:28vh}
+  #bktKetQua:has(#bktHang:not(:empty))>:is(.bkt-dau,#bktBang){display:none}
 }
 
 /* Chân trang: nằm sau nội dung, luôn ở đáy khi nội dung ngắn; ẩn ở màn nhập điểm vì đã có thanh Lưu */
