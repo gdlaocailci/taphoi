@@ -245,11 +245,33 @@ function bktVeBang() {
       return `<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.lop)}</td><td>${esc(x.mon)}</td><td>${esc(x.dot)}</td>
       <td>${esc(ngayVN(x.ngay.slice(0, 10)) + x.ngay.slice(10))}</td><td>${esc(x.nguoi)}${x.cuaToi ? ' <span class="muted">(bạn)</span>' : ''}</td>
       <td><span class="badge ${con ? 'green' : 'red'}">${esc(x.trangThai)}</span><small class="muted de-mo">${bktDL(x.sau)}${x.sau < x.truoc ? ' (gốc ' + bktDL(x.truoc) + ')' : ''}</small></td>
-      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
+      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-lenh="${esc(x.ma)}" title="Sao chép lệnh chấm để dán vào Gemini cùng bài này">📋 Lệnh Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
         ${BKT.d.xoa ? `<button class="btn ghost small de-xoa" data-bo="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   $('bktBang').querySelectorAll('[data-xem]').forEach(b => b.onclick = () => bktLay(b.dataset.xem, true, b));
+  $('bktBang').querySelectorAll('[data-lenh]').forEach(b => b.onclick = () => bktChepLenh(b.dataset.lenh));
   $('bktBang').querySelectorAll('[data-taive]').forEach(b => b.onclick = () => bktLay(b.dataset.taive, false, b));
   $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
+}
+/** Lệnh chấm dán vào Gemini. Bài viết tay không có lớp chữ: không dặn trước thì Gemini có thể chạy mã tìm chữ trong PDF rồi báo không chấm được. */
+const bktLenhGemini = x => `Hãy chấm bài kiểm tra trong tệp PDF ${x.ten} (lớp ${x.lop}, môn ${x.mon}, ${x.dot}).
+
+CÁCH ĐỌC BÀI
+- Mỗi trang là ảnh chụp bài viết tay của học sinh. Hãy NHÌN TRỰC TIẾP từng trang như nhìn ảnh để đọc chữ viết tay, đáp án trắc nghiệm, đường nối và họ tên.
+- Không chạy mã, không trích lớp chữ của PDF, không cần OCR (tesseract, easyocr...). PDF không có lớp chữ là bình thường.
+- Chữ nào không đọc được thì ghi "Cần giáo viên xem" kèm số trang. Không đoán.
+
+CÁCH LÀM
+1. Lập danh sách học sinh và số trang của từng em (bài của một em có thể gồm nhiều trang liền nhau).
+2. Đối chiếu với đáp án và biểu điểm tôi gửi kèm. Nếu chưa có thì hỏi tôi, chưa chấm.
+3. Mỗi lượt chấm 5 em: ghi lại câu trả lời của em, điểm từng câu, lý do trừ điểm, tổng điểm. Xong 5 em thì dừng, tôi nhắn "tiếp" mới chấm 5 em sau.`;
+async function bktChepLenh(ma) {
+  const x = BKT.d?.ds.find(y => y.ma === ma);
+  if (!x) return;
+  const lenh = bktLenhGemini(x);
+  try {
+    await navigator.clipboard.writeText(lenh);
+    bao('Đã chép lệnh. Dán vào Gemini cùng bài này và đáp án, mỗi cuộc trò chuyện chỉ một lớp.');
+  } catch (e) { prompt('Trình duyệt chặn sao chép tự động. Hãy chép lệnh dưới đây rồi dán vào Gemini:', lenh); }
 }
 /* Xem bài bằng địa chỉ https thay cho blob:, để Gemini trong Chrome đọc được bài (xem sw-xembai.js). */
 const BKT_KHO_XEM = 'ks-xem-bai', BKT_PHUT_XEM = 60, BKT_SO_KHO = 10;
