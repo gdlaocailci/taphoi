@@ -11,7 +11,7 @@ const BKT = { d: null, ai: null, nam: '', luc: 0, luot: 0, hang: [], soHang: 0, 
 // Phải giống BKT_MAU_TEN_ trong BaiKiemTra.gs
 const BKT_MAU_TEN = /^[A-Za-z0-9]{2,10}_[A-Za-z0-9]{2,40}_(?:KST(?:0[1-9]|1[0-2])L[1-9]|GK[12]|CK[12])_[A-Za-z0-9]{1,20}\.pdf$/;
 const BKT_KY_HIEU = { 'Giữa kỳ I': 'GK1', 'Cuối kỳ I': 'CK1', 'Giữa kỳ II': 'GK2', 'Cuối kỳ II': 'CK2' };
-const BKT_GOC_MB = 60; // tệp gốc lớn hơn mức này dễ làm treo trình duyệt khi nén
+const BKT_GOC_MB = 500; // tệp gốc tối đa; nenpdf.js đọc tệp lớn theo từng đoạn nên không phải nạp cả tệp vào bộ nhớ
 const bktDL = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : nenMB(n);
 const bktAi = () => AUTH.email + '|' + AUTH.vaiTro;
 const bktDaDN = () => !!AUTH.email && AUTH.exp - Date.now() > 30000;
@@ -197,8 +197,8 @@ async function bktGui() {
     const buoc = (pt, moTa) => { x.pt = pt; x.moTa = moTa; bktCapNhatHang(dau); bktTienDo(ds, i, pt / 100); };
     x.tt = 'chay'; buoc(2, 'Đang đọc tệp…');
     try {
-      const t = await nenTep(x.f, (tr, n) => buoc(5 + 55 * tr / n, `Đang nén trang ${tr}/${n}`), true, toiDaMB * 1048576);
-      if (t.u8.length > toiDaMB * 1048576) throw new Error(t.loi
+      const t = await nenTep(x.f, (tr, n) => buoc(5 + 55 * tr / n, `Đang nén trang ${tr}/${n}${x.f.size > NEN_TEP_LON ? ', giữ tab này mở' : ''}`), true, toiDaMB * 1048576);
+      if (t.sau > toiDaMB * 1048576) throw new Error(t.loi
         ? `Không nén được tệp (${/password/i.test(t.loi) ? 'PDF có mật khẩu' : t.loi}), tệp gốc ${bktDL(t.truoc)} vượt quá ${toiDaMB} MB.`
         : `Đã nén mức cao nhất vẫn còn ${bktDL(t.sau)}, vượt quá ${toiDaMB} MB. Hãy tách thành nhiều tệp nhỏ hơn rồi tải lại.`);
       buoc(65, `Đang gửi ${bktDL(t.sau)}…`);
