@@ -733,3 +733,22 @@ body.tab-quyen .filters{display:none}
   .bkt-loc select{flex:1;min-width:0;max-width:none}
 }
 #bktQuyen{margin-top:16px}
+/* Bảng dài theo trang, chỉ dùng thanh cuộn ngoài cùng. Màn hẹp vẫn kéo ngang được trong bảng. */
+#tabBaiKT .tablebox{max-height:none}
+@media (min-width:1100px){
+  #tabBaiKT .tablebox{overflow:visible}
+  #bktBang .tbl th{top:var(--cao-top,0px)} /* hàng tiêu đề dính ngay dưới thanh trên cùng */
+  #tabBaiKT .tbl th:first-child{border-top-left-radius:var(--radius)}
+  #tabBaiKT .tbl th:last-child{border-top-right-radius:var(--radius)}
+  #bktHang .tbl th{position:static}
+}
+
+/* Chân trang: nằm sau nội dung, luôn ở đáy khi nội dung ngắn; ẩn ở màn nhập điểm vì đã có thanh Lưu */
+body{min-height:100vh;display:flex;flex-direction:column}
+.wrap{flex:1 0 auto;width:100%;min-width:0}
+body:not(.entry) .wrap{padding-bottom:24px}
+.chan-trang{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;padding:12px clamp(14px,3vw,32px) calc(12px + env(safe-area-inset-bottom));background:var(--navy);color:#dbeafe;font-size:.84rem}
+.chan-trang b{color:#fff}
+.chan-trang button{border:0;background:none;color:#fff;font:inherit;font-weight:600;padding:4px 0;cursor:pointer}
+.chan-trang button:hover{text-decoration:underline}
+body.entry .chan-trang{display:none}
