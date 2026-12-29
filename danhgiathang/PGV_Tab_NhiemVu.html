@@ -618,6 +618,27 @@
   </div>
 </div>
 
+<!-- Khung bắt buộc nhập lý do khi giám sát, lãnh đạo sửa mức điểm tiêu chí (chính chủ thì nhập minh chứng ở khung riêng) -->
+<div id="modalLyDoSuaDiem" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;" onkeydown="if (event.key === 'Escape') pgvGsDongKhung()">
+  <div class="card shadow-lg border-0" style="width: 100%; max-width: 480px; border-radius: 8px; overflow: hidden; animation: fadeIn 0.15s ease;">
+    <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between py-2 px-3">
+      <span class="fw-bold" style="font-size: 14px;"><i class="bi bi-pencil-square me-1"></i> Lý do thay đổi mức điểm</span>
+      <button type="button" class="btn-close btn-close-white" style="font-size: 11px;" onclick="pgvGsDongKhung()" aria-label="Đóng"></button>
+    </div>
+    <div class="card-body p-3">
+      <div id="gsThongTin" class="p-2 mb-2 bg-light border rounded text-dark" style="font-size: 14px;"></div>
+      <label for="gsLyDo" class="form-label fw-bold small text-primary mb-1">Lý do <span class="text-danger">*</span></label>
+      <textarea id="gsLyDo" class="form-control" rows="3" placeholder="Ghi rõ lý do thay đổi mức điểm của tiêu chí này" style="font-size: 13px; resize: vertical;" oninput="document.getElementById('gsCanhBao').style.display = 'none'"></textarea>
+      <div id="gsCanhBao" class="alert alert-danger py-1 px-2 mt-2 mb-0 small fw-bold" style="display: none; font-size: 12px;"><i class="bi bi-exclamation-triangle-fill me-1"></i> Hãy nhập lý do, hoặc bấm Hủy để trở về mức điểm cũ.</div>
+      <div class="form-text small text-muted mt-1">Lý do sẽ tự động gán vào ô ý kiến và không sửa được ở ô đó. Không nhập thì mức điểm trở về <span id="gsDiemCu"></span>.</div>
+    </div>
+    <div class="card-footer bg-light d-flex justify-content-end gap-2 py-2 px-3">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="pgvGsDongKhung()">Hủy</button>
+      <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="pgvGsXacNhan()"><i class="bi bi-check-circle me-1"></i> Xác nhận</button>
+    </div>
+  </div>
+</div>
+
 <div style="display: none;">
   <span id="chuKqHthi" class="fw-bold text-danger">Chưa đánh giá</span>
 </div>
@@ -742,8 +763,9 @@ function pgvDtDongKhung() {
     pgvDtDatDiem(pgvDtDiemHopLe());
 }
 
-// ----- GIÁM SÁT, LÃNH ĐẠO SỬA MỨC ĐIỂM: tự ghi tên tiêu chí, mức cũ, mức mới vào ô ý kiến, phần này không sửa tay được -----
-let _gsSuaDiem = []; // { tr, ten, cu, moi, daLuu }: các lần sửa ở hồ sơ đang mở
+// ----- GIÁM SÁT, LÃNH ĐẠO SỬA MỨC ĐIỂM: bắt buộc nhập lý do; tên tiêu chí, mức cũ, mức mới, lý do tự ghi vào ô ý kiến, phần này không sửa tay được -----
+let _gsSuaDiem = []; // { tr, ten, cu, moi, lyDo, daLuu }: các lần sửa đã có lý do ở hồ sơ đang mở
+let _gsDangHoi = null; // dòng tiêu chí đang chờ nhập lý do
 
 // Người quản lý (xx, xxx) hoặc giám sát (gs) đang mở hồ sơ của người khác
 function pgvGsDangXem() {
@@ -757,7 +779,7 @@ function pgvGsCungDiem(a, b) {
     return a === '' || b === '' ? a === b : Math.abs(pgvDtSo(a) - pgvDtSo(b)) < 1e-6;
 }
 
-function pgvGsChu() { return _gsSuaDiem.map(x => `${x.ten}: mức điểm cũ ${x.cu || 'chưa chấm'}, mức điểm mới ${x.moi || 'bỏ trống'}`).join('\n'); }
+function pgvGsChu() { return _gsSuaDiem.map(x => `${x.ten}: mức điểm cũ ${x.cu || 'chưa chấm'}, mức điểm mới ${x.moi || 'bỏ trống'}, lý do: ${x.lyDo}`).join('\n'); }
 
 function pgvGsVe() {
     let o = document.getElementById('hienThiYkienTuDong');
@@ -766,26 +788,75 @@ function pgvGsVe() {
     o.style.display = o.textContent ? 'block' : 'none';
 }
 
+// Chữ tự ghi nằm trên một dòng; ngoặc vuông dùng để đánh dấu người ghi
+function pgvGsSach(chu) { return chu.replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim(); }
+
+function pgvGsDiemGoc(tr) { return (tr.querySelector('.chonKq').getAttribute('data-diem-goc') || '').trim(); }
+
+// Mức điểm gần nhất được chấp nhận: mức mới đã có lý do, nếu không có thì là mức đang lưu
+function pgvGsDiemHopLe(tr) {
+    let x = _gsSuaDiem.find(x => x.tr === tr && !x.daLuu);
+    return x ? x.moi : pgvGsDiemGoc(tr);
+}
+
 // Sửa nhiều lần khi chưa lưu thì chỉ giữ một dòng; đưa về mức đang lưu thì bỏ dòng đó
 function pgvGsGhiSuaDiem(tr) {
-    let o = tr.querySelector('.chonKq'), cu = (o.getAttribute('data-diem-goc') || '').trim(), moi = o.value.trim();
-    let ten = pgvMcTenTieuChi(tr).replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim(); // ngoặc vuông dùng để đánh dấu người ghi
-    let viTri = _gsSuaDiem.findIndex(x => x.tr === tr && !x.daLuu);
-    if (pgvGsCungDiem(cu, moi)) { if (viTri >= 0) _gsSuaDiem.splice(viTri, 1); }
-    else if (viTri >= 0) _gsSuaDiem[viTri].moi = moi;
-    else _gsSuaDiem.push({ tr: tr, ten: ten, cu: cu, moi: moi, daLuu: false });
+    let moi = tr.querySelector('.chonKq').value.trim();
+    if (pgvGsCungDiem(pgvGsDiemHopLe(tr), moi)) return;
     window.PGV_DA_SUA = true; // chọn từ danh sách không phát sinh sự kiện nhập
+    if (pgvGsCungDiem(pgvGsDiemGoc(tr), moi)) {
+        _gsSuaDiem = _gsSuaDiem.filter(x => x.tr !== tr || x.daLuu);
+        pgvGsVe();
+        pgvMcVeNhanMuc();
+        return;
+    }
+    let cu = pgvGsDiemHopLe(tr) || 'chưa chấm';
+    _gsDangHoi = tr;
+    document.getElementById('gsThongTin').innerHTML = `${pgvEscNV(pgvMcTenTieuChi(tr))}<br>Mức điểm: <b>${pgvEscNV(cu)}</b> đổi thành <b class="text-danger">${pgvEscNV(moi || 'bỏ trống')}</b>`;
+    document.getElementById('gsDiemCu').innerText = cu;
+    document.getElementById('gsLyDo').value = '';
+    document.getElementById('gsCanhBao').style.display = 'none';
+    document.getElementById('modalLyDoSuaDiem').style.display = 'flex';
+    setTimeout(() => document.getElementById('gsLyDo').focus(), 50);
+}
+
+function pgvGsXacNhan() {
+    let tr = _gsDangHoi, lyDo = pgvGsSach(document.getElementById('gsLyDo').value);
+    if (!tr) return;
+    if (lyDo === '') { document.getElementById('gsCanhBao').style.display = 'block'; document.getElementById('gsLyDo').focus(); return; }
+    _gsSuaDiem = _gsSuaDiem.filter(x => x.tr !== tr || x.daLuu);
+    _gsSuaDiem.push({ tr: tr, ten: pgvGsSach(pgvMcTenTieuChi(tr)), cu: pgvGsDiemGoc(tr), moi: tr.querySelector('.chonKq').value.trim(), lyDo: lyDo, daLuu: false });
+    pgvGsAnKhung();
     pgvGsVe();
+    pgvMcVeNhanMuc();
+}
+
+function pgvGsAnKhung() {
+    _gsDangHoi = null;
+    document.getElementById('modalLyDoSuaDiem').style.display = 'none';
+}
+
+// Không nhập lý do: trả mức điểm về mức gần nhất được chấp nhận
+function pgvGsDongKhung() {
+    let tr = _gsDangHoi;
+    pgvGsAnKhung();
+    if (!tr) return;
+    let o = tr.querySelector('.chonKq'), cu = pgvGsDiemHopLe(tr);
+    o.value = cu;
+    o.setAttribute('data-val-truoc', cu);
+    xuLyNhapDiem(o); // tô lại mức đang chọn trong danh sách
+    o.value = cu; // không để giới hạn theo ngày hoàn thành làm đổi mức cũ
+    tinhtTdong();
     pgvMcVeNhanMuc();
 }
 
 // Mức điểm đang hiện là mức do giám sát sửa (theo dòng tự ghi gần nhất) thì minh chứng cũ của giáo viên vẫn hợp lệ
 function pgvGsLaMucDaSua(tr, diem) {
-    let ten = pgvMcTenTieuChi(tr).replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim();
+    let ten = pgvGsSach(pgvMcTenTieuChi(tr));
     if (ten === '') return false;
     let cacDong = ((window.yKienCuaNguoiKhac || '') + '\n' + pgvGsChu()).split('\n').map(d => d.replace(/^\[[^\[\]]+\]:\s*/, '').trim());
     let dong = cacDong.filter(d => d.startsWith(ten + ': mức điểm cũ ')).pop();
-    let m = dong ? dong.match(/, mức điểm mới ([\d.,]+)$/) : null;
+    let m = dong ? dong.match(/, mức điểm mới ([\d.,]+), lý do: /) : null;
     return !!m && pgvGsCungDiem(m[1], diem);
 }
 
@@ -1121,6 +1192,7 @@ function apDungKhoaGiaoDien() {
 }
   
 function xulyLuuTam(ath = false, xltc = null) {
+    if (_gsDangHoi) return; // đang chờ nhập lý do sửa mức điểm
     var isBGH = kiemTraLaBGH() || pgvTabCoQuyen('nv_ghi_ykien_ld', false);
     var isGS = kiemTraLaGS();
     let maTrangDich = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? canbHientai.canb.ttrg : "";
@@ -1210,6 +1282,7 @@ function moKhoaSauLoiNop() {
 }
 
 function nopBcaoChinh() {
+    if (_gsDangHoi) return; // đang chờ nhập lý do sửa mức điểm
     var laGiamSat = pgvGsDangXem(); // người quản lý, giám sát nộp cho hồ sơ đang mở
     let maTrangDich = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? canbHientai.canb.ttrg : "";
 
@@ -1985,7 +2058,7 @@ function xuLyBlurNhapDiem(input) {
     tinhtTdong();
 
     let dongHienTai = input.closest('tr');
-    if (pgvGsDuocSua()) { if (input.value !== valTruoc) pgvGsGhiSuaDiem(dongHienTai); return; }
+    if (pgvGsDuocSua()) { pgvGsGhiSuaDiem(dongHienTai); return; }
     if (input.value !== valTruoc) {
         if (laMucDiemToiDa(dongHienTai, input.value)) {
             moModalMinhChung(dongHienTai, input.value, valTruoc, 'max');
@@ -3560,7 +3633,7 @@ window.tepdinhkBcao = window.tepdinhkBcao || [];
                 set: function(val) {
                     let chuGoc = String(val || "");
                     _dtLyDo = null; // hồ sơ vừa được nạp lại
-                    _gsSuaDiem = []; pgvGsVe();
+                    _gsSuaDiem = []; pgvGsAnKhung(); pgvGsVe();
                     let oLanhDao = document.getElementById('oNoiDungYkienLanhDao');
                     let vungNguoiKhac = document.getElementById('hienThiYkienNguoiKhac');
 
