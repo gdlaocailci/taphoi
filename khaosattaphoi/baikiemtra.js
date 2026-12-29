@@ -257,7 +257,7 @@ function bktVeBang() {
  * đầu và cuối mỗi phần có dải ghi phạm vi trang kèm nút chuyển phần, bấm là chuyển ngay trong cửa sổ đang xem.
  * Mỗi phần có thêm BKT_TRANG_GAC trang của phần sau, để đọc trọn bài của em nằm ở chỗ chia.
  * Dải này chỉ có ở bản xem tạm trên máy; tệp lưu trên Drive và tệp tải xuống giữ nguyên. */
-const BKT_TRANG_PHAN = 10, BKT_TRANG_GAC = 2;
+const BKT_TRANG_PHAN = 10, BKT_TRANG_GAC = 3; // 3 trang gối: đủ cho bài 4 trang mỗi em (ví dụ đề Tiếng Anh in sẵn)
 /** Chia n trang thành các phần { so, tu, den, cuoi }: chấm em có trang đầu trong tu–den, đọc tiếp tới trang cuoi. */
 function bktChiaPhan(n) {
   if (n <= BKT_TRANG_PHAN + BKT_TRANG_GAC) return [{ so: 1, tu: 1, den: n, cuoi: n }];
@@ -302,8 +302,8 @@ async function bktTaoPhan(x, blob) {
       const nut = [truoc && { chu: '◀ Phần ' + truoc.so, url: bktDiaChi(bktTenPhan(x, truoc)) }, sau && { chu: `Phần ${sau.so} ▶`, url: bktDiaChi(bktTenPhan(x, sau)) },
         { chu: `Cả bài (${n} trang)`, url: bktDiaChi(x) }].filter(Boolean);
       await bktVeDai(doc, rong, [`Lớp ${x.lop} · ${x.mon} · ${x.dot} · Phần ${p.so}/${ds.length}: trang ${p.tu}–${p.cuoi} trong ${n} trang`,
-        `Chấm các em có trang ghi "Họ & tên" ở trang ${p.tu}–${p.den}.` + (p.cuoi > p.den ? ` Trang ${p.den + 1}–${p.cuoi} chỉ để đọc tiếp bài của em cuối.` : ''),
-        ...(truoc ? ['Trang đầu không có "Họ & tên" là bài của em ở phần trước, đã chấm.'] : [])], nut);
+        `Chấm các em có trang ghi họ tên (Full name) ở trang ${p.tu}–${p.den}.` + (p.cuoi > p.den ? ` Trang ${p.den + 1}–${p.cuoi} chỉ để đọc tiếp bài của em cuối.` : ''),
+        ...(truoc ? ['Những trang đầu chưa thấy họ tên là bài của em ở phần trước, đã chấm.'] : [])], nut);
       trang.forEach(t => doc.addPage(t));
       await bktVeDai(doc, rong, [`Hết phần ${p.so}/${ds.length}`], nut);
       if (!await bktCatKho(bktTenPhan(x, p), new Blob([await doc.save()], { type: 'application/pdf' }))) return x;
