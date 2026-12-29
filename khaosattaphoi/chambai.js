@@ -763,7 +763,15 @@ function veKetQuaChamBai(canhBao = [], loi = []) {
   const bang = $('cbKetQua');
   bang.querySelectorAll('tbody tr').forEach(tr => {
     const x = CB.dong[+tr.dataset.k];
-    tr.querySelector('.cb-hs').onchange = e => { x.idx = +e.target.value; capNhatThieuCB(); };
+    tr.querySelector('.cb-hs').onchange = e => {
+      const i = +e.target.value, giu = i < 0 ? null : CB.dong.find(y => y !== x && y.idx === i);
+      if (giu) { // mỗi em chỉ một bài: báo ngay và trả về lựa chọn cũ
+        e.target.value = x.idx;
+        bao(`Trùng: ${d.hocSinh[i].hoTen} đã được chọn cho bài "${giu.hoTenDoc || 'không rõ tên'}". Chọn em khác, hoặc chuyển bài kia về "bỏ qua" trước.`, 'err');
+        return;
+      }
+      x.idx = i; capNhatThieuCB();
+    };
     tr.querySelector('.cb-diem').oninput = e => { const v = docDiem(e.target.value); x.diem = v === null ? null : v; x.suaTay = true; };
   });
   if (dien) $('cbDien').onclick = dienDiemChamBai;

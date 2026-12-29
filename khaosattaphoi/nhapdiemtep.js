@@ -165,7 +165,9 @@ function ntLopTrongTep(b) {
 }
 
 /* ---------- 3. Khớp học sinh ---------- */
-/** Mỗi dòng: { ten, diem, sao, tho, idx, muc: dung|dau|gan|khong, tay }. tay: giáo viên đã tự tích/bỏ tích. */
+/** Mỗi dòng: { ten, diem, sao, tho, idx, muc: dung|dau|gan|khong, nghi, ungVien, tay }. Mỗi em chỉ gán cho MỘT dòng.
+ *  nghi: vì sao phải kiểm tra tên; ungVien: các em có thể là chủ dòng; tay: giáo viên đã tự tích/bỏ tích. */
+const ntTenGoc = s => ntTu(String(s || '').replace(/\([^)]*\)/g, ' ')); // bỏ phần ghi thêm trong ngoặc: "Nguyễn Văn A (B)"
 function ntLapDong(b, cot) {
   const ds = NT.d.hocSinh, dung = new Set();
   const dong = b.dong.slice(b.dau.dau).map(o => ({
@@ -174,17 +176,31 @@ function ntLapDong(b, cot) {
   })).filter(x => /\p{L}/u.test(x.ten) || x.diem !== null && !x.ten);
   // Lượt 1: đúng từng chữ, từng dấu. Lượt 2: chỉ khác dấu hoặc gần giống, chỉ xét các em chưa có ở lượt 1
   dong.forEach(x => {
+    if (!x.ten) return;
     const co = ds.flatMap((h, i) => ntTu(h.hoTen) === ntTu(x.ten) ? [i] : []);
-    if (co.length === 1 && x.ten) { x.idx = co[0]; x.muc = 'dung'; dung.add(co[0]); }
-    x.trungTen = co.length > 1;
+    if (co.length === 1) { x.idx = co[0]; x.muc = 'dung'; dung.add(co[0]); }
+    else if (co.length) { x.ungVien = co; x.nghi = `Lớp có ${co.length} em trùng tên này, chọn đúng em`; }
   });
   const con = ds.map((h, i) => ({ hoTen: h.hoTen, i })).filter(h => !dung.has(h.i));
   dong.forEach(x => {
-    if (x.idx >= 0 || x.trungTen || !x.ten) return;
+    if (x.idx >= 0 || x.ungVien || !x.ten) return;
     const k = cbKhop(x.ten, con);
     if (k >= 0) { x.idx = con[k].i; x.muc = cbBoDau(x.ten) === cbBoDau(con[k].hoTen) ? 'dau' : 'gan'; }
+    if (x.muc === 'gan') x.nghi = 'Tên gần giống, kiểm tra rồi tích chọn';
   });
-  return dong.filter(x => x.idx >= 0 || x.trungTen || x.diem !== null); // bỏ dòng ký tên, ghi chú cuối bảng
+  // Nhiều dòng cùng khớp một em: không gán dòng nào, để giáo viên chọn
+  const nhom = new Map();
+  dong.forEach(x => { if (x.idx >= 0) nhom.set(x.idx, [...(nhom.get(x.idx) || []), x]); });
+  nhom.forEach((ds2, i) => {
+    const anhEm = ds.flatMap((h, k) => k !== i && ntTenGoc(h.hoTen) === ntTenGoc(ds[i].hoTen) ? [k] : []);
+    if (ds2.length > 1) ds2.forEach(x => {
+      x.idx = -1; x.muc = 'khong'; x.ungVien = [i, ...anhEm];
+      x.nghi = `${ds2.length} dòng cùng khớp ${ds[i].hoTen}, chọn đúng em cho từng dòng`;
+    });
+    // Lớp có "A" và "A (ghi thêm)" mà tệp chỉ ghi một "A": chưa chắc là em nào
+    else if (anhEm.some(k => !nhom.has(k))) { ds2[0].muc = 'gan'; ds2[0].nghi = `Lớp còn em ${anhEm.map(k => ds[k].hoTen).join(', ')}, kiểm tra đúng em rồi tích chọn`; }
+  });
+  return dong.filter(x => x.idx >= 0 || x.ungVien || x.diem !== null); // bỏ dòng ký tên, ghi chú cuối bảng
 }
 
 /* ---------- 4. Hộp thoại ---------- */
@@ -236,11 +252,27 @@ function ntDocCot() { NT.dong = ntLapDong(NT.b, NT.cot); ntVe(); }
 
 const ntO = x => x.idx < 0 || !NT.mon ? null : [...$('bangHS').querySelectorAll(`tr[data-i="${x.idx}"] input[data-mon]`)].find(i => i.dataset.mon === NT.mon);
 const ntDaTich = x => boChon(NT.d).has(NT.d.hocSinh[x.idx].hoTen);
-const ntTrung = x => x.idx >= 0 && NT.dong.some(y => y !== x && y.idx === x.idx);
+/** Dòng khác đang giữ em i (mỗi em chỉ một dòng) */
+const ntDongGiu = (i, x) => i < 0 ? undefined : NT.dong.find(y => y !== x && y.idx === i);
+/** Tên hiện trong ô chọn: thêm STT nếu lớp có em trùng tên */
+const ntTenChon = i => { const ds = NT.d.hocSinh, t = ds[i].hoTen; return ds.some((h, k) => k !== i && ntTu(h.hoTen) === ntTu(t)) ? `${t} (STT ${i + 1})` : t; };
+/** Chọn tay học sinh cho dòng x. Em đã có dòng khác giữ thì báo ngay và giữ nguyên lựa chọn cũ. */
+function ntChonHS(x, i) {
+  const giu = ntDongGiu(i, x);
+  NT.dong.forEach(y => delete y.loi);
+  if (giu) {
+    x.loi = `Trùng: ${ntTenChon(i)} đã được chọn cho dòng "${giu.ten || 'trống tên'}" (${String(giu.diem ?? 'chưa có').replace('.', ',')} điểm). Chọn em khác, hoặc chuyển dòng kia về "không điền" trước`;
+    bao(x.loi + '.', 'err');
+  } else { x.idx = i; x.muc = i < 0 ? 'khong' : 'dung'; x.nghi = i < 0 ? 'Đã chọn không điền' : ''; x.tay = i < 0 ? undefined : true; }
+  ntVeGiuCuon();
+}
 const ntCotThang = () => { const c = ntCotDiem(NT.b, NT.mon).find(k => k.c === NT.cot); return c && c.thang && c.thang !== 10 ? c.thang : 0; };
 /** Lý do không điền được ('' = điền được) */
 function ntChan(x) {
-  if (x.idx < 0) return x.trungTen ? 'Lớp có nhiều em trùng tên này, chọn đúng em' : x.ten ? 'Không có trong lớp' : 'Dòng không có họ tên';
+  if (x.idx < 0) {
+    if (x.ungVien && x.ungVien.every(i => ntDongGiu(i, x))) return `Trùng: ${x.ungVien.length} em có tên này đều đã có dòng khác`;
+    return x.nghi || (x.ten ? 'Không có trong lớp' : 'Dòng không có họ tên');
+  }
   if (x.diem === null) return x.tho ? `"${x.tho.slice(0, 30)}" không phải điểm` : 'Tệp không có điểm';
   if (x.diem < 0 || x.diem > 10) return 'Điểm phải từ 0 đến 10';
   const o = ntO(x);
@@ -249,7 +281,7 @@ function ntChan(x) {
   return o.value.trim() !== '' && !NT.ghiDe ? `Giữ điểm đang có: ${o.value}` : '';
 }
 /** Có điền dòng này không: giáo viên đã tự chọn thì theo lựa chọn đó; mặc định chỉ điền dòng chắc chắn của em đã tích khảo sát lại. */
-const ntDien = x => !ntChan(x) && (x.tay ?? (x.muc !== 'gan' && !ntTrung(x) && ntDaTich(x)));
+const ntDien = x => !ntChan(x) && (x.tay ?? (x.muc !== 'gan' && ntDaTich(x)));
 
 function ntVe() {
   const { d, b, dong } = NT, cot = ntCotDiem(b, NT.mon), thang = ntCotThang();
@@ -258,22 +290,21 @@ function ntVe() {
   const hang = x => {
     const chan = ntChan(x), nhac = [];
     if (x.muc === 'dau') nhac.push('Tên khác dấu với danh sách');
-    if (x.muc === 'gan') nhac.push('Tên gần giống, kiểm tra rồi tích chọn');
-    if (ntTrung(x)) nhac.push('Hai dòng cùng một em, chỉ tích một dòng');
+    if (x.idx >= 0 && x.nghi) nhac.push(x.nghi);
     if (x.sao) nhac.push('Tệp đánh dấu (*), nên xem lại bài gốc');
     if (chan) nhac.unshift(chan);
-    const o = ntO(x), mau = x.idx < 0 && !x.trungTen ? 'nt-do' : nhac.length ? 'cb-vang' : 'nt-xanh';
+    const o = ntO(x), mau = x.loi || x.idx < 0 && !x.ungVien ? 'nt-do' : nhac.length ? 'cb-vang' : 'nt-xanh';
     if (!chan && o && o.value.trim() !== '') nhac.push(`Ghi đè điểm ${o.value}`);
     return `<tr class="${mau}" data-k="${dong.indexOf(x)}">
       <td><input type="checkbox" class="nt-chon" aria-label="Điền điểm của ${esc(x.ten)}"${ntDien(x) ? ' checked' : ''}${chan ? ' disabled' : ''}></td>
       <td>${esc(x.ten || '(trống)')}</td>
-      <td><select class="nt-hs" aria-label="Học sinh trong lớp"><option value="-1">— không điền —</option>${d.hocSinh.map((h, i) => `<option value="${i}"${i === x.idx ? ' selected' : ''}>${esc(h.hoTen)}</option>`).join('')}</select></td>
+      <td><select class="nt-hs" aria-label="Học sinh trong lớp"><option value="-1">— không điền —</option>${d.hocSinh.map((h, i) => `<option value="${i}"${i === x.idx ? ' selected' : ''}>${esc(ntTenChon(i))}${ntDongGiu(i, x) ? ' ✓ đã chọn' : ''}</option>`).join('')}</select></td>
       <td><input class="cb-diem nt-diem" type="text" inputmode="decimal" aria-label="Điểm" value="${x.diem === null ? '' : String(x.diem).replace('.', ',')}"></td>
-      <td class="muted">${esc(nhac.join('. ')) || 'Khớp đúng tên'}</td></tr>`;
+      <td class="muted">${x.loi ? `<b class="nt-loi" role="alert">⛔ ${esc(x.loi)}.</b> ` : ''}${esc(nhac.join('. ')) || (x.tay ? 'Đã chọn' : 'Khớp đúng tên')}</td></tr>`;
   };
   const chuaTich = dong.filter(x => x.idx >= 0 && !ntDaTich(x)), chinh = dong.filter(x => !chuaTich.includes(x));
   const co = new Set(dong.map(x => x.idx)), thieu = d.hocSinh.filter((h, i) => !co.has(i)).map(h => h.hoTen);
-  const n = dong.filter(ntDien).length, duocTich = chuaTich.filter(x => !ntChan(x) && x.muc !== 'gan' && !ntTrung(x));
+  const n = dong.filter(ntDien).length, duocTich = chuaTich.filter(x => !ntChan(x) && x.muc !== 'gan');
   $('ntKetQua').innerHTML = `
     ${khacLop ? `<div class="cb-canh-bao-phi" role="alert">⚠ <b>Tệp ghi lớp ${esc(lop.join(', ').toUpperCase())}, còn bạn đang mở lớp ${esc(d.lop)}.</b> Kiểm tra lại đúng tệp trước khi điền.</div>` : ''}
     ${thang ? `<div class="cb-canh-bao-phi" role="alert">⚠ Cột này có thang ${String(thang).replace('.', ',')} điểm, không phải thang 10 nên không điền được. Chọn cột khác.</div>` : ''}
@@ -298,7 +329,7 @@ function ntVe() {
   $('ntKetQua').querySelectorAll('tr[data-k]').forEach(tr => {
     const x = dong[+tr.dataset.k];
     tr.querySelector('.nt-chon').onchange = e => { x.tay = e.target.checked; ntVeGiuCuon(); };
-    tr.querySelector('.nt-hs').onchange = e => { x.idx = +e.target.value; x.muc = x.idx < 0 ? 'khong' : 'dung'; x.trungTen = false; x.tay = x.idx < 0 ? undefined : true; ntVeGiuCuon(); };
+    tr.querySelector('.nt-hs').onchange = e => ntChonHS(x, +e.target.value);
     tr.querySelector('.nt-diem').onchange = e => { x.tho = e.target.value.trim(); Object.assign(x, ntDiem(x.tho)); ntVeGiuCuon(); };
   });
   $('ntDien').onclick = ntDienVaoBang;
@@ -309,8 +340,7 @@ function ntVeGiuCuon() { const o = $('ntKetQua').querySelector('.nt-cuon'), y = 
 function ntDienVaoBang() {
   if (state.lop !== NT.d) { bao('Bảng nhập điểm đã đổi sang lớp hoặc lần khác. Đóng hộp này rồi mở lại.', 'err'); return; }
   if (!coQuyen()) { bao('Cần đăng nhập bằng tài khoản được cấp quyền để nhập điểm.', 'err'); return; }
-  const ds = NT.dong.filter(ntDien), trung = ds.filter(x => ds.some(y => y !== x && y.idx === x.idx));
-  if (trung.length) { bao(`Hai dòng cùng điền cho ${NT.d.hocSinh[trung[0].idx].hoTen}. Bỏ tích một dòng.`, 'err'); return; }
+  const ds = NT.dong.filter(ntDien);
   const c = boChon(NT.d);
   ds.forEach(x => c.add(NT.d.hocSinh[x.idx].hoTen)); // em chưa tích mà giáo viên quyết định điền: tích chọn để mở ô
   apDungChon();
