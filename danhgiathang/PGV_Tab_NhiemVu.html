@@ -771,6 +771,9 @@ function pgvGsDangXem() {
     return window.PGV_IS_SELF === false && (kiemTraLaBGH() || kiemTraLaGS()) && pgvTabCoQuyen('nv_ghi_ykien_ld', true);
 }
 
+// Được nộp cho hồ sơ người khác đang mở: theo ô tích "Nộp báo cáo của người khác"; máy chủ cũ chưa có ô này thì giữ quy tắc trước đây
+function pgvDuocNopThay() { return window.PGV_IS_SELF === false && pgvTabCoQuyen('nv_nop_nguoi_khac', pgvGsDangXem()); }
+
 function pgvGsDuocSua() { return pgvGsDangXem() && trangThaiKhoa !== 'Khóa'; }
 
 function pgvGsCungDiem(a, b) {
@@ -882,10 +885,10 @@ function kiemTraQuyenTruyCap() {
         if (daChon) { 
             if (isBGH || isGS) {
                 if (nutLuu) nutLuu.disabled = false; 
-                if (nutNop) nutNop.disabled = !pgvGsDangXem(); 
+                if (nutNop) nutNop.disabled = !pgvDuocNopThay(); 
             } else {
                 if (nutLuu) nutLuu.disabled = true; 
-                if (nutNop) nutNop.disabled = true; 
+                if (nutNop) nutNop.disabled = !pgvDuocNopThay(); 
                 if (typeof hienThongb === 'function') hienThongb('chuy', '⚠️ Bạn đang xem nhật ký của nhân sự khác. Chỉ nhân sự đó hoặc Ban Giám hiệu mới được lưu.'); 
             }
         } else { 
@@ -1288,7 +1291,9 @@ function moKhoaSauLoiNop() {
 
 function nopBcaoChinh() {
     if (_gsDangHoi) return; // đang chờ nhập lý do sửa mức điểm
-    var laGiamSat = pgvGsDangXem(); // người quản lý, giám sát nộp cho hồ sơ đang mở
+    var laGiamSat = pgvDuocNopThay(); // người được tích quyền nộp cho hồ sơ đang mở
+    // Người chỉ có quyền nộp (không được sửa, lưu hồ sơ người khác) thì nộp đúng dữ liệu đã lưu
+    const chiNop = laGiamSat && !kiemTraLaBGH() && !kiemTraLaGS() && !pgvTabCoQuyen('nv_ghi_ykien_ld', false);
     let maTrangDich = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? canbHientai.canb.ttrg : "";
 
     if (cotETonTai && !laGiamSat) { 
@@ -1331,6 +1336,7 @@ function nopBcaoChinh() {
     // Chỗ "......." trong mô tả không được để trống: mở ngay tiêu chí còn thiếu đầu tiên để cập nhật
     let soat = pgvMcSoatTruocKhiNop();
     if (soat.thieu.length > 0) {
+        if (chiNop) { hienThongb('loi', 'Chưa nộp được, chủ hồ sơ cần điền đủ số liệu:\n- ' + soat.thieu.map(x => x.ten).join('\n- ')); return; }
         let dau = soat.thieu[0];
         let cauThieu = `Chưa nộp được: còn ${soat.thieu.length} tiêu chí chưa điền đủ số liệu, hoặc ghi 0 ở mức cao nhất.`;
         let cheDo = laMucDiemToiDa(dau.tr, dau.diem) ? 'max' : (laMucDiemNhoNhat(dau.tr, dau.diem) ? 'min' : 'giua');
@@ -1347,7 +1353,7 @@ function nopBcaoChinh() {
 
     hienThongb('xn', cauNhac + "Hệ thống sẽ đồng bộ nhật ký và nộp báo cáo. Xác nhận?", function() {
       const ntn = document.getElementById('nutNopBcao'); if(ntn) ntn.disabled = true; hienTaiDl("🚀 Bước 1: Đang lưu vào nhật ký cá nhân...");
-      xulyLuuTam(true, function() {
+      (chiNop ? function(boQua, xong) { xong(); } : xulyLuuTam)(true, function() {
           hienTaiDl("🚀 Bước 2: Đang ghi vào dữ liệu tổng...");
           let ht = $('#chuKqHthi'); let chukq = ht.is('input, select, textarea') ? ht.val() : ht.text(); chukq = chukq ? chukq.trim() : "";
           const cnb = { ttrg: maTrangDich, tenn: canbHientai.tde.tenn, snnghi: $('#nhapSngayNghi').val(), nhoc: canbHientai.tde.nhoc, tgian: canbHientai.tde.tgian, kq: chukq, dthuong: $('#nhapDiemThuong').val(), kienn: $('#nhapYkien').val(), bcao: maHoaBcao($('#nhapBcao').val() || "", window.tepdinhkBcao), ldo: $('#nhapLdoNghi').val(), taik: window.PGV_ID_TC };
@@ -1369,7 +1375,7 @@ function mokBcao() {
         } else {
             var selectGv = document.getElementById("hopChonGv");
             if (selectGv && selectGv.style.display !== "none" && selectGv.value && selectGv.value !== "") {
-                nt.disabled = !pgvGsDangXem();
+                nt.disabled = !pgvDuocNopThay();
             } else {
                 nt.disabled = false;
             }
@@ -1379,7 +1385,7 @@ function mokBcao() {
         setTimeout(() => nt.style.transform = "scale(1)", 200); 
     } 
 }
-function khaBcao() { if (!mbcMo && !pgvGsDangXem()) { const nt = document.getElementById('nutNopBcao'); if(nt && nt.style.display !== 'none') nt.disabled = true; } }
+function khaBcao() { if (!mbcMo && !pgvDuocNopThay()) { const nt = document.getElementById('nutNopBcao'); if(nt && nt.style.display !== 'none') nt.disabled = true; } }
 
 function ktraAnHienTieuDe(ptu) {
     let isTitle = ptu.value.trim().startsWith('*');
