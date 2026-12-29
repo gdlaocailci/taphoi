@@ -1198,7 +1198,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
         } else {
             if (canSaveForOther) {
                 $('button[onclick="xulyLuuTam()"]').show().prop('disabled', false);
-                $('#nutNopBcao').hide();
+                if (quyen === 'gs' || quyen === 'xx' || quyen === 'xxx') $('#nutNopBcao').show().prop('disabled', false); else $('#nutNopBcao').hide();
             } else {
                 $('button[onclick="xulyLuuTam()"], #nutNopBcao').hide();
             }

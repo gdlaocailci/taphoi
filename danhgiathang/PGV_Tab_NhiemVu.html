@@ -514,6 +514,9 @@
               <!-- Vùng hiển thị ý kiến của các giám sát khác (Chỉ đọc) -->
               <div id="hienThiYkienNguoiKhac" class="p-2 mb-1 bg-light border border-success rounded text-danger fw-bold" style="font-size: 13px; color: red !important; display: none; white-space: pre-wrap; font-style: italic;"></div>
               
+              <!-- Nội dung hệ thống tự ghi khi giám sát, lãnh đạo sửa mức điểm (chỉ đọc) -->
+              <div id="hienThiYkienTuDong" class="p-2 mb-1 bg-light border border-success rounded text-danger fw-bold" style="font-size: 13px; color: red !important; display: none; white-space: pre-wrap;" title="Nội dung tự động ghi khi sửa mức điểm, không sửa được"></div>
+
               <!-- Vùng nhập ý kiến của chính giám sát viên hiện tại -->
               <textarea id="oNoiDungYkienLanhDao" class="form-control border-success text-danger fw-bold" placeholder="* Ý kiến của đồng chí..." style="width: 100%; height: 45px; min-height: 45px; overflow-y: hidden; resize: none; font-size: 13px; color: red !important; -webkit-text-fill-color: red !important; opacity: 1 !important; border: 1px dashed #198754; padding: 3px; border-radius: 4px;" oninput="gdang(this)" onfocus="gdang(this)" onblur="cgon(this, '45px')"></textarea>
             </div>
@@ -739,6 +742,58 @@ function pgvDtDongKhung() {
     pgvDtDatDiem(pgvDtDiemHopLe());
 }
 
+// ----- GIÁM SÁT, LÃNH ĐẠO SỬA MỨC ĐIỂM: tự ghi tên tiêu chí, mức cũ, mức mới vào ô ý kiến, phần này không sửa tay được -----
+let _gsSuaDiem = []; // { tr, ten, cu, moi, daLuu }: các lần sửa ở hồ sơ đang mở
+
+// Người quản lý (xx, xxx) hoặc giám sát (gs) đang mở hồ sơ của người khác
+function pgvGsDangXem() {
+    return window.PGV_IS_SELF === false && (kiemTraLaBGH() || kiemTraLaGS()) && pgvTabCoQuyen('nv_ghi_ykien_ld', true);
+}
+
+function pgvGsDuocSua() { return pgvGsDangXem() && trangThaiKhoa !== 'Khóa'; }
+
+function pgvGsCungDiem(a, b) {
+    a = String(a).trim(); b = String(b).trim();
+    return a === '' || b === '' ? a === b : Math.abs(pgvDtSo(a) - pgvDtSo(b)) < 1e-6;
+}
+
+function pgvGsChu() { return _gsSuaDiem.map(x => `${x.ten}: mức điểm cũ ${x.cu || 'chưa chấm'}, mức điểm mới ${x.moi || 'bỏ trống'}`).join('\n'); }
+
+function pgvGsVe() {
+    let o = document.getElementById('hienThiYkienTuDong');
+    if (!o) return;
+    o.textContent = pgvGsChu();
+    o.style.display = o.textContent ? 'block' : 'none';
+}
+
+// Sửa nhiều lần khi chưa lưu thì chỉ giữ một dòng; đưa về mức đang lưu thì bỏ dòng đó
+function pgvGsGhiSuaDiem(tr) {
+    let o = tr.querySelector('.chonKq'), cu = (o.getAttribute('data-diem-goc') || '').trim(), moi = o.value.trim();
+    let ten = pgvMcTenTieuChi(tr).replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim(); // ngoặc vuông dùng để đánh dấu người ghi
+    let viTri = _gsSuaDiem.findIndex(x => x.tr === tr && !x.daLuu);
+    if (pgvGsCungDiem(cu, moi)) { if (viTri >= 0) _gsSuaDiem.splice(viTri, 1); }
+    else if (viTri >= 0) _gsSuaDiem[viTri].moi = moi;
+    else _gsSuaDiem.push({ tr: tr, ten: ten, cu: cu, moi: moi, daLuu: false });
+    window.PGV_DA_SUA = true; // chọn từ danh sách không phát sinh sự kiện nhập
+    pgvGsVe();
+    pgvMcVeNhanMuc();
+}
+
+// Mức điểm đang hiện là mức do giám sát sửa (theo dòng tự ghi gần nhất) thì minh chứng cũ của giáo viên vẫn hợp lệ
+function pgvGsLaMucDaSua(tr, diem) {
+    let ten = pgvMcTenTieuChi(tr).replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim();
+    if (ten === '') return false;
+    let cacDong = ((window.yKienCuaNguoiKhac || '') + '\n' + pgvGsChu()).split('\n').map(d => d.replace(/^\[[^\[\]]+\]:\s*/, '').trim());
+    let dong = cacDong.filter(d => d.startsWith(ten + ': mức điểm cũ ')).pop();
+    let m = dong ? dong.match(/, mức điểm mới ([\d.,]+)$/) : null;
+    return !!m && pgvGsCungDiem(m[1], diem);
+}
+
+function pgvGsDaLuu() {
+    _gsSuaDiem.forEach(x => { x.daLuu = true; });
+    document.querySelectorAll('#bangNviec .chonKq').forEach(o => o.setAttribute('data-diem-goc', o.value.trim()));
+}
+
 function kiemTraQuyenTruyCap() {
     var selectGv = document.getElementById("hopChonGv"); 
     var nutLuu = document.getElementById("nutLuuTam"); 
@@ -749,12 +804,9 @@ function kiemTraQuyenTruyCap() {
     if (cotETonTai && selectGv && selectGv.style.display !== "none") {
         var daChon = selectGv.value && selectGv.value !== "";
         if (daChon) { 
-            if (isBGH) {
+            if (isBGH || isGS) {
                 if (nutLuu) nutLuu.disabled = false; 
-                if (nutNop) nutNop.disabled = true; 
-            } else if (isGS) {
-                if (nutLuu) nutLuu.disabled = false; 
-                if (nutNop) nutNop.disabled = true; 
+                if (nutNop) nutNop.disabled = !pgvGsDangXem(); 
             } else {
                 if (nutLuu) nutLuu.disabled = true; 
                 if (nutNop) nutNop.disabled = true; 
@@ -1024,7 +1076,7 @@ function apDungKhoaGiaoDien() {
     if (isLocked) {
         $('#bangNviec tbody tr').find('input.chonKq').prop('disabled', true).prop('readonly', true);
     } else {
-        if (daChonGvKhac || (typeof window.PGV_IS_SELF !== 'undefined' && window.PGV_IS_SELF === false)) {
+        if (!pgvGsDuocSua() && (daChonGvKhac || (typeof window.PGV_IS_SELF !== 'undefined' && window.PGV_IS_SELF === false))) {
             $('#bangNviec tbody tr').find('input.chonKq').prop('readonly', true).prop('disabled', false);
         } else {
             $('#bangNviec tbody tr').find('input.chonKq').prop('readonly', false).prop('disabled', false);
@@ -1146,7 +1198,7 @@ function xulyLuuTam(ath = false, xltc = null) {
 
     khachApi.luuTam(ht, function(kq) {
         if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if(typeof mokBcao === 'function') mokBcao();
-        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; _dtLyDo = null; } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
+        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; cacheCanb[maTrangDich].bang = dlbg; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; _dtLyDo = null; pgvGsDaLuu(); } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
         else { if (ath) moKhoaSauLoiNop(); let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
     }, function(loi) { if(!ath) anTaiDl(); else moKhoaSauLoiNop(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
 }
@@ -1158,17 +1210,17 @@ function moKhoaSauLoiNop() {
 }
 
 function nopBcaoChinh() {
-    var isBGH = kiemTraLaBGH();
+    var laGiamSat = pgvGsDangXem(); // người quản lý, giám sát nộp cho hồ sơ đang mở
     let maTrangDich = (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? canbHientai.canb.ttrg : "";
 
-    if (cotETonTai) { 
+    if (cotETonTai && !laGiamSat) { 
         var selectGv = document.getElementById("hopChonGv"); 
         if (selectGv && selectGv.style.display !== "none" && selectGv.value && selectGv.value !== "") { 
             if (typeof hienThongb === 'function') hienThongb('loi', "⚠️ Bạn không có quyền nộp báo cáo thay cho giáo viên khác."); 
             return; 
         } 
     }
-    if (!window.PGV_IS_SELF && !isBGH) { 
+    if (!window.PGV_IS_SELF && !laGiamSat) { 
         if (typeof hienThongb === 'function') hienThongb('loi', "Bạn không có quyền nộp báo cáo của người khác."); 
         return; 
     }
@@ -1176,6 +1228,8 @@ function nopBcaoChinh() {
         if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi: Không xác định được mã hồ sơ để nộp báo cáo. Hãy kiểm tra lại khai báo.");
         return;
     }
+
+    if (laGiamSat && pgvDtThieuLyDo()) { pgvDtMoKhung(); return; } // điểm cộng/trừ đã đổi mà chưa có lý do
 
     // [CHẤM NGHỈ 2026-12] Số buổi nghỉ và lý do do người có quyền Giao việc chấm, máy chủ lấy từ hồ sơ khi nộp
     
@@ -1221,7 +1275,7 @@ function nopBcaoChinh() {
           const cnb = { ttrg: maTrangDich, tenn: canbHientai.tde.tenn, snnghi: $('#nhapSngayNghi').val(), nhoc: canbHientai.tde.nhoc, tgian: canbHientai.tde.tgian, kq: chukq, dthuong: $('#nhapDiemThuong').val(), kienn: $('#nhapYkien').val(), bcao: maHoaBcao($('#nhapBcao').val() || "", window.tepdinhkBcao), ldo: $('#nhapLdoNghi').val(), taik: window.PGV_ID_TC };
           khachApi.nopBcao(cnb, function(kq) {
             anTaiDl(); if(ntn) ntn.disabled = false; 
-            if (kq && kq.ttai === 'tcong') { $('#chuTrangThai').text("Đã nộp báo cáo"); let tc = (kq.lacn === true) ? "Đã nộp lại kết quả mới nhất" : "Đã nộp xong kết quả"; hienThongb('tcong', tc); if (typeof window.pgvCapNhatSauNop === 'function') window.pgvCapNhatSauNop(cnb, kq.kq); if(typeof taiDlBdau === 'function') taiDlBdau(); if(typeof khaBcao === 'function') khaBcao(); } 
+            if (kq && kq.ttai === 'tcong') { $('#chuTrangThai').text("Đã nộp báo cáo"); let tc = (kq.lacn === true) ? "Đã nộp lại kết quả mới nhất" : "Đã nộp xong kết quả"; hienThongb('tcong', tc); if (typeof window.pgvCapNhatSauNop === 'function') window.pgvCapNhatSauNop(cnb, kq.kq); if (laGiamSat) { delete cacheCanb[maTrangDich]; $('#hopChonGv').trigger('change'); } else if(typeof taiDlBdau === 'function') taiDlBdau(); if(typeof khaBcao === 'function') khaBcao(); } 
             else { hienThongb('loi', "Lỗi nộp báo cáo: " + (kq ? kq.tbao : "Lỗi")); }
           }, function(loi) { if(ntn) ntn.disabled = false; if(typeof khiLoiMayChu === 'function') khiLoiMayChu(loi); });
       });
@@ -1237,7 +1291,7 @@ function mokBcao() {
         } else {
             var selectGv = document.getElementById("hopChonGv");
             if (selectGv && selectGv.style.display !== "none" && selectGv.value && selectGv.value !== "") {
-                nt.disabled = true;
+                nt.disabled = !pgvGsDangXem();
             } else {
                 nt.disabled = false;
             }
@@ -1247,7 +1301,7 @@ function mokBcao() {
         setTimeout(() => nt.style.transform = "scale(1)", 200); 
     } 
 }
-function khaBcao() { if (!mbcMo) { const nt = document.getElementById('nutNopBcao'); if(nt && nt.style.display !== 'none') nt.disabled = true; } }
+function khaBcao() { if (!mbcMo && !pgvGsDangXem()) { const nt = document.getElementById('nutNopBcao'); if(nt && nt.style.display !== 'none') nt.disabled = true; } }
 
 function ktraAnHienTieuDe(ptu) {
     let isTitle = ptu.value.trim().startsWith('*');
@@ -1540,7 +1594,7 @@ function veBangNviec(db) {
         let vTgGiao = (tGiao.toLowerCase() === "dd/mm/yyyy") ? "" : tGiao;
         let vTgHt   = (tHt.toLowerCase() === "dd/mm/yyyy") ? "" : tHt;
 
-        let htmlDiem = `<input type="text" class="form-control form-control-sm text-center fw-bold chonKq" data-config="${safeConfig}" value="${pgvEscNV(valChon)}" placeholder="Nhập điểm" style="color:red; ${dsp}" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)">`;
+        let htmlDiem = `<input type="text" class="form-control form-control-sm text-center fw-bold chonKq" data-config="${safeConfig}" data-diem-goc="${pgvEscNV(valChon)}" value="${pgvEscNV(valChon)}" placeholder="Nhập điểm" style="color:red; ${dsp}" onfocus="this.setAttribute('data-val-truoc', this.value)" oninput="xuLyNhapDiem(this)" onblur="xuLyBlurNhapDiem(this)" onkeydown="xuLyKeydownDiem(event, this)">`;
         
         if (valConfig.includes("|") || valConfig.includes(";") || valConfig.includes("\n") || valConfig.trim().startsWith("-")) {
             let optsArray = [];
@@ -1615,6 +1669,7 @@ function veBangNviec(db) {
                     <input type="text" 
                            class="form-control form-control-sm text-center fw-bold chonKq" 
                            data-config="${safeConfig}" 
+                           data-diem-goc="${pgvEscNV(valChon)}" 
                            value="${pgvEscNV(valChon)}" 
                            placeholder="Nhập điểm"
                            style="color:red; min-height:30px; height:auto; padding-right:22px; cursor:text; ${dsp}" 
@@ -1843,7 +1898,7 @@ function xuLyNhapDiem(input) {
     if (input.readOnly || input.disabled) return;
     let dongHienTai = input.closest('tr');
     if (!kiemTraThoiGianHtHopLe(dongHienTai, true)) {
-        input.value = "";
+        input.value = pgvGsDuocSua() ? (input.getAttribute('data-val-truoc') || "") : ""; // giám sát không làm mất điểm đã có
         return;
     }
 
@@ -1930,6 +1985,7 @@ function xuLyBlurNhapDiem(input) {
     tinhtTdong();
 
     let dongHienTai = input.closest('tr');
+    if (pgvGsDuocSua()) { if (input.value !== valTruoc) pgvGsGhiSuaDiem(dongHienTai); return; }
     if (input.value !== valTruoc) {
         if (laMucDiemToiDa(dongHienTai, input.value)) {
             moModalMinhChung(dongHienTai, input.value, valTruoc, 'max');
@@ -2120,11 +2176,11 @@ function chonGiaTriDiem(ptu, giaTriDiem) {
     
     let xetNguoiKhac = chiecThuyenNan || (typeof window.PGV_IS_SELF !== 'undefined' && window.PGV_IS_SELF === false);
     
-    if (xetNguoiKhac) {
+    if (xetNguoiKhac && !pgvGsDuocSua()) {
         if (typeof hienThongb === 'function') {
-            hienThongb('loi', "⚠️ Cảnh báo: Chỉ có chính giáo viên hoặc nhân viên chủ quản mới có quyền thay đổi điểm đánh giá.\n- Nếu bạn muốn có ý kiến thay đổi gì thì hãy ghi vào ô ý kiến của lãnh đạo hoặc giám sát ở bên trên.");
+            hienThongb('loi', "⚠️ Cảnh báo: Chỉ có chính giáo viên, nhân viên chủ quản hoặc người quản lý, giám sát mới có quyền thay đổi điểm đánh giá.\n- Nếu bạn muốn có ý kiến thay đổi gì thì hãy ghi vào ô ý kiến của lãnh đạo hoặc giám sát ở bên trên.");
         } else {
-            alert("⚠️ Chặn thao tác: Chỉ chính giáo viên, nhân viên chủ quản mới có quyền thay đổi điểm đánh giá.");
+            alert("⚠️ Chặn thao tác: Chỉ chính giáo viên, nhân viên chủ quản hoặc người quản lý, giám sát mới có quyền thay đổi điểm đánh giá.");
         }
         return; 
     }
@@ -2149,6 +2205,7 @@ function chonGiaTriDiem(ptu, giaTriDiem) {
     tinhtTdong();
 
     let dongHienTai = vungChon.closest('tr');
+    if (pgvGsDuocSua()) { pgvGsGhiSuaDiem(dongHienTai); return; }
     if (laMucDiemToiDa(dongHienTai, giaTriDiem)) {
         moModalMinhChung(dongHienTai, giaTriDiem, giaTriTruocDo, 'max');
     } else if (laMucDiemNhoNhat(dongHienTai, giaTriDiem)) {
@@ -2617,6 +2674,7 @@ function pgvMcSoatTruocKhiNop() {
     document.querySelectorAll('#bangNviec tbody tr.dongNv').forEach(tr => {
         let oDiem = tr.querySelector('.chonKq'), diem = oDiem ? oDiem.value.trim() : '';
         if (diem === '') return;
+        if (pgvGsLaMucDaSua(tr, diem)) return;
         let moTa = layMucTieuMucDiemCuaDong(tr, diem);
         if (!pgvMcTachMoTa(moTa).some(x => x.k !== 'chu')) return;
         let ten = pgvMcTenTieuChi(tr), mc = pgvMcTimDong(cacDong, tr);
@@ -2685,7 +2743,8 @@ function pgvMcVeNhanMuc() {
         if (!oTen || !oDiem) return;
         let diem = oDiem.value.trim(), so = parseFloat(diem.replace(/,/g, '.'));
         let mc = isNaN(so) ? null : pgvMcTimDong(cacDong, tr);
-        if (mc && Math.abs(mc.diem - so) > 1e-6) mc = null; // đang đổi điểm, chưa xác nhận minh chứng mới
+        if (mc && Math.abs(mc.diem - so) > 1e-6 && pgvGsLaMucDaSua(tr, diem)) diem = String(mc.diem).replace('.', ','); // giám sát đã sửa điểm: vẫn hiện mức và minh chứng giáo viên tự nhận
+        else if (mc && Math.abs(mc.diem - so) > 1e-6) mc = null; // đang đổi điểm, chưa xác nhận minh chứng mới
         let khung = tr.querySelector('.pgv-mc-dong');
         if (!mc) { if (khung) khung.remove(); return; }
         let moTa = layMucTieuMucDiemCuaDong(tr, diem), max = tr.querySelector('.nhapDiemMax');
@@ -3175,7 +3234,7 @@ function addNv() {
             });
             $chonKq.removeAttr('data-dang-thu-gon');
         }
-        $chonKq.val(''); 
+        $chonKq.val('').removeAttr('data-diem-goc'); 
 
         var $chuDiem = $newRow.find('.chu-diem-chon');
         if ($chuDiem.length > 0) {
@@ -3501,6 +3560,7 @@ window.tepdinhkBcao = window.tepdinhkBcao || [];
                 set: function(val) {
                     let chuGoc = String(val || "");
                     _dtLyDo = null; // hồ sơ vừa được nạp lại
+                    _gsSuaDiem = []; pgvGsVe();
                     let oLanhDao = document.getElementById('oNoiDungYkienLanhDao');
                     let vungNguoiKhac = document.getElementById('hienThiYkienNguoiKhac');
 
@@ -3573,7 +3633,7 @@ window.tepdinhkBcao = window.tepdinhkBcao || [];
                 get: function() {
                     let valThamMuu = getGocY.call(this) || "";
                     let oLanhDao = document.getElementById('oNoiDungYkienLanhDao');
-                    let valLanhDao = oLanhDao ? oLanhDao.value.trim() : "";
+                    let valLanhDao = [pgvGsChu(), oLanhDao ? oLanhDao.value.trim() : ""].filter(Boolean).join("\n");
                     
                     let idHienTai = layTenGiamSat(); 
                     let chuoiGopLanhDao = window.yKienCuaNguoiKhac || "";
