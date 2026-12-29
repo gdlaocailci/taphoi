@@ -8,7 +8,7 @@
  *         ..., taiDeKiemTra, chamBaiPDF, quyenChamBai, dsQuyenChamBai, capNhatQuyenChamBai };
  *  3) Cài đặt dự án > Thuộc tính tập lệnh: thêm MỘT trong hai khoá
  *         ANTHROPIC_API_KEY   (dùng Claude)   — tuỳ chọn ANTHROPIC_MODEL, mặc định 'claude-sonnet-5-5'
- *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-3.5-flash' (để trống GEMINI_MODEL là tốt nhất)
+ *         GEMINI_API_KEY      (dùng Gemini)   — tuỳ chọn GEMINI_MODEL,    mặc định 'gemini-3.6-flash' (để trống GEMINI_MODEL là tốt nhất)
  *     Có cả hai thì dùng Claude; Claude lỗi (hết tiền, quá tải...) thì tự chuyển sang Gemini. Không dán khoá vào mã nguồn hay đưa lên GitHub.
  *     Một lượt chấm cả lớp dùng MỘT AI: web gửi lại uuTienAI (AI đã lập biểu điểm) cho mọi phần, chỉ khi AI đó lỗi mới chuyển AI kia.
  *     Quy tắc chấm từng môn nằm ở trang tính "Quy tắc chấm" (tự tạo ở lần mở hộp chấm bài đầu tiên), sửa ở đó, không sửa trong mã.
@@ -17,14 +17,17 @@
 
 var CHAM_BAI_TOI_DA_BYTE = 12 * 1024 * 1024; // sau khi giải mã base64
 // Model Gemini mặc định. gemini-2.5-flash đã ngừng cấp cho tài khoản mới (12/2026). Dùng bản Flash (không Lite) vì cần đọc chữ viết tay.
-var CB_GEMINI_MAC_DINH = 'gemini-3.5-flash';
-// Model dự phòng khi tài khoản chưa dùng được gemini-3.5-flash (bản Lite đọc chữ viết tay kém hơn, chỉ dùng khi bắt buộc).
+// gemini-3.5-flash nay được Google tự chuyển sang gemini-3.6-flash nên ghi thẳng tên này.
+var CB_GEMINI_MAC_DINH = 'gemini-3.6-flash';
+// Model dự phòng khi tài khoản chưa dùng được model mặc định (bản Lite đọc chữ viết tay kém hơn, chỉ dùng khi bắt buộc).
 var CB_GEMINI_DU_PHONG = 'gemini-3.5-flash-lite';
 // Hạt giống cố định cho Gemini: cùng đầu vào thì kết quả ổn định hơn (Gemini 3 không nên hạ temperature).
 var CB_GEMINI_SEED = 2018;
 // Biểu điểm chuẩn lập từ đáp án được giữ trong bộ nhớ đệm 6 giờ (giới hạn của CacheService), web giữ thêm ở máy.
 var CB_BIEU_DIEM_GIAY = 21600;
 // Mức chấm: đổi khi đổi quy tắc chấm để biểu điểm cũ trong bộ nhớ đệm không còn được dùng.
+// Số bản của tệp này, web đòi đúng bản trở lên mới cho chấm (CB_BAN_CAN trong chambai.js). Tăng khi web cần chức năng mới ở đây.
+var CB_BAN = 3;
 var CB_MUC_CHAM = 'trinh-bay-4';
 // Số token tối đa AI được trả lời một đoạn. Sonnet 5.x tự "suy nghĩ" và phần suy nghĩ cũng tính vào đây,
 // 16000 như trước dễ bị cắt dở khi đoạn có nhiều bài -> mất cả đoạn. Bị cắt thì web tự chia đôi đoạn chấm lại.
@@ -86,7 +89,7 @@ var CB_LUOC_DO_CHAM_BD = cbDoiTuong_({
 /* Bản đồ trang: mỗi trang của tệp là đầu bài của em nào, trang tiếp, hay trang trắng. */
 var CB_LUOC_DO_BAN_DO = cbDoiTuong_({
   trang: { type: 'array', items: cbDoiTuong_({
-    so: { type: 'integer' }, loai: { type: 'string', enum: ['dau_bai', 'tiep', 'trong'] },
+    so: { type: 'integer' }, coKhungTen: { type: 'boolean' }, loai: { type: 'string', enum: ['dau_bai', 'tiep', 'trong'] },
     hoTen: { type: 'string' }, lop: { type: 'string' }, noiDung: { type: 'string' }
   }) },
   canhBao: { type: 'string' }
@@ -199,7 +202,7 @@ function cbLenhQuyTac_(mon) {
 /** Web hỏi trước khi chấm: hiện quy tắc cho giáo viên xem; ma đổi khi quy tắc đổi, để không dùng lại biểu điểm đã lưu theo quy tắc cũ. */
 function quyTacChamBai_(b, email) {
   var sh = ss_().getSheetByName(CB_SHEET_QUY_TAC) || cbTaoSheetQuyTac_(), chu = cbQuyTac_(b.mon);
-  return { chu: chu, ma: chu ? Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, chu, Utilities.Charset.UTF_8)).slice(0, 16) : '',
+  return { ban: CB_BAN, chu: chu, ma: chu ? Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, chu, Utilities.Charset.UTF_8)).slice(0, 16) : '',
     link: vaiTro_(email) === 'admin' ? ss_().getUrl() + '#gid=' + sh.getSheetId() : '' };
 }
 
@@ -435,6 +438,22 @@ function goiClaudeChamBai_(khoa, model, b, lenh, luocDo) {
   return (r.j.content || []).map(function (c) { return c.type === 'text' ? c.text || '' : ''; }).join('');
 }
 
+/** Lỗi 429 của Gemini. Giới hạn theo PHÚT chỉ là tạm thời: trả "TẠM CHỜ AI [n giây]" để web tự chờ rồi chấm tiếp.
+ *  Hết lượt theo ngày, hết tiền, hoặc khoá đang ở gói miễn phí: "HẾT HẠN MỨC AI", web dừng và giữ các bài đã chấm. */
+function cbLoi429_(j, loi, model) {
+  var ct = (j.error && j.error.details) || [], ma = [], cho = 0;
+  ct.forEach(function (d) {
+    (d.violations || []).forEach(function (v) { ma.push(String(v.quotaId || v.quotaMetric || '')); });
+    if (d.retryDelay) cho = Math.ceil(parseFloat(d.retryDelay)) || 0;
+  });
+  var ten = ma.join(', '), het = ten + ' ' + loi, mien = /free.?tier/i.test(het), ngay = /per.?day/i.test(het);
+  if (!ngay && (/per.?minute/i.test(het) || (cho > 0 && cho <= 90))) return 'TẠM CHỜ AI [' + Math.min(90, Math.max(5, cho || 30)) + ' giây]: Gemini đang giới hạn số lượt mỗi phút.';
+  return 'HẾT HẠN MỨC AI: ' + (mien
+    ? 'Google đang tính khoá Gemini này theo gói MIỄN PHÍ' + (ngay ? ' và đã hết lượt trong ngày' : '') + '. Gói Gemini trả phí của ứng dụng (Google AI Pro, Ultra) không dùng cho khoá API. Cần bật thanh toán cho đúng dự án chứa khoá: aistudio.google.com > API keys > Set up billing.'
+    : 'khoá Gemini đã chạm giới hạn ' + (ngay ? 'lượt trong ngày.' : 'chi tiêu hoặc số dư của dự án. Kiểm tra tại aistudio.google.com, mục Usage và Billing.'))
+    + ' (model ' + model + (ten ? ', mã ' + ten.slice(0, 160) : '') + '; Google báo: ' + String(loi).replace(/\s+/g, ' ').slice(0, 160) + ')';
+}
+
 function goiGeminiChamBai_(khoa, model, b, lenh, luocDo) {
   model = String(model).replace(/^models\//, '').trim();
   function phan(f) { return { inline_data: { mime_type: f.mime || 'application/pdf', data: f.data } }; }
@@ -442,6 +461,8 @@ function goiGeminiChamBai_(khoa, model, b, lenh, luocDo) {
   var cauHinh = { responseMimeType: 'application/json', seed: CB_GEMINI_SEED, maxOutputTokens: CB_TOI_DA_TOKEN * 2 };
   if (/^gemini-[12]\./.test(model)) cauHinh.temperature = 0;
   if (luocDo) cauHinh.responseJsonSchema = luocDo;
+  // Việc đơn giản (xếp loại trang) không cần suy nghĩ nhiều: nhanh hơn. Bước chấm giữ mức mặc định.
+  if (b.nhanh && /^gemini-([3-9]|\d\d)/.test(model)) cauHinh.thinkingConfig = { thinkingLevel: 'LOW' };
   var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-goog-api-key': khoa },
@@ -453,20 +474,14 @@ function goiGeminiChamBai_(khoa, model, b, lenh, luocDo) {
   var j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) { /* trả về không phải JSON */ }
   if (res.getResponseCode() !== 200) {
     var loi = (j.error && j.error.message) || String(res.getResponseCode());
+    if (cauHinh.thinkingConfig && res.getResponseCode() === 400 && /thinking/i.test(loi)) return goiGeminiChamBai_(khoa, model, Object.assign({}, b, { nhanh: false }), lenh, luocDo);
     // Model không nhận lược đồ JSON: gọi lại không lược đồ (lệnh vẫn đòi đúng mẫu JSON)
     if (luocDo && res.getResponseCode() === 400 && /schema|responseJsonSchema|response_json_schema/i.test(loi)) return goiGeminiChamBai_(khoa, model, b, lenh, null);
     // GEMINI_MODEL trong Thuộc tính tập lệnh còn ghi model đã ngừng (vd gemini-2.5-flash): tự thử lại một lần bằng model mặc định
     var khongCo = res.getResponseCode() === 404 || /no longer available|not found|deprecated/i.test(loi);
     if (khongCo && model !== CB_GEMINI_MAC_DINH && model !== CB_GEMINI_DU_PHONG) return goiGeminiChamBai_(khoa, CB_GEMINI_MAC_DINH, b, lenh, luocDo);
     if (khongCo && model === CB_GEMINI_MAC_DINH) return goiGeminiChamBai_(khoa, CB_GEMINI_DU_PHONG, b, lenh, luocDo);
-    // Hết hạn mức (khoá miễn phí 20 lượt/ngày, hoặc hết tiền): báo rõ bằng tiếng Việt, web dừng ngay, không thử lại
-    if (res.getResponseCode() === 429 || /quota|RESOURCE_EXHAUSTED|exceeded/i.test(loi)) {
-      var cho = /retry in ([\d.]+h)?([\d.]+m)?/i.exec(loi), gio = '';
-      if (cho) gio = ' Thử lại sau khoảng ' + [cho[1] ? parseInt(cho[1], 10) + ' giờ' : '', cho[2] ? parseInt(cho[2], 10) + ' phút' : ''].filter(Boolean).join(' ') + '.';
-      var mien = /free.?tier/i.test(loi);
-      throw new Error('HẾT HẠN MỨC AI: khoá Gemini ' + (mien ? 'miễn phí đã dùng hết số lượt trong ngày (Free Tier 20 lượt/ngày)' : 'đã hết hạn mức') + ' cho model ' + model + '.' + gio
-        + ' Muốn chấm tiếp ngay: dùng khoá Gemini trả phí hoặc thêm ANTHROPIC_API_KEY.');
-    }
+    if (res.getResponseCode() === 429 || /RESOURCE_EXHAUSTED/i.test(loi)) throw new Error(cbLoi429_(j, loi, model));
     throw new Error('AI (Gemini) báo lỗi: ' + loi);
   }
   var ung = j.candidates && j.candidates[0];
@@ -494,7 +509,9 @@ function banDoTrangChamBai_(b) {
   var soTrang = Number(b.soTrang) || 0;
   var lenh = 'Tài liệu là ảnh scan bài kiểm tra viết tay của học sinh tiểu học lớp ' + String(b.lop || '') + ', môn ' + String(b.mon || '') + ', nhiều em nối tiếp nhau'
     + (soTrang ? ', tệp có đúng ' + soTrang + ' trang' : '') + '. Mỗi em làm 1–3 trang; trang đầu của mỗi bài có ô "Họ và tên" (hoặc tên ghi ở đầu trang), các trang sau thường KHÔNG ghi tên.\n'
-    + 'Nhiệm vụ: KHÔNG chấm bài. Chỉ xếp loại TỪNG trang theo thứ tự, mỗi trang đúng một mục, so = số thứ tự trang trong tệp (bắt đầu từ 1):\n'
+    + 'Nhiệm vụ: KHÔNG chấm bài. Chỉ xếp loại TỪNG trang theo thứ tự, mỗi trang đúng một mục, so = số thứ tự trang trong tệp (bắt đầu từ 1). Phải đủ mọi trang, không bỏ trang nào:\n'
+    + '- coKhungTen = true nếu trang có phần đầu IN SẴN của tờ kiểm tra: dòng "Họ và tên" (Họ & Tên, Full name), "Lớp", thường kèm chữ "KIỂM TRA" và khung "Điểm", "Lời phê"; kể cả khi tên để trống hoặc mờ. Mặt sau, tờ viết tiếp không có phần này thì false.\n'
+    + '- Trang có coKhungTen = true luôn là "dau_bai", vì mỗi em dùng một tờ mới.\n'
     + '- loai = "dau_bai": trang mở đầu bài của một học sinh (có ô/dòng họ tên đã điền, hoặc đề bắt đầu lại từ Bài 1/Câu 1). hoTen = tên đọc được; nếu gần giống một tên trong danh sách lớp thì ghi đúng tên trong danh sách. lop = lớp ghi trên bài (nếu có).\n'
     + '- loai = "tiep": trang làm tiếp bài của em ở trang trước (không có ô họ tên mới, nội dung nối tiếp: Bài 2, Bài 3, phần giải dở...). hoTen = "".\n'
     + '- loai = "trong": trang trắng, bìa, trang không phải bài làm.\n'
@@ -503,11 +520,11 @@ function banDoTrangChamBai_(b) {
     + '- noiDung: tóm tắt rất ngắn trang có những bài nào, vd "Bài 1, Bài 2a" hoặc "Bài 3 (tiếp)".\n'
     + '- canhBao: trang mờ, bị cắt mép, ngược chiều... (để trống nếu không có).\n'
     + 'Danh sách lớp: ' + JSON.stringify(dsTen) + '\n'
-    + 'Chỉ trả về MỘT đối tượng JSON: {"trang":[{"so":1,"loai":"dau_bai","hoTen":"","lop":"","noiDung":""}],"canhBao":""}';
-  var goi = goiAIChamBai_({ baiLam: b.baiLam, uuTienAI: b.uuTienAI }, lenh, CB_LUOC_DO_BAN_DO);
+    + 'Chỉ trả về MỘT đối tượng JSON: {"trang":[{"so":1,"coKhungTen":true,"loai":"dau_bai","hoTen":"","lop":"","noiDung":""}],"canhBao":""}';
+  var goi = goiAIChamBai_({ baiLam: b.baiLam, uuTienAI: b.uuTienAI, nhanh: true }, lenh, CB_LUOC_DO_BAN_DO);
   var j = tachJsonChamBai_(goi.chu);
   var ds = (Array.isArray(j.trang) ? j.trang : []).map(function (t) {
-    return { so: Number(t.so) || 0, loai: ['dau_bai', 'tiep', 'trong'].indexOf(t.loai) >= 0 ? t.loai : 'tiep',
+    return { so: Number(t.so) || 0, loai: t.coKhungTen === true ? 'dau_bai' : ['dau_bai', 'tiep', 'trong'].indexOf(t.loai) >= 0 ? t.loai : 'tiep',
       hoTen: String(t.hoTen || '').slice(0, 100), lop: String(t.lop || '').slice(0, 20), noiDung: String(t.noiDung || '').slice(0, 120) };
   }).filter(function (t) { return t.so >= 1 && (!soTrang || t.so <= soTrang); });
   if (!ds.length) throw new Error('AI không lập được bản đồ trang.');
