@@ -2408,10 +2408,9 @@ let _daNhacTyLe = false; // đã nhắc số liệu chưa đủ; sửa số li�
 
 function pgvMcTachMoTa(moTa) {
     // Quy ước: "[.......]" là ô ghi chữ và số; "......." không có ngoặc vuông là ô bắt buộc nhập số.
-    // Mô tả chưa có "[.......]" nào thì đọc theo cách cũ: "....... (ghi rõ)", ": .......", "(... ghi rõ ...)" và ", ghi rõ ..." ở cuối câu là ô chữ.
+    // "(... ghi rõ ...)" và ", ghi rõ ..." ở cuối câu, không kèm dãy chấm, cũng là ô chữ.
     // "(ghi rõ ...)" có "[.......]" đứng liền sau chỉ là lời dẫn, không tạo thêm ô
-    const mau = /\[[\s.,]*\.{4,}[\s.,]*\]|\.{4,}\s*\/\s*\.{4,}|\.{4,}\s*\(ghi rõ\)(?!\s*:?\s*\[[\s.])|\.{4,}|\([^().]*ghi rõ[^().]*\)(?!\s*:?\s*\[[\s.])|, ghi rõ [^.()]*(?:\(nếu có\))?$/g;
-    const coNgoac = /\[[\s.,]*\.{4,}[\s.,]*\]/.test(moTa);
+    const mau = /\[[\s.,]*\.{4,}[\s.,]*\]|\.{4,}\s*\/\s*\.{4,}|\.{4,}|\([^().]*ghi rõ[^().]*\)(?!\s*:?\s*\[[\s.])|, ghi rõ [^.()]*(?:\(nếu có\))?$/g;
     let phan = [], viTri = 0, m;
     while ((m = mau.exec(moTa)) !== null) {
         if (m.index > viTri) phan.push({ k: 'chu', t: moTa.slice(viTri, m.index) });
@@ -2419,7 +2418,7 @@ function pgvMcTachMoTa(moTa) {
         else if (m[0].startsWith('(')) phan.push({ k: 'ten', goiY: m[0].slice(1, -1) });
         else if (m[0].startsWith(', ')) phan.push({ k: 'chu', t: ', ' }, { k: 'ten', goiY: m[0].slice(2) });
         else if (m[0].includes('/')) phan.push({ k: 'tyle' });
-        else phan.push({ k: !coNgoac && /:\s*$/.test(moTa.slice(0, m.index)) ? 'ten' : 'so', goiY: 'ghi rõ' });
+        else phan.push({ k: 'so' });
         viTri = m.index + m[0].length;
     }
     if (viTri < moTa.length) phan.push({ k: 'chu', t: moTa.slice(viTri) });
