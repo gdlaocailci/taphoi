@@ -245,36 +245,90 @@ function bktVeBang() {
       return `<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.lop)}</td><td>${esc(x.mon)}</td><td>${esc(x.dot)}</td>
       <td>${esc(ngayVN(x.ngay.slice(0, 10)) + x.ngay.slice(10))}</td><td>${esc(x.nguoi)}${x.cuaToi ? ' <span class="muted">(bạn)</span>' : ''}</td>
       <td><span class="badge ${con ? 'green' : 'red'}">${esc(x.trangThai)}</span><small class="muted de-mo">${bktDL(x.sau)}${x.sau < x.truoc ? ' (gốc ' + bktDL(x.truoc) + ')' : ''}</small></td>
-      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-lenh="${esc(x.ma)}" title="Sao chép lệnh chấm để dán vào Gemini cùng bài này">📋 Lệnh Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
+      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-gem="${esc(x.ma)}" title="Mở từng phần của bài kèm lệnh chấm, để Gemini đọc đủ mọi trang">🤖 Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
         ${BKT.d.xoa ? `<button class="btn ghost small de-xoa" data-bo="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   $('bktBang').querySelectorAll('[data-xem]').forEach(b => b.onclick = () => bktLay(b.dataset.xem, true, b));
-  $('bktBang').querySelectorAll('[data-lenh]').forEach(b => b.onclick = () => bktChepLenh(b.dataset.lenh));
+  $('bktBang').querySelectorAll('[data-gem]').forEach(b => b.onclick = () => bktGemini(b.dataset.gem, b));
   $('bktBang').querySelectorAll('[data-taive]').forEach(b => b.onclick = () => bktLay(b.dataset.taive, false, b));
   $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
 }
-/** Lệnh chấm dán vào Gemini. Bài viết tay không có lớp chữ: không dặn trước thì Gemini có thể chạy mã tìm chữ trong PDF rồi báo không chấm được. */
-const bktLenhGemini = x => `Hãy chấm bài kiểm tra trong tệp PDF ${x.ten} (lớp ${x.lop}, môn ${x.mon}, ${x.dot}).
-
+/* ---------- Chấm bằng Gemini: chia bài thành từng phần ngắn ----------
+ * Gemini trong Chrome chỉ lấy được đoạn đầu của PDF dài (phần còn lại bị cắt), nên mỗi lần chỉ mở một phần.
+ * Mỗi phần có thêm BKT_TRANG_GAC trang của phần sau, để đọc trọn bài của em nằm ở chỗ chia. */
+const BKT_TRANG_PHAN = 10, BKT_TRANG_GAC = 2;
+/** Chia n trang thành các phần { so, tu, den, cuoi }: chấm em có trang đầu trong tu–den, đọc tiếp tới trang cuoi. */
+function bktChiaPhan(n) {
+  if (n <= BKT_TRANG_PHAN + BKT_TRANG_GAC) return [{ so: 1, tu: 1, den: n, cuoi: n }];
+  return Array.from({ length: Math.ceil(n / BKT_TRANG_PHAN) }, (_, i) => {
+    const den = Math.min(n, (i + 1) * BKT_TRANG_PHAN);
+    return { so: i + 1, tu: i * BKT_TRANG_PHAN + 1, den, cuoi: Math.min(n, den + BKT_TRANG_GAC) };
+  });
+}
+/** Bài viết tay không có lớp chữ: không dặn trước thì Gemini có thể chạy mã tìm chữ trong PDF rồi báo không chấm được. */
+function bktLenhGemini(x, p, tong, soPhan) {
+  const soTrang = p.cuoi - p.tu + 1, moi = p.den - p.tu + 1;
+  const phan = soPhan === 1 ? '' : `
+PHẠM VI PHẦN NÀY
+- Tệp đang mở là phần ${p.so}/${soPhan}: ${soTrang} trang, từ trang ${p.tu} đến trang ${p.cuoi} trong tổng số ${tong} trang của cả lớp. Khi ghi số trang, dùng số trang của cả lớp (trang đầu tệp này là trang ${p.tu}).
+${p.so > 1 ? '- Nếu những trang đầu không có phần "Họ & tên" thì đó là bài của em ở phần trước: bỏ qua.\n' : ''}${p.cuoi > p.den ? `- Chỉ chấm những em có trang ghi "Họ & tên" nằm trong ${moi} trang đầu của tệp. Các trang còn lại chỉ dùng để đọc tiếp bài của em cuối cùng.\n` : ''}`;
+  return `Hãy chấm bài kiểm tra trong tệp PDF đang mở hoặc gửi kèm: ${x.ten} (lớp ${x.lop}, môn ${x.mon}, ${x.dot}).
+${phan}
 CÁCH ĐỌC BÀI
 - Mỗi trang là ảnh chụp bài viết tay của học sinh. Hãy NHÌN TRỰC TIẾP từng trang như nhìn ảnh để đọc chữ viết tay, đáp án trắc nghiệm, đường nối và họ tên.
 - Không chạy mã, không trích lớp chữ của PDF, không cần OCR (tesseract, easyocr...). PDF không có lớp chữ là bình thường.
 - Chữ nào không đọc được thì ghi "Cần giáo viên xem" kèm số trang. Không đoán.
 
 CÁCH LÀM
-1. Lập danh sách học sinh và số trang của từng em (bài của một em có thể gồm nhiều trang liền nhau).
-2. Đối chiếu với đáp án và biểu điểm tôi gửi kèm. Nếu chưa có thì hỏi tôi, chưa chấm.
-3. Mỗi lượt chấm 5 em: ghi lại câu trả lời của em, điểm từng câu, lý do trừ điểm, tổng điểm. Xong 5 em thì dừng, tôi nhắn "tiếp" mới chấm 5 em sau.`;
-async function bktChepLenh(ma) {
-  const x = BKT.d?.ds.find(y => y.ma === ma);
+1. Báo số trang bạn đọc được (phải đủ ${soTrang} trang). Nếu thiếu thì nói rõ thiếu trang nào và dừng lại.
+2. Lập danh sách học sinh và số trang của từng em (bài của một em có thể gồm nhiều trang liền nhau).
+3. Đối chiếu với đáp án và biểu điểm tôi gửi kèm. Nếu chưa có thì hỏi tôi, chưa chấm.
+4. Mỗi lượt chấm 5 em: ghi lại câu trả lời của em, điểm từng câu, lý do trừ điểm, tổng điểm. Xong 5 em thì dừng, tôi nhắn "tiếp" mới chấm 5 em sau.`;
+}
+/** Bấm nút Gemini: hiện dưới dòng của bài các phần để mở lần lượt; bấm lần nữa thì đóng. */
+async function bktGemini(ma, btn) {
+  const x = BKT.d?.ds.find(y => y.ma === ma), dong = btn.closest('tr');
   if (!x) return;
-  const lenh = bktLenhGemini(x);
+  if (dong.nextElementSibling?.matches('.bkt-gem')) { dong.nextElementSibling.remove(); return; }
+  const cu = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
   try {
-    await navigator.clipboard.writeText(lenh);
-    bao('Đã chép lệnh. Dán vào Gemini cùng bài này và đáp án, mỗi cuộc trò chuyện chỉ một lớp.');
-  } catch (e) { prompt('Trình duyệt chặn sao chép tự động. Hãy chép lệnh dưới đây rồi dán vào Gemini:', lenh); }
+    const { blob } = await bktNoiDung(x, true, () => {});
+    await cbNapPdfLib();
+    let doc;
+    try { doc = await PDFLib.PDFDocument.load(await blob.arrayBuffer()); }
+    catch (e) { throw new Error('Không chia được tệp này thành từng phần. Hãy tải xuống rồi gửi thẳng vào Gemini.'); }
+    if (!dong.isConnected) return; // bảng đã vẽ lại trong lúc chờ
+    const tong = doc.getPageCount(), ds = bktChiaPhan(tong), hang = document.createElement('tr');
+    hang.className = 'bkt-gem';
+    hang.innerHTML = `<td colspan="${dong.cells.length}"><div><b>${tong} trang.</b> <span class="muted">Bấm từng phần: bài mở ở thẻ mới, lệnh chấm đã chép sẵn để dán vào Gemini kèm đáp án.</span>
+      ${ds.map((p, i) => `<button class="btn ghost small" data-phan="${i}">${ds.length > 1 ? `Phần ${p.so} · trang ${p.tu}–${p.den}` : 'Mở bài và chép lệnh'}</button>`).join('')}</div></td>`;
+    dong.after(hang);
+    hang.querySelectorAll('[data-phan]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await bktMoPhan(x, doc, blob, ds[+b.dataset.phan], ds.length); b.classList.add('da-mo'); }
+      catch (e) { bao(e.message, 'err'); }
+      finally { b.disabled = false; }
+    });
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); }
+  finally { btn.disabled = false; btn.innerHTML = cu; tai(false); }
+}
+async function bktMoPhan(x, doc, blob, p, soPhan) {
+  const lenh = bktLenhGemini(x, p, doc.getPageCount(), soPhan);
+  // Chép trước khi mở thẻ mới: trang mất tiêu điểm thì trình duyệt không cho chép
+  try { await navigator.clipboard.writeText(lenh); bao('Đã chép lệnh. Dán vào Gemini kèm đáp án.'); }
+  catch (e) { prompt('Trình duyệt chặn sao chép tự động. Hãy chép lệnh dưới đây rồi dán vào Gemini:', lenh); }
+  const cua = window.open('', '_blank');
+  let tep = x;
+  if (soPhan > 1) {
+    const moi = await PDFLib.PDFDocument.create();
+    (await moi.copyPages(doc, Array.from({ length: p.cuoi - p.tu + 1 }, (_, i) => p.tu - 1 + i))).forEach(t => moi.addPage(t));
+    blob = new Blob([await moi.save()], { type: 'application/pdf' });
+    tep = { ...x, ten: x.ten.replace(/\.pdf$/i, `_phan${p.so}_trang${p.tu}-${p.cuoi}.pdf`) };
+  }
+  await bktMoTep(cua, tep, blob, await bktCatKho(tep, blob), bktBatSW());
 }
 /* Xem bài bằng địa chỉ https thay cho blob:, để Gemini trong Chrome đọc được bài (xem sw-xembai.js). */
-const BKT_KHO_XEM = 'ks-xem-bai', BKT_PHUT_XEM = 60, BKT_SO_KHO = 10;
+const BKT_KHO_XEM = 'ks-xem-bai', BKT_PHUT_XEM = 60, BKT_SO_KHO = 20;
 const BKT_CO_PHAN = 1.2 * 1048576, BKT_SO_PHAN = 5; // bài nặng tải tối đa 5 phần song song, mỗi phần khoảng 1,2 MB trở lên
 /** Xoá mọi bài trong kho xem tạm trên máy này; chiQuaHan: chỉ xoá bài đã quá hạn. */
 async function bktDonKhoXem(chiQuaHan) {
@@ -330,11 +384,30 @@ async function bktTaiNoiDung(x, xem, tienDo) {
     try {
       const phan = await Promise.all(Array.from({ length: n }, (_, i) => goi({ phan: i, soPhan: n }).then(r => { tienDo(++xong, n); return bktGiaiMa(r.b64); })));
       const blob = new Blob(phan, { type: 'application/pdf' });
-      if (blob.size === x.sau) return blob;
+      if (blob.size === x.sau && /%%EOF/.test(await blob.slice(-2048).text())) return blob; // đủ dung lượng và còn dấu kết thúc PDF
     } catch (e) { if (!/từng phần/.test(e.message)) throw e; }
   }
   tienDo(0, 0);
   return new Blob([bktGiaiMa((await goi({})).b64)], { type: 'application/pdf' });
+}
+/** Nội dung bài { blob, coKho }: lấy từ kho tạm, chưa có thì tải về và cất. */
+async function bktNoiDung(x, xem, tienDo) {
+  const ai = BKT.ai, san = await bktTrongKho(x);
+  if (san) return { blob: san, coKho: true };
+  const blob = await bktTaiNoiDung(x, xem, tienDo);
+  if (BKT.ai !== ai) throw new Error('Tài khoản đã thay đổi, vui lòng mở lại bài.');
+  return { blob, coKho: await bktCatKho(x, blob) };
+}
+/** Đưa bài vào thẻ đã mở (cua); không có thẻ (Tải xuống, hoặc trình duyệt chặn thẻ mới) thì tải xuống. */
+async function bktMoTep(cua, x, blob, coKho, sw) {
+  if (cua && coKho && await sw) { cua.location.href = bktDiaChi(x); return; }
+  const url = URL.createObjectURL(blob);
+  if (cua) cua.location.href = url;
+  else {
+    const a = document.createElement('a');
+    a.href = url; a.download = x.ten; document.body.appendChild(a); a.click(); a.remove();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 600000);
 }
 async function bktLay(ma, xem, btn) {
   const x = BKT.d?.ds.find(y => y.ma === ma);
@@ -351,24 +424,12 @@ async function bktLay(ma, xem, btn) {
     if (!p) return;
     if (n) { p.max = n; p.value = i; } else p.removeAttribute('value');
   };
-  const cu = btn.innerHTML, ai = BKT.ai;
+  const cu = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
   try {
     const sw = cua ? bktBatSW() : false; // khởi động song song với việc tải
-    let blob = await bktTrongKho(x), coKho = !!blob;
-    if (!blob) {
-      blob = await bktTaiNoiDung(x, xem, tienDo);
-      if (BKT.ai !== ai) throw new Error('Tài khoản đã thay đổi, vui lòng mở lại bài.');
-      coKho = await bktCatKho(x, blob);
-    }
-    if (cua && coKho && await sw) { cua.location.href = bktDiaChi(x); return; }
-    const url = URL.createObjectURL(blob);
-    if (cua) cua.location.href = url;
-    else { // Tải xuống, hoặc Xem mà trình duyệt chặn thẻ mới
-      const a = document.createElement('a');
-      a.href = url; a.download = x.ten; document.body.appendChild(a); a.click(); a.remove();
-    }
-    setTimeout(() => URL.revokeObjectURL(url), xem ? 600000 : 30000);
+    const { blob, coKho } = await bktNoiDung(x, xem, tienDo);
+    await bktMoTep(cua, x, blob, coKho, sw);
   } catch (e) {
     if (cua) cua.close();
     bao(e.message, 'err'); xuLyLoiQuyen(e.message);
