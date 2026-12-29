@@ -619,7 +619,7 @@
 </div>
 
 <!-- Khung bắt buộc nhập lý do khi giám sát, lãnh đạo sửa mức điểm tiêu chí (chính chủ thì nhập minh chứng ở khung riêng) -->
-<div id="modalLyDoSuaDiem" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;" onkeydown="if (event.key === 'Escape') pgvGsDongKhung()">
+<div id="modalLyDoSuaDiem" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;" onmousedown="if (event.target === this) pgvGsDongKhung()">
   <div class="card shadow-lg border-0" style="width: 100%; max-width: 480px; border-radius: 8px; overflow: hidden; animation: fadeIn 0.15s ease;">
     <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between py-2 px-3">
       <span class="fw-bold" style="font-size: 14px;"><i class="bi bi-pencil-square me-1"></i> Lý do thay đổi mức điểm</span>
@@ -836,7 +836,9 @@ function pgvGsAnKhung() {
     document.getElementById('modalLyDoSuaDiem').style.display = 'none';
 }
 
-// Không nhập lý do: trả mức điểm về mức gần nhất được chấp nhận
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && _gsDangHoi) pgvGsDongKhung(); });
+
+// Thoát khung bằng Hủy, nút X, phím Esc hoặc bấm ra ngoài mà chưa xác nhận lý do: trả mức điểm về mức gần nhất được chấp nhận
 function pgvGsDongKhung() {
     let tr = _gsDangHoi;
     pgvGsAnKhung();
