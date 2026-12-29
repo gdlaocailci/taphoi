@@ -598,7 +598,7 @@
 </div>
 
 <!-- Khung bắt buộc nhập lý do khi người giám sát đổi điểm cộng/trừ -->
-<div id="modalLyDoDiemThuong" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;" onkeydown="if (event.key === 'Escape') pgvDtDongKhung()">
+<div id="modalLyDoDiemThuong" style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;" onmousedown="if (event.target === this) pgvDtDongKhung()">
   <div class="card shadow-lg border-0" style="width: 100%; max-width: 480px; border-radius: 8px; overflow: hidden; animation: fadeIn 0.15s ease;">
     <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between py-2 px-3">
       <span class="fw-bold" style="font-size: 14px;"><i class="bi bi-pencil-square me-1"></i> Lý do thưởng/trừ điểm</span>
@@ -609,7 +609,7 @@
       <label for="dtLyDo" class="form-label fw-bold small text-primary mb-1">Lý do <span class="text-danger">*</span></label>
       <textarea id="dtLyDo" class="form-control" rows="3" placeholder="Thưởng/trừ ở tiêu chí nào, bao nhiêu điểm và lý do cụ thể" style="font-size: 13px; resize: vertical;" oninput="document.getElementById('dtCanhBao').style.display = 'none'"></textarea>
       <div id="dtCanhBao" class="alert alert-danger py-1 px-2 mt-2 mb-0 small fw-bold" style="display: none; font-size: 12px;"><i class="bi bi-exclamation-triangle-fill me-1"></i> Hãy nhập lý do, hoặc bấm Hủy để trở về điểm cũ.</div>
-      <div class="form-text small text-muted mt-1">Lý do sẽ tự động gán vào ô ý kiến. Không nhập thì điểm trở về <span id="dtDiemCu"></span>.</div>
+      <div class="form-text small text-muted mt-1">Lý do sẽ tự động gán vào ô ý kiến và không sửa được ở ô đó. Không nhập thì điểm trở về <span id="dtDiemCu"></span>.</div>
     </div>
     <div class="card-footer bg-light d-flex justify-content-end gap-2 py-2 px-3">
       <button type="button" class="btn btn-sm btn-secondary" onclick="pgvDtDongKhung()">Hủy</button>
@@ -702,7 +702,7 @@ function kiemTraLaGS() {
     return false;
 }
 // ----- ĐIỂM CỘNG/TRỪ: sửa xong, rời khỏi ô thì phải nhập lý do; không nhập thì điểm trở về giá trị trước khi sửa -----
-let _dtLyDo = null; // { diem, chu }: điểm mới đã có lý do nhưng chưa lưu ở hồ sơ đang mở
+// Lý do nằm cùng danh sách tự ghi _gsSuaDiem (tr: 'dt'), hiện ở khung chỉ đọc
 
 function pgvDtSo(v) { return parseFloat(String(v === undefined || v === null ? 0 : v).replace(/,/g, '.')) || 0; }
 
@@ -710,8 +710,8 @@ function pgvDtDaLuu() { return pgvDtSo((typeof canbHientai !== 'undefined' && ca
 
 // Điểm gần nhất được chấp nhận: điểm mới đã có lý do, nếu không có thì là điểm đang lưu
 function pgvDtDiemHopLe() {
-    let y = document.getElementById('oNoiDungYkienLanhDao');
-    return (_dtLyDo && y && y.value.trim() !== '') ? _dtLyDo.diem : pgvDtDaLuu();
+    let x = _gsSuaDiem.find(x => x.tr === 'dt' && !x.daLuu);
+    return x ? pgvDtSo(x.moi) : pgvDtDaLuu();
 }
 
 function pgvDtThieuLyDo() { return pgvDtSo(document.getElementById('nhapDiemThuong').value) !== pgvDtDiemHopLe(); }
@@ -721,20 +721,19 @@ function pgvDtDatDiem(diem) {
     capnhTdong();
 }
 
-// Ghi lý do vào ô ý kiến của người giám sát; lý do cũ chưa lưu thì thay bằng lý do mới
-function pgvDtGanLyDo(chu) {
-    let y = document.getElementById('oNoiDungYkienLanhDao'), cacDong = y.value.trim() === '' ? [] : y.value.trim().split('\n');
-    let viTri = _dtLyDo ? cacDong.indexOf(_dtLyDo.chu) : -1;
-    if (viTri >= 0) cacDong.splice(viTri, 1);
-    if (chu) cacDong.splice(viTri >= 0 ? viTri : cacDong.length, 0, chu);
-    y.value = cacDong.join('\n');
+// Ghi lý do vào phần tự ghi của ô ý kiến; lý do cũ chưa lưu thì thay bằng lý do mới, để trống thì bỏ dòng
+function pgvDtGanLyDo(lyDo) {
+    let chu = v => String(v).replace('.', ',');
+    _gsSuaDiem = _gsSuaDiem.filter(x => x.tr !== 'dt' || x.daLuu);
+    if (lyDo) _gsSuaDiem.push({ tr: 'dt', ten: 'Điểm cộng/trừ', cu: chu(pgvDtDaLuu()), moi: chu(pgvDtSo(document.getElementById('nhapDiemThuong').value)), lyDo: lyDo, daLuu: false });
+    pgvGsVe();
 }
 
 function pgvDtRoiO() {
     let o = document.getElementById('nhapDiemThuong');
     if (o.disabled || o.readOnly || window.PGV_IS_SELF || document.activeElement === o) return; // chỉ chuyển cửa sổ, chưa rời ô
     if (o.value.trim() === '') { pgvDtDatDiem(pgvDtDiemHopLe()); return; }
-    if (_dtLyDo && pgvDtSo(o.value) === pgvDtDaLuu()) { pgvDtGanLyDo(''); _dtLyDo = null; return; } // đã đưa về điểm đang lưu
+    if (pgvDtSo(o.value) === pgvDtDaLuu()) { pgvDtGanLyDo(''); return; } // đã đưa về điểm đang lưu
     if (pgvDtThieuLyDo()) pgvDtMoKhung();
 }
 
@@ -750,12 +749,10 @@ function pgvDtMoKhung() {
 }
 
 function pgvDtXacNhan() {
-    let chu = document.getElementById('dtLyDo').value.replace(/[\[{]/g, '(').replace(/[\]}]/g, ')').replace(/[\u200B\s]+/g, ' ').trim(); // ngoặc vuông dùng để đánh dấu người ghi
+    let chu = pgvGsSach(document.getElementById('dtLyDo').value);
     if (chu === '') { document.getElementById('dtCanhBao').style.display = 'block'; document.getElementById('dtLyDo').focus(); return; }
     pgvDtGanLyDo(chu);
-    _dtLyDo = { diem: pgvDtSo(document.getElementById('nhapDiemThuong').value), chu: chu };
     document.getElementById('modalLyDoDiemThuong').style.display = 'none';
-    gdang(document.getElementById('oNoiDungYkienLanhDao'));
 }
 
 function pgvDtDongKhung() {
@@ -764,7 +761,7 @@ function pgvDtDongKhung() {
 }
 
 // ----- GIÁM SÁT, LÃNH ĐẠO SỬA MỨC ĐIỂM: bắt buộc nhập lý do; tên tiêu chí, mức cũ, mức mới, lý do tự ghi vào ô ý kiến, phần này không sửa tay được -----
-let _gsSuaDiem = []; // { tr, ten, cu, moi, lyDo, daLuu }: các lần sửa đã có lý do ở hồ sơ đang mở
+let _gsSuaDiem = []; // { tr (dòng tiêu chí, hoặc 'dt' là điểm cộng/trừ), ten, cu, moi, lyDo, daLuu }: các lần sửa đã có lý do ở hồ sơ đang mở
 let _gsDangHoi = null; // dòng tiêu chí đang chờ nhập lý do
 
 // Người quản lý (xx, xxx) hoặc giám sát (gs) đang mở hồ sơ của người khác
@@ -836,7 +833,11 @@ function pgvGsAnKhung() {
     document.getElementById('modalLyDoSuaDiem').style.display = 'none';
 }
 
-document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && _gsDangHoi) pgvGsDongKhung(); });
+document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    if (_gsDangHoi) pgvGsDongKhung();
+    else if (document.getElementById('modalLyDoDiemThuong').style.display === 'flex') pgvDtDongKhung();
+});
 
 // Thoát khung bằng Hủy, nút X, phím Esc hoặc bấm ra ngoài mà chưa xác nhận lý do: trả mức điểm về mức gần nhất được chấp nhận
 function pgvGsDongKhung() {
@@ -1272,7 +1273,7 @@ function xulyLuuTam(ath = false, xltc = null) {
 
     khachApi.luuTam(ht, function(kq) {
         if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if(typeof mokBcao === 'function') mokBcao();
-        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; cacheCanb[maTrangDich].bang = dlbg; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; _dtLyDo = null; pgvGsDaLuu(); } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
+        if (kq && kq.ttai === 'tcong') { if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; cacheCanb[maTrangDich].bang = dlbg; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; pgvGsDaLuu(); } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!"); } if(xltc) xltc(); }
         else { if (ath) moKhoaSauLoiNop(); let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
     }, function(loi) { if(!ath) anTaiDl(); else moKhoaSauLoiNop(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
 }
@@ -3634,8 +3635,9 @@ window.tepdinhkBcao = window.tepdinhkBcao || [];
             Object.defineProperty(oYkien, 'value', {
                 set: function(val) {
                     let chuGoc = String(val || "");
-                    _dtLyDo = null; // hồ sơ vừa được nạp lại
-                    _gsSuaDiem = []; pgvGsAnKhung(); pgvGsVe();
+                    _gsSuaDiem = []; pgvGsAnKhung(); // hồ sơ vừa được nạp lại
+                    document.getElementById('modalLyDoDiemThuong').style.display = 'none';
+                    pgvGsVe();
                     let oLanhDao = document.getElementById('oNoiDungYkienLanhDao');
                     let vungNguoiKhac = document.getElementById('hienThiYkienNguoiKhac');
 
