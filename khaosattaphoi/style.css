@@ -685,6 +685,10 @@ body.tab-quyen .filters{display:none}
 .cb-bang select{max-width:190px}
 .cb-bang .cb-diem{width:60px;text-align:center}
 .cb-vang{background:#fef3c7}
+.cb-form .cb-ghide{display:flex;align-items:flex-start;font-weight:400}
+.cb-form .cb-ghide input{margin-top:3px;flex:none}
+.cb-tep{padding:8px 10px;background:#eff6ff;border-radius:8px;overflow-wrap:anywhere}
+.cb-qt{white-space:pre-line;margin:6px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;max-height:180px;overflow:auto}
 .cb-canh-bao{text-align:left;padding:10px 12px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;margin-bottom:8px}
 .cb-canh-bao-phi{margin:4px 0 8px;padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;line-height:1.5}
 .cb-act .btn[disabled]{opacity:.55;cursor:not-allowed;filter:grayscale(.4)}

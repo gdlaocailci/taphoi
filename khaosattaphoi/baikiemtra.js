@@ -245,12 +245,51 @@ function bktVeBang() {
       return `<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.lop)}</td><td>${esc(x.mon)}</td><td>${esc(x.dot)}</td>
       <td>${esc(ngayVN(x.ngay.slice(0, 10)) + x.ngay.slice(10))}</td><td>${esc(x.nguoi)}${x.cuaToi ? ' <span class="muted">(bạn)</span>' : ''}</td>
       <td><span class="badge ${con ? 'green' : 'red'}">${esc(x.trangThai)}</span><small class="muted de-mo">${bktDL(x.sau)}${x.sau < x.truoc ? ' (gốc ' + bktDL(x.truoc) + ')' : ''}</small></td>
-      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-gem="${esc(x.ma)}" title="Mở bài kèm lệnh chấm chép sẵn để dán vào Gemini">🤖 Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
+      <td class="de-nut">${con && AUTH.vaiTro ? `<button class="btn primary small" data-ai="${esc(x.ma)}" title="AI chấm cả bài theo đáp án, không cần mở bài">🤖 AI chấm</button>` : ''}<button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-gem="${esc(x.ma)}" title="Mở bài kèm lệnh chấm chép sẵn để dán vào Gemini">✨ Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
         ${BKT.d.xoa ? `<button class="btn ghost small de-xoa" data-bo="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   $('bktBang').querySelectorAll('[data-xem]').forEach(b => b.onclick = () => bktLay(b.dataset.xem, true, b));
+  $('bktBang').querySelectorAll('[data-ai]').forEach(b => b.onclick = () => bktAICham(b.dataset.ai, b));
   $('bktBang').querySelectorAll('[data-gem]').forEach(b => b.onclick = () => bktGemini(b.dataset.gem, b));
   $('bktBang').querySelectorAll('[data-taive]').forEach(b => b.onclick = () => bktLay(b.dataset.taive, false, b));
   $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
+}
+/* ---------- AI chấm: không cần mở bài ----------
+ * Lấy bài từ Drive, mở hộp chấm bài (chambai.js) với lớp, môn, bài đã chọn sẵn.
+ * Bài khảo sát: mở luôn bảng nhập điểm đúng tháng, lần để điền điểm. Đợt không có cột điểm (giữa kỳ, cuối kỳ): chỉ xuất Excel. */
+async function bktAICham(ma, btn) {
+  const x = BKT.d?.ds.find(y => y.ma === ma);
+  if (!x) return;
+  if (CB.ban) { moChamBai(CB.d); return; }
+  const cu = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; tai(true);
+  try {
+    const dsT = state.dm.thang, ks = x.dot.match(/^Khảo sát (.+) - (Lần \d)$/), thang = ks && ks[1], lan = ks ? ks[2] : x.dot.replace(/ II$/, ' 2').replace(/ I$/, ' 1'); // Danh_Muc ghi "Cuối kỳ 1"
+    // Bảng nhập điểm chỉ mở được các lần tới tháng đang xem: bài của tháng sau thì chuyển sang tháng đó
+    const doiThang = thang && dsT.indexOf(thang) > dsT.indexOf($('thang').value);
+    if (doiThang) $('thang').value = thang;
+    if (doiThang || !state.banDo.length || $('btnTai').disabled) await taiBanDo();
+    const ban = state.banDo.find(l => l.lop === x.lop);
+    if (!ban) throw new Error(`Không tìm thấy danh sách học sinh lớp ${x.lop}.`);
+    const cac = cacDot(ban), dot = cac.find(y => y.lan === lan && (!thang || y.thang === thang));
+    const coMon = (state.dm.monKS || state.dm.mon).includes(x.mon);
+    const tep = { ten: x.ten, mon: x.mon, moTa: `${x.dot}, ${bktDL(x.sau)}`, dien: !!dot && coMon,
+      lyDo: coMon ? `Lớp ${x.lop} chưa có cột điểm ${x.dot} trên bảng nhập điểm.` : `Môn ${x.mon} không có trên bảng nhập điểm.`,
+      lay: async () => (await bktNoiDung(x, true, () => {})).blob };
+    if (tep.dien) {
+      const doDang = !$('nhap').hidden && oNhap().some(i => i.value.trim() !== '' && !i.classList.contains('same') && !i.classList.contains('daluu'));
+      if (doDang && !confirm('Bảng nhập điểm đang mở có điểm chưa lưu. Bỏ các điểm đó để mở lớp này?')) return;
+      chuyenTab('tabKhaoSat');
+      await moLop(x.lop, null, dot.lan, dot.thang);
+      if (!state.lop || state.lop.lop !== x.lop) return; // moLop đã báo lỗi
+      moChamBai(state.lop, tep);
+    } else {
+      const gan = cac.filter(y => y.daLuu).pop();
+      const d = gan ? await layLan(x.lop, gan.lan, gan.thang) : ban;
+      if (!d.hocSinh?.length) throw new Error(`Lớp ${x.lop} chưa có danh sách học sinh.`);
+      moChamBai({ ...d, thang: x.dot, lanTiepTheo: '' }, tep);
+    }
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); }
+  finally { btn.disabled = false; btn.innerHTML = cu; tai(false); }
 }
 /* ---------- Chấm bằng Gemini ngay trên trình duyệt ----------
  * Nút Xem luôn mở nguyên cả bài. Nút Gemini mở cả bài kèm lệnh chấm chép sẵn; chia phần chỉ là lựa chọn phụ,
@@ -283,7 +322,8 @@ CÁCH LÀM
 1. Báo số trang bạn đọc được (phải đủ ${soTrang} trang). Nếu thiếu thì nói rõ thiếu trang nào và dừng lại.
 2. Lập danh sách học sinh và số trang của từng em (bài của một em có thể gồm nhiều trang liền nhau).
 3. Đối chiếu với đáp án và biểu điểm tôi gửi kèm. Nếu chưa có thì hỏi tôi, chưa chấm.
-4. Mỗi lượt chấm 5 em: ghi lại câu trả lời của em, điểm từng câu, lý do trừ điểm, tổng điểm. Xong 5 em thì dừng, tôi nhắn "tiếp" mới chấm 5 em sau.`;
+4. Chấm liên tục hết các em, không dừng để hỏi: ghi lại câu trả lời của em, điểm từng câu, lý do trừ điểm, điểm trừ trình bày (tối đa 1 điểm), tổng điểm, chỗ cần giáo viên xem lại.
+5. Chấm xong thì xuất tệp Word báo cáo đúng mẫu trong skill chấm bài. Nếu chưa chấm hết được thì nói rõ còn những em nào.`;
 }
 /** Bấm nút Gemini: hiện dưới dòng của bài các phần để mở lần lượt; bấm lần nữa thì đóng. */
 async function bktGemini(ma, btn) {
