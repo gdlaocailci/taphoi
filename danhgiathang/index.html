@@ -1198,10 +1198,11 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
         } else {
             if (canSaveForOther) {
                 $('button[onclick="xulyLuuTam()"]').show().prop('disabled', false);
-                if (quyen === 'gs' || quyen === 'xx' || quyen === 'xxx') $('#nutNopBcao').show().prop('disabled', false); else $('#nutNopBcao').hide();
             } else {
-                $('button[onclick="xulyLuuTam()"], #nutNopBcao').hide();
+                $('button[onclick="xulyLuuTam()"]').hide();
             }
+            // Nút Nộp theo ô tích "Nộp báo cáo của người khác"; máy chủ cũ chưa có ô này thì giữ quy tắc trước đây
+            if (coQuyen('nv_nop_nguoi_khac', canSaveForOther && (quyen === 'gs' || quyen === 'xx' || quyen === 'xxx'))) $('#nutNopBcao').show().prop('disabled', false); else $('#nutNopBcao').hide();
         }
         
         $('.nutThem, .btn-outline-primary').show();
