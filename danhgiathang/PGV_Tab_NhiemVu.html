@@ -2407,19 +2407,29 @@ let _phanMoTaDangDien = [];
 let _daNhacTyLe = false; // đã nhắc số liệu chưa đủ; sửa số liệu thì nhắc lại
 
 function pgvMcTachMoTa(moTa) {
-    // a/b; "....... (ghi rõ)" là một ô; "......."; "(... ghi rõ ...)"; ", ghi rõ ..." ở cuối câu mô tả
-    const mau = /\.{4,}\s*\/\s*\.{4,}|\.{4,}\s*\(ghi rõ\)|\.{4,}|\([^().]*ghi rõ[^().]*\)|, ghi rõ [^.()]*(?:\(nếu có\))?$/g;
+    // Quy ước: "[.......]" là ô ghi chữ và số; "......." không có ngoặc vuông là ô bắt buộc nhập số.
+    // Mô tả chưa có "[.......]" nào thì đọc theo cách cũ: "....... (ghi rõ)", ": .......", "(... ghi rõ ...)" và ", ghi rõ ..." ở cuối câu là ô chữ.
+    // "(ghi rõ ...)" có "[.......]" đứng liền sau chỉ là lời dẫn, không tạo thêm ô
+    const mau = /\[[\s.,]*\.{4,}[\s.,]*\]|\.{4,}\s*\/\s*\.{4,}|\.{4,}\s*\(ghi rõ\)(?!\s*:?\s*\[[\s.])|\.{4,}|\([^().]*ghi rõ[^().]*\)(?!\s*:?\s*\[[\s.])|, ghi rõ [^.()]*(?:\(nếu có\))?$/g;
+    const coNgoac = /\[[\s.,]*\.{4,}[\s.,]*\]/.test(moTa);
     let phan = [], viTri = 0, m;
     while ((m = mau.exec(moTa)) !== null) {
         if (m.index > viTri) phan.push({ k: 'chu', t: moTa.slice(viTri, m.index) });
-        if (m[0].startsWith('(')) phan.push({ k: 'ten', goiY: m[0].slice(1, -1) });
+        if (m[0].startsWith('[')) phan.push({ k: 'ten', goiY: pgvMcGoiYNgoac(moTa.slice(0, m.index)), ngoac: true });
+        else if (m[0].startsWith('(')) phan.push({ k: 'ten', goiY: m[0].slice(1, -1) });
         else if (m[0].startsWith(', ')) phan.push({ k: 'chu', t: ', ' }, { k: 'ten', goiY: m[0].slice(2) });
         else if (m[0].includes('/')) phan.push({ k: 'tyle' });
-        else phan.push({ k: /:\s*$/.test(moTa.slice(0, m.index)) ? 'ten' : 'so', goiY: 'ghi rõ' });
+        else phan.push({ k: !coNgoac && /:\s*$/.test(moTa.slice(0, m.index)) ? 'ten' : 'so', goiY: 'ghi rõ' });
         viTri = m.index + m[0].length;
     }
     if (viTri < moTa.length) phan.push({ k: 'chu', t: moTa.slice(viTri) });
     return phan;
+}
+
+// Lời nhắc hiện trong ô "[.......]": cụm "ghi rõ ..." hoặc cụm chữ trước dấu hai chấm đứng ngay trước ô
+function pgvMcGoiYNgoac(truoc) {
+    let m = truoc.match(/(ghi rõ[^().:\[\]]*)\)?\s*:?\s*$/) || truoc.match(/([^().,:;\[\]]+):\s*$/);
+    return m ? m[1].trim() : 'ghi rõ';
 }
 
 // Nhãn đi sau con số; nhãn chỉ một từ (lần, buổi...) thì ghép thêm cụm chữ đứng trước để không mất nghĩa
@@ -2447,6 +2457,8 @@ const PGV_MC_NHAN = [
     ['biểu dương', 'lần', 'được ghi nhận và biểu dương', 'lần'],
     ['nhắc nhở', 'lần về tác phong', 'bị nhắc nhở', 'lần về tác phong'],
     ['giúp', 'đồng nghiệp', 'giúp', 'đồng nghiệp'],
+    ['', 'báo cáo, hồ sơ, số liệu', 'nộp đúng hạn', 'báo cáo'],
+    ['', 'báo cáo, thống kê phải sửa', '', 'báo cáo phải sửa'],
     ['', 'báo cáo của tháng', 'nộp đúng hạn', 'báo cáo'],
     ['', 'báo cáo phải sửa', '', 'báo cáo phải sửa'],
     ['', 'báo cáo nộp chậm', '', 'báo cáo nộp chậm'],
@@ -2501,6 +2513,7 @@ const PGV_MC_NHAN = [
     ['nộp kiểm tra', 'lỗi', '', 'lỗi hồ sơ đã sửa'],
     ['thiếu', 'loại nhưng', 'thiếu', 'loại hồ sơ đã bổ sung'],
     ['', 'việc được giao', 'hoàn thành đúng hạn', 'việc được giao'],
+    ['cập nhật các phần mềm', 'lần', 'cập nhật phần mềm đúng hạn', 'lần'],
     ['cập nhật phần mềm', 'lần', 'cập nhật phần mềm đúng hạn', 'lần'],
     ['', 'lỗi dữ liệu phải nhắc', '', 'lỗi dữ liệu phải nhắc'],
     ['kiểm tra tài sản', 'lần', 'kiểm tra tài sản', 'lần'],
@@ -2512,6 +2525,9 @@ const PGV_MC_NHAN = [
     ['', 'hoạt động chung', 'tham gia', 'hoạt động chung'],
     ['', 'hoạt động mà không báo', 'bỏ', 'hoạt động không báo'],
     // Phần 2, quản lý
+    ['', 'nền tảng số', 'áp dụng', 'nền tảng số'],
+    ['', 'việc quản lý', 'vào', 'việc quản lý'],
+    ['hướng dẫn', 'giáo viên, nhân viên', 'hướng dẫn', 'giáo viên và nhân viên'],
     ['ban hành', 'văn bản', 'ban hành đúng hạn', 'văn bản và kế hoạch'],
     ['', 'văn bản, kế hoạch ban hành chậm', '', 'văn bản và kế hoạch chậm hoặc chưa sát'],
     ['để', 'tổ chuyên môn', '', 'tổ và bộ phận thực hiện chưa đúng'],
@@ -2619,7 +2635,7 @@ function pgvMcMoTaDaDien(dong, moTa, mc) {
     return pgvEscNV(dau) + phan.map((x, i) => {
         if (x.k === 'chu') return pgvEscNV(x.t);
         if (x.k === 'tyle') return dam(giaTri[i][0]) + '/' + dam(giaTri[i][1]);
-        let trongNgoac = x.k === 'ten' && x.goiY !== 'ghi rõ' && !(i > 0 && phan[i - 1].t === ', ');
+        let trongNgoac = x.k === 'ten' && !x.ngoac && x.goiY !== 'ghi rõ' && !(i > 0 && phan[i - 1].t === ', ');
         return trongNgoac ? `(${dam(giaTri[i])})` : dam(giaTri[i]);
     }).join('');
 }
