@@ -136,7 +136,7 @@ select:focus,input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,9
 .savebar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px clamp(14px,3vw,32px) calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(15,23,42,.06);font-size:.9rem}
 
 /* Thông báo */
-.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:all .25s;z-index:60;max-width:92vw;font-size:.92rem}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:all .25s;z-index:80;max-width:92vw;font-size:.92rem}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.ok{background:#14532d}.toast.err{background:#991b1b}
 
@@ -780,3 +780,18 @@ body{min-height:100vh;display:flex;flex-direction:column}
 .chan-trang button{border:0;background:none;color:#fff;font:inherit;font-weight:600;padding:4px 0;cursor:pointer}
 .chan-trang button:hover{text-decoration:underline}
 body.entry .chan-trang{display:none}
+
+/* Nhập điểm từ tệp Word, Excel (nhapdiemtep.js) */
+.nt-chon-cot{display:flex;flex-wrap:wrap;gap:10px 16px;margin:10px 0}
+.nt-chon-cot label{display:grid;gap:4px;font-weight:600;font-size:.9rem;min-width:0}
+.nt-chon-cot select{font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%}
+.nt-cuon{overflow:auto;max-height:38vh;border:1px solid var(--line);border-radius:8px}
+.nt-bang{border-collapse:collapse;min-width:600px}
+.nt-bang th,.nt-bang td{padding:5px 8px;border-bottom:1px solid var(--line)}
+.nt-bang tbody td{vertical-align:middle}
+.nt-bang thead th{position:sticky;top:0;z-index:1;background:#dbeafe;color:var(--navy)}
+#ntTep{min-width:0;max-width:100%}
+.nt-bang td:first-child{text-align:center}
+.nt-xanh{background:#f0fdf4}.nt-do{background:#fee2e2}
+.nt-nhom td{background:#eff6ff;border-top:2px solid #93c5fd}
+#ntDien[disabled]{opacity:.55;cursor:not-allowed}
