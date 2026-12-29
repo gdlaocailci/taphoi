@@ -245,17 +245,18 @@ function bktVeBang() {
       return `<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.lop)}</td><td>${esc(x.mon)}</td><td>${esc(x.dot)}</td>
       <td>${esc(ngayVN(x.ngay.slice(0, 10)) + x.ngay.slice(10))}</td><td>${esc(x.nguoi)}${x.cuaToi ? ' <span class="muted">(bạn)</span>' : ''}</td>
       <td><span class="badge ${con ? 'green' : 'red'}">${esc(x.trangThai)}</span><small class="muted de-mo">${bktDL(x.sau)}${x.sau < x.truoc ? ' (gốc ' + bktDL(x.truoc) + ')' : ''}</small></td>
-      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-gem="${esc(x.ma)}" title="Mở từng phần của bài kèm lệnh chấm, để Gemini đọc đủ mọi trang">🤖 Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
+      <td class="de-nut"><button class="btn ghost small" data-xem="${esc(x.ma)}">👁 Xem</button><button class="btn ghost small" data-gem="${esc(x.ma)}" title="Mở bài kèm lệnh chấm chép sẵn để dán vào Gemini">🤖 Gemini</button><button class="btn primary small" data-taive="${esc(x.ma)}">⬇ Tải xuống</button>
         ${BKT.d.xoa ? `<button class="btn ghost small de-xoa" data-bo="${esc(x.ma)}">✕ Xoá</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   $('bktBang').querySelectorAll('[data-xem]').forEach(b => b.onclick = () => bktLay(b.dataset.xem, true, b));
   $('bktBang').querySelectorAll('[data-gem]').forEach(b => b.onclick = () => bktGemini(b.dataset.gem, b));
   $('bktBang').querySelectorAll('[data-taive]').forEach(b => b.onclick = () => bktLay(b.dataset.taive, false, b));
   $('bktBang').querySelectorAll('[data-bo]').forEach(b => b.onclick = () => bktXoa(b.dataset.bo, b));
 }
-/* ---------- Chấm bằng Gemini: chia bài thành từng phần ngắn ----------
- * Gemini trong Chrome chỉ lấy được đoạn đầu của PDF dài (phần còn lại bị cắt), nên mỗi lần chỉ mở một phần.
+/* ---------- Chấm bằng Gemini ngay trên trình duyệt ----------
+ * Nút Xem luôn mở nguyên cả bài. Nút Gemini mở cả bài kèm lệnh chấm chép sẵn; chia phần chỉ là lựa chọn phụ,
+ * dùng khi Gemini báo đọc thiếu trang ở bài dài.
  * Mỗi phần có thêm BKT_TRANG_GAC trang của phần sau, để đọc trọn bài của em nằm ở chỗ chia. */
-const BKT_TRANG_PHAN = 10, BKT_TRANG_GAC = 2;
+const BKT_TRANG_PHAN = 10, BKT_TRANG_GAC = 3; // 3 trang gối: đủ cho bài 4 trang mỗi em
 /** Chia n trang thành các phần { so, tu, den, cuoi }: chấm em có trang đầu trong tu–den, đọc tiếp tới trang cuoi. */
 function bktChiaPhan(n) {
   if (n <= BKT_TRANG_PHAN + BKT_TRANG_GAC) return [{ so: 1, tu: 1, den: n, cuoi: n }];
@@ -270,7 +271,7 @@ function bktLenhGemini(x, p, tong, soPhan) {
   const phan = soPhan === 1 ? '' : `
 PHẠM VI PHẦN NÀY
 - Tệp đang mở là phần ${p.so}/${soPhan}: ${soTrang} trang, từ trang ${p.tu} đến trang ${p.cuoi} trong tổng số ${tong} trang của cả lớp. Khi ghi số trang, dùng số trang của cả lớp (trang đầu tệp này là trang ${p.tu}).
-${p.so > 1 ? '- Nếu những trang đầu không có phần "Họ & tên" thì đó là bài của em ở phần trước: bỏ qua.\n' : ''}${p.cuoi > p.den ? `- Chỉ chấm những em có trang ghi "Họ & tên" nằm trong ${moi} trang đầu của tệp. Các trang còn lại chỉ dùng để đọc tiếp bài của em cuối cùng.\n` : ''}`;
+${p.so > 1 ? '- Nếu những trang đầu chưa thấy họ tên thì đó là bài của em ở phần trước: bỏ qua.\n' : ''}${p.cuoi > p.den ? `- Chỉ chấm những em có trang ghi họ tên (Full name) nằm trong ${moi} trang đầu của tệp. Các trang còn lại chỉ dùng để đọc tiếp bài của em cuối cùng.\n` : ''}`;
   return `Hãy chấm bài kiểm tra trong tệp PDF đang mở hoặc gửi kèm: ${x.ten} (lớp ${x.lop}, môn ${x.mon}, ${x.dot}).
 ${phan}
 CÁCH ĐỌC BÀI
@@ -298,14 +299,16 @@ async function bktGemini(ma, btn) {
     try { doc = await PDFLib.PDFDocument.load(await blob.arrayBuffer()); }
     catch (e) { throw new Error('Không chia được tệp này thành từng phần. Hãy tải xuống rồi gửi thẳng vào Gemini.'); }
     if (!dong.isConnected) return; // bảng đã vẽ lại trong lúc chờ
-    const tong = doc.getPageCount(), ds = bktChiaPhan(tong), hang = document.createElement('tr');
+    const tong = doc.getPageCount(), phan = bktChiaPhan(tong), hang = document.createElement('tr');
     hang.className = 'bkt-gem';
-    hang.innerHTML = `<td colspan="${dong.cells.length}"><div><b>${tong} trang.</b> <span class="muted">Bấm từng phần: bài mở ở thẻ mới, lệnh chấm đã chép sẵn để dán vào Gemini kèm đáp án.</span>
-      ${ds.map((p, i) => `<button class="btn ghost small" data-phan="${i}">${ds.length > 1 ? `Phần ${p.so} · trang ${p.tu}–${p.den}` : 'Mở bài và chép lệnh'}</button>`).join('')}</div></td>`;
+    hang.innerHTML = `<td colspan="${dong.cells.length}"><div><b>${tong} trang.</b> <span class="muted">Bài mở ở thẻ mới, lệnh chấm chép sẵn để dán vào Gemini kèm đáp án.</span>
+      <button class="btn primary small" data-phan="">Mở cả bài</button>
+      ${phan.length > 1 ? '<span class="muted">Nếu Gemini đọc thiếu trang:</span>' + phan.map((p, i) => `<button class="btn ghost small" data-phan="${i}">Trang ${p.tu}–${p.den}</button>`).join('') : ''}</div></td>`;
     dong.after(hang);
     hang.querySelectorAll('[data-phan]').forEach(b => b.onclick = async () => {
       b.disabled = true;
-      try { await bktMoPhan(x, doc, blob, ds[+b.dataset.phan], ds.length); b.classList.add('da-mo'); }
+      const le = b.dataset.phan !== '';
+      try { await bktMoPhan(x, doc, blob, le ? phan[+b.dataset.phan] : { so: 1, tu: 1, den: tong, cuoi: tong }, le ? phan.length : 1); b.classList.add('da-mo'); }
       catch (e) { bao(e.message, 'err'); }
       finally { b.disabled = false; }
     });
