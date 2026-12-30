@@ -441,7 +441,13 @@ function xulyPhienDn(phanho) {
       return JSON.parse(noidunjson);
     }
 
-    function thoatTaik() { 
+    // Còn thay đổi chưa lưu ở tab Nhiệm vụ thì hỏi trước khi rời; tab chưa nạp xong thì đi tiếp luôn
+    function pgvRoiNhiemVu(tiepTuc) { if (typeof pgvTruocKhiRoi === 'function') pgvTruocKhiRoi(tiepTuc); else tiepTuc(); }
+
+    function thoatTaik() { pgvRoiNhiemVu(thucHienThoat); }
+
+    function thucHienThoat() { 
+        window.PGV_CHO_ROI = true; // đã hỏi rồi, trình duyệt không hỏi lại
         if (window.PGV_ID_TC) sessionStorage.setItem("PGV_BO_QUA_SSO_EMAIL", String(window.PGV_ID_TC).trim().toLowerCase());
         // [BẢO MẬT] Hủy mã phiên trên máy chủ và xóa hồ sơ lưu tạm trên máy (máy tính dùng chung)
         try {
@@ -866,7 +872,7 @@ async function chbiHt() {
         const verHienTai = (typeof PGV_PHIEN_BAN !== 'undefined') ? PGV_PHIEN_BAN : "1.0";
         const cacheVer = localStorage.getItem("PGV_SWR_VER");
 
-        let daCoCache = false;
+        let daCoCache = false, dlDaVe = "";
 
         // BƯỚC 1 (STALE): NẾU CÓ DỮ LIỆU CŨ TỪ PHIÊN TRƯỚC -> HIỂN THỊ NGAY TỨC THÌ (0.1 GIÂY)
         if (cacheVer === verHienTai) {
@@ -882,6 +888,7 @@ async function chbiHt() {
                     thietLapSuKienTienNhiem();
 
                     const dlCu = JSON.parse(dlCanbRaw);
+                    dlDaVe = JSON.stringify(dlCu);
                     khiTaiDlXong(dlCu); // Giao diện mở ra ngay lập tức!
                     daCoCache = true;
                 } catch(e) {
@@ -912,7 +919,12 @@ async function chbiHt() {
             // [ỔN ĐỊNH] Người dùng đã chọn hồ sơ khác trong lúc chờ (chỉ có thể khi giao diện đã vẽ từ bộ nhớ đệm) -> không vẽ đè hồ sơ của mình
             var dangChonKhac = $('#hopChonGv').val();
             if (daCoCache && dangChonKhac) return;
+            // Người dùng đã kịp sửa trên bản lưu tạm: bản mới giống hệt thì giữ phần đang sửa;
+            // bản mới khác thì phải vẽ lại (tránh lưu đè dữ liệu mới bằng dữ liệu cũ) và báo cho người dùng biết
+            var dangSua = daCoCache && typeof pgvChuaLuu === 'function' && pgvChuaLuu();
+            if (dangSua && JSON.stringify(kqDlMoi) === dlDaVe) return;
             khiTaiDlXong(kqDlMoi);
+            if (dangSua) hienThongb('cbh', "Hồ sơ trên máy chủ có dữ liệu mới hơn nên màn hình đã được cập nhật.\nPhần đồng chí vừa sửa trong lúc chờ tải chưa được giữ lại, vui lòng nhập lại.");
         }).catch(err => {
             if (!daCoCache) khiLoiMayChu(err);
         });
@@ -1221,6 +1233,7 @@ async function taiGiaoDienUuTien(daCoSanCache = false) {
         
         window.PGV_SHOW_DELETE_COLUMN = canShowDeleteButton;
         if (typeof veBangNviec === 'function') veBangNviec(kq.bang);
+        if (typeof pgvClDatMoc === 'function') pgvClDatMoc(); // mốc để nhận biết thay đổi chưa lưu
 
         // 4. Kích hoạt quy trình tải nền thông minh (Tận dụng CPU rảnh rỗi, tránh nghẽn GAS)
         if (!windowDaTienHanhTaiNgam) {
@@ -1709,7 +1722,7 @@ function taiTepDangXem() {
                       ? PGV_LINK_TRANG_CHU 
                       : 'https://gdlaocailci.github.io/taphoi/';
                       
-        window.open(urlDich, '_top');
+        pgvRoiNhiemVu(function() { window.PGV_CHO_ROI = true; window.open(urlDich, '_top'); });
     }
 /* ========================================================== */
   /* KHỐI XỬ LÝ ĐÓNG/MỞ MENU TRÊN THIẾT BỊ DI ĐỘNG              */
@@ -2517,7 +2530,10 @@ function veBangNhacBaoCao(duLieu) {
 
 function chuyenDenHoSo(maId) {
     if (!maId) return;
+    pgvRoiNhiemVu(function() { moHoSoTheoMa(maId); });
+}
 
+function moHoSoTheoMa(maId) {
     // 1. Chuyển tab sang Nhiệm vụ
     const nutTabNv = document.getElementById('tabNhiemVu') || document.querySelector('[data-bs-target="#khuNhiemVu"]');
     if (nutTabNv) {
@@ -2699,7 +2715,8 @@ $(document).on('click', '#tabNhacBaoCao', () => {
             e.stopPropagation();
             e.preventDefault();
         }
-        if (confirm("Bạn có chắc chắn muốn đóng và thoát khỏi hệ thống không?")) {
+        var dongHeThong = function() {
+            window.PGV_CHO_ROI = true;
             window.close();
             setTimeout(function() {
                 var urlDich = (typeof PGV_LINK_TRANG_CHU !== 'undefined' && PGV_LINK_TRANG_CHU.trim() !== '') 
@@ -2707,7 +2724,10 @@ $(document).on('click', '#tabNhacBaoCao', () => {
                               : 'https://gdlaocailci.github.io/taphoi/';
                 window.location.href = urlDich;
             }, 150);
-        }
+        };
+        // Còn thay đổi chưa lưu thì hộp nhắc thay cho câu hỏi đóng thông thường
+        if (typeof pgvChuaLuu === 'function' && pgvChuaLuu()) pgvRoiNhiemVu(dongHeThong);
+        else if (confirm("Bạn có chắc chắn muốn đóng và thoát khỏi hệ thống không?")) dongHeThong();
     }
 
     // Xuất hàm ra phạm vi toàn cục

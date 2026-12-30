@@ -485,6 +485,7 @@
                <span id="hienThiNgayKhoa" class="badge bg-warning text-dark border me-2" style="display: none !important; height: 30px; font-size: 12px; align-items: center;"></span>
                 <button id="nutMoKhoa" class="btn btn-sm fw-bold text-nowrap w-auto btn-reactbits-shiny" style="display: none; height: 30px; font-size: 12px; justify-content: center; align-items: center;" onclick="doiTrangThaiKhoa()"></button>
                 <select id="hopChonGv" class="form-select form-select-sm border-primary fw-bold text-primary shadow-sm text-nowrap w-auto" style="display: none; height: 30px; font-size: 12px;" onchange="kiemTraQuyenTruyCap()"><option value="">-LĐ, BGS đánh giá-</option></select>
+                <span id="nhanChuaLuu" class="badge bg-warning text-dark border" role="status" title="Bấm Lưu nhật ký để giữ lại phần vừa sửa" style="display: none; height: 30px; font-size: 12px; align-items: center;"><i class="bi bi-exclamation-triangle-fill me-1"></i> Có thay đổi chưa lưu</span>
                 <button id="nutLuuTam" class="btn btn-success btn-sm fw-bold d-flex align-items-center px-3 text-nowrap w-auto btn-reactbits-shiny" onclick="xulyLuuTam()" style="height: 30px; justify-content: center;"><i class="bi bi-save me-1"></i> Lưu nhật ký</button>
                 <button id="nutNopBcao" class="btn btn-primary btn-sm fw-bold d-flex align-items-center px-3 text-nowrap w-auto btn-reactbits-shiny" onclick="nopBcaoChinh()" disabled style="height: 30px; justify-content: center;"><i class="bi bi-send me-1"></i> Nộp báo cáo</button>
              </div>
@@ -637,6 +638,21 @@
     <div class="card-footer bg-light d-flex justify-content-end gap-2 py-2 px-3">
       <button type="button" class="btn btn-sm btn-secondary" onclick="pgvGsDongKhung()">Hủy</button>
       <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="pgvGsXacNhan()"><i class="bi bi-check-circle me-1"></i> Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hộp nhắc khi rời hồ sơ mà còn thay đổi chưa lưu -->
+<div id="hopChuaLuu" role="dialog" aria-modal="true" aria-labelledby="clTieuDe" style="display: none; position: fixed; inset: 0; z-index: 9990; background: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; padding: 12px;">
+  <div class="card shadow-lg border-0" style="width: 100%; max-width: 480px; border-radius: 8px; overflow: hidden; animation: fadeIn 0.15s ease;">
+    <div class="card-header bg-warning text-dark py-2 px-3">
+      <span id="clTieuDe" class="fw-bold" style="font-size: 14px;"><i class="bi bi-exclamation-triangle-fill me-1"></i> Có thay đổi chưa lưu</span>
+    </div>
+    <div id="clNoiDung" class="card-body p-3" style="font-size: 14px;"></div>
+    <div class="card-footer bg-light d-flex flex-wrap justify-content-end gap-2 py-2 px-3">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="pgvClChon('o')">Ở lại</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="pgvClChon('bo')">Bỏ thay đổi</button>
+      <button type="button" class="btn btn-sm btn-success fw-bold" id="clNutLuu" onclick="pgvClChon('luu')"><i class="bi bi-save me-1"></i> Lưu rồi tiếp tục</button>
     </div>
   </div>
 </div>
@@ -872,6 +888,82 @@ function pgvGsDaLuu() {
     _gsSuaDiem.forEach(x => { x.daLuu = true; });
     document.querySelectorAll('#bangNviec .chonKq').forEach(o => o.setAttribute('data-diem-goc', o.value.trim()));
 }
+
+// ----- NHẮC THAY ĐỔI CHƯA LƯU: so dữ liệu đang hiện với bản vừa nạp hoặc vừa lưu xong gần nhất -----
+let _clMoc = null; // { ttrg, chu }: hồ sơ đang mở và nội dung đã lưu
+let _clTiepTuc = null, _clHen = null;
+document.body.appendChild(document.getElementById('hopChuaLuu')); // đưa ra ngoài tab để hiện được khi đang ở tab khác
+
+function pgvClTtrg() { return (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb) ? String(canbHientai.canb.ttrg || '') : ''; }
+
+// Chỉ lấy phần người dùng sửa được. Buổi nghỉ, lý do nghỉ do tab Nghỉ ghi riêng nên không tính
+function pgvClChup() {
+    let yk = document.getElementById('nhapYkien');
+    let ykGoc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').get.call(yk); // ô này có bộ đọc riêng gộp cả ý kiến lãnh đạo
+    return JSON.stringify([
+        pgvDtSo(document.getElementById('nhapDiemThuong').value), ykGoc.trim(),
+        document.getElementById('oNoiDungYkienLanhDao').value.trim(), pgvGsChu(),
+        maHoaBcao(document.getElementById('nhapBcao').value, window.tepdinhkBcao), pgvThuBang()
+    ]);
+}
+
+// Gọi khi hồ sơ vừa vẽ xong
+function pgvClDatMoc() { _clMoc = { ttrg: pgvClTtrg(), chu: pgvClChup() }; pgvClVeNhan(); }
+
+// Gọi khi máy chủ báo lưu xong; chu là nội dung đã gửi, nên phần gõ thêm trong lúc chờ vẫn tính là chưa lưu
+function pgvClDaLuu(ttrg, chu) { if (_clMoc && _clMoc.ttrg === ttrg && pgvClTtrg() === ttrg) { _clMoc.chu = chu; pgvClVeNhan(); } }
+
+function pgvChuaLuu() { return !!_clMoc && _clMoc.chu !== pgvClChup(); }
+
+function pgvClVeNhan() {
+    let nhan = document.getElementById('nhanChuaLuu');
+    if (nhan) nhan.style.display = pgvChuaLuu() ? 'inline-flex' : 'none';
+}
+
+function pgvClHenVe() { clearTimeout(_clHen); _clHen = setTimeout(pgvClVeNhan, 200); }
+['input', 'change', 'click', 'keyup', 'focusout'].forEach(sk => document.addEventListener(sk, pgvClHenVe));
+
+// Mọi lối rời hồ sơ đi qua đây. Không còn gì chưa lưu thì đi tiếp ngay
+function pgvTruocKhiRoi(tiepTuc) {
+    if (!pgvChuaLuu()) { tiepTuc(); return; }
+    let dangNhap = ['modalNhapMinhChung', 'modalLyDoDiemThuong', 'modalLyDoSuaDiem'].some(id => document.getElementById(id).style.display === 'flex');
+    if (_clTiepTuc || dangNhap) return; // hộp nhắc hoặc khung nhập đang mở: xử lý xong khung đó trước
+    _clTiepTuc = tiepTuc;
+    let tab = document.getElementById('tabNhiemVu');
+    if (tab && !tab.classList.contains('active')) tab.click(); // cho thấy hồ sơ đang nói tới, kể cả khung hỏi lý do nếu có
+    let ten = (canbHientai.tde && canbHientai.tde.tenn) || '';
+    let nutLuu = document.getElementById('nutLuuTam'), duocLuu = !!nutLuu && nutLuu.style.display !== 'none';
+    document.getElementById('clNoiDung').innerHTML = `Hồ sơ${ten ? ' của <b>' + pgvEscNV(ten) + '</b>' : ''} có thay đổi chưa lưu. Nếu bỏ thay đổi, phần vừa sửa sẽ mất.`;
+    document.getElementById('clNutLuu').style.display = duocLuu ? '' : 'none';
+    document.getElementById('hopChuaLuu').style.display = 'flex';
+    setTimeout(() => { if (duocLuu) document.getElementById('clNutLuu').focus(); }, 50);
+}
+
+function pgvClChon(chon) {
+    let tiepTuc = _clTiepTuc;
+    if (!tiepTuc) return;
+    _clTiepTuc = null;
+    document.getElementById('hopChuaLuu').style.display = 'none';
+    if (chon === 'bo') { _clMoc = null; pgvClVeNhan(); tiepTuc(); return; }
+    if (chon !== 'luu') return;
+    // Lưu lỗi hoặc thiếu lý do thì xulyLuuTam tự báo và không gọi lại, người dùng vẫn ở hồ sơ đang sửa
+    xulyLuuTam(true, function(kq) {
+        anTaiDl();
+        let ghiChu = String((kq && kq.tbao) || '').match(/ Riêng báo cáo đã nộp.*$/);
+        if (!ghiChu) { tiepTuc(); return; }
+        hienThongb('tcong', 'Đã ghi nhớ kết quả thành công!' + ghiChu[0]);
+        $('#hopThoaiTb').one('hidden.bs.modal', tiepTuc);
+    }, '✨ Đang ghi nhớ kết quả...');
+}
+
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && _clTiepTuc) pgvClChon('o'); });
+
+// Đóng tab, tải lại trang, đi tới địa chỉ khác: trình duyệt tự hiện hộp hỏi, không đặt được câu chữ riêng
+window.addEventListener('beforeunload', function(e) {
+    if (window.PGV_CHO_ROI || !pgvChuaLuu()) return;
+    e.preventDefault();
+    e.returnValue = '';
+});
 
 function kiemTraQuyenTruyCap() {
     var selectGv = document.getElementById("hopChonGv"); 
@@ -1199,7 +1291,40 @@ function apDungKhoaGiaoDien() {
     $('#nhapSngayNghi, #nhapLdoNghi').prop('readonly', true);
 }
   
-function xulyLuuTam(ath = false, xltc = null) {
+// Bảng nhiệm vụ đang hiện, đúng dạng gửi lên máy chủ
+function pgvThuBang() {
+    let dlbg = [];
+    $('#bangNviec tbody tr.dongNv').each(function() {
+        let ntt = $(this).find('.oStt').text() || "";
+        let ndc = $(this).find('.nhapNdung').val() || "";
+        let dMax = $(this).find('.nhapDiemMax').val() || "";
+        let tGiao = $(this).find('.nhapTgGiao').val() || "";
+        let lTdo = $(this).find('.nhapTdo').val() || "";
+        let tHt = $(this).find('.nhapTgHt').val() || "";
+        let nTH = $(this).find('.anNguoiTH').val() || "";
+        let gc = $(this).find('.anGhiChu').val() || "";
+        
+        let j_val = $(this).find('.oColJ').val() || "";
+        let k_val = $(this).find('.oColK').val() || "";
+        let l_val = $(this).find('.oColL').val() || "";
+        let m_val = $(this).find('.oColM').val() || "";
+        
+        let inpH = $(this).find('.chonKq');
+        let valChon = (inpH.val() || "").trim();
+        // Chuẩn hóa dấu (.) thành (,) khi lưu để Google Sheets (locale VN) hiểu đúng là số thập phân, tránh bị đổi thành ngày tháng
+        if (valChon.includes('.')) {
+            valChon = valChon.replace(/\./g, ',');
+        }
+        let cfgGoc = inpH.attr('data-config') || "";
+        let coCauHinh = cfgGoc && cfgGoc.trim() !== "" && (cfgGoc.includes('|') || cfgGoc.includes(';') || cfgGoc.includes('\n'));
+        let diemLuu = coCauHinh ? (valChon + "@@@" + cfgGoc) : valChon;
+        
+        dlbg.push([ntt, ndc, dMax, tGiao, lTdo, tHt, nTH, diemLuu, gc, j_val, k_val, l_val, m_val]);
+    });
+    return dlbg;
+}
+
+function xulyLuuTam(ath = false, xltc = null, chuCho = "") {
     if (_gsDangHoi) return; // đang chờ nhập lý do sửa mức điểm
     var isBGH = kiemTraLaBGH() || pgvTabCoQuyen('nv_ghi_ykien_ld', false);
     var isGS = kiemTraLaGS();
@@ -1241,36 +1366,10 @@ function xulyLuuTam(ath = false, xltc = null) {
 
     if (!window.PGV_IS_SELF && pgvDtThieuLyDo()) { pgvDtMoKhung(); return; } // điểm cộng/trừ đã đổi mà chưa có lý do
 
-    const ntl = document.getElementById("nutLuuTam"); if(ntl && !ath) ntl.disabled = true; if(!ath) hienTaiDl("✨ Đang ghi nhớ kết quả...");
+    const ntl = document.getElementById("nutLuuTam"); if(ntl && !ath) ntl.disabled = true; if(!ath || chuCho) hienTaiDl(chuCho || "✨ Đang ghi nhớ kết quả...");
     
-    let dlbg = [];
-    $('#bangNviec tbody tr.dongNv').each(function() {
-        let ntt = $(this).find('.oStt').text() || "";
-        let ndc = $(this).find('.nhapNdung').val() || "";
-        let dMax = $(this).find('.nhapDiemMax').val() || "";
-        let tGiao = $(this).find('.nhapTgGiao').val() || "";
-        let lTdo = $(this).find('.nhapTdo').val() || "";
-        let tHt = $(this).find('.nhapTgHt').val() || "";
-        let nTH = $(this).find('.anNguoiTH').val() || "";
-        let gc = $(this).find('.anGhiChu').val() || "";
-        
-        let j_val = $(this).find('.oColJ').val() || "";
-        let k_val = $(this).find('.oColK').val() || "";
-        let l_val = $(this).find('.oColL').val() || "";
-        let m_val = $(this).find('.oColM').val() || "";
-        
-        let inpH = $(this).find('.chonKq');
-        let valChon = (inpH.val() || "").trim();
-        // Chuẩn hóa dấu (.) thành (,) khi lưu để Google Sheets (locale VN) hiểu đúng là số thập phân, tránh bị đổi thành ngày tháng
-        if (valChon.includes('.')) {
-            valChon = valChon.replace(/\./g, ',');
-        }
-        let cfgGoc = inpH.attr('data-config') || "";
-        let coCauHinh = cfgGoc && cfgGoc.trim() !== "" && (cfgGoc.includes('|') || cfgGoc.includes(';') || cfgGoc.includes('\n'));
-        let diemLuu = coCauHinh ? (valChon + "@@@" + cfgGoc) : valChon;
-        
-        dlbg.push([ntt, ndc, dMax, tGiao, lTdo, tHt, nTH, diemLuu, gc, j_val, k_val, l_val, m_val]);
-    });
+    let dlbg = pgvThuBang();
+    const chuGui = pgvClChup();
 
     let qth = $('#chuKqHthi'); let chukq = qth.is('input, select, textarea') ? qth.val() : qth.text(); chukq = chukq ? chukq.trim() : "";
     
@@ -1278,7 +1377,7 @@ function xulyLuuTam(ath = false, xltc = null) {
 
     khachApi.luuTam(ht, function(kq) {
         if(!ath) anTaiDl(); if(ntl && !ath) ntl.disabled = false; if(typeof mokBcao === 'function') mokBcao();
-        if (kq && kq.ttai === 'tcong') { dataiYkien = false; duLieuYkienHienTaiD4 = []; /* hai tab ý kiến tải mới khi mở */ if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; cacheCanb[maTrangDich].bang = dlbg; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; pgvGsDaLuu(); } if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!" + (String(kq.tbao || '').match(/ Riêng báo cáo đã nộp.*$/) || [''])[0]); } if(xltc) xltc(); }
+        if (kq && kq.ttai === 'tcong') { dataiYkien = false; duLieuYkienHienTaiD4 = []; /* hai tab ý kiến tải mới khi mở */ if (typeof cacheCanb !== 'undefined' && cacheCanb[maTrangDich] && cacheCanb[maTrangDich].tde) { cacheCanb[maTrangDich].tde.kienn = ht.kienn; cacheCanb[maTrangDich].tde.dthuong = ht.dthuong; cacheCanb[maTrangDich].bang = dlbg; } if (typeof canbHientai !== 'undefined' && canbHientai && canbHientai.canb && canbHientai.canb.ttrg === maTrangDich) { if (canbHientai.tde) canbHientai.tde.dthuong = ht.dthuong; pgvGsDaLuu(); } pgvClDaLuu(maTrangDich, chuGui); if (!ath) { if (typeof hienThongb === 'function') hienThongb('tcong', "Đã ghi nhớ kết quả thành công!" + (String(kq.tbao || '').match(/ Riêng báo cáo đã nộp.*$/) || [''])[0]); } if(xltc) xltc(kq); }
         else { if (ath) moKhoaSauLoiNop(); let ltc = kq ? kq.tbao : "Lỗi"; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi lưu: " + ltc); }
     }, function(loi) { if(!ath) anTaiDl(); else moKhoaSauLoiNop(); if(ntl && !ath) ntl.disabled = false; if (typeof hienThongb === 'function') hienThongb('loi', "Lỗi Server: " + loi.message); });
 }
@@ -3923,6 +4022,7 @@ function veDinhKemBcao() {
     const vung = document.getElementById('vungDinhkBcao');
     if (!vung) return;
     vung.innerHTML = '';
+    pgvClHenVe(); // thêm, bớt tệp không phát sinh sự kiện nhập
     if (!window.tepdinhkBcao || window.tepdinhkBcao.length === 0) return;
     
     window.tepdinhkBcao.forEach((t, i) => {
@@ -4141,6 +4241,23 @@ $(document).ready(function() {
             return; 
         }
 
+        // Còn thay đổi chưa lưu thì trả ô chọn về hồ sơ đang mở rồi hỏi
+        if (pgvChuaLuu()) {
+            traTenDangMo();
+            pgvTruocKhiRoi(() => chuyenHoSo(val, text, boQuaLoading));
+        } else chuyenHoSo(val, text, boQuaLoading);
+    }
+
+    function traTenDangMo() {
+        const opt = Array.from(originalSelect.options).find(o => o.value === originalSelect.value);
+        input.value = (opt && opt.value !== "") ? opt.textContent : "";
+        dropdown.style.display = "none";
+        dangChonTuDanhSach = true;
+        input.blur();
+        dangChonTuDanhSach = false;
+    }
+
+    function chuyenHoSo(val, text, boQuaLoading) {
         originalSelect.value = val;
         input.value = val === "" ? "" : text;
         dropdown.style.display = "none";
@@ -4209,6 +4326,9 @@ $(document).ready(function() {
 
         if (matchedOpt) {
             selectOption(matchedOpt.value, matchedOpt.textContent);
+        } else if (pgvChuaLuu()) { // gõ sai tên khi còn thay đổi chưa lưu: giữ nguyên hồ sơ đang mở
+            traTenDangMo();
+            hienThongb('cbh', "⚠️ Thông tin nhân sự vừa nhập không tồn tại. Hệ thống giữ nguyên hồ sơ đang mở.");
         } else {
             input.value = "";
             selectOption("", "-- Lựa chọn giáo viên --", true);
