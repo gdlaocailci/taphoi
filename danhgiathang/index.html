@@ -1541,43 +1541,17 @@ function taiDsTrang() {
         tb.html(chuoi_html); 
     }
     
-    function veBangYkien() { 
-        if (!Array.isArray(dlYkienGoc)) dlYkienGoc = [];
-        const nchon = $('#locNamYkien').val(), tb = $('#bangYkien tbody').empty(); 
-        if (!nchon) return; 
-
-        let bc = {}; 
-        dlYkienGoc.forEach(r => { 
-            if (String(r.nam) !== nchon || !r.tenn) return; 
-            if (!bc[r.tenn]) bc[r.tenn] = { tenn: r.tenn, thangs: {} }; 
-            let mt = parseInt(String(r.thang).match(/(\d{1,2})/)?.[0]); 
-            if (mt) bc[r.tenn].thangs[mt] = r.ndung; 
-        }); 
-        let stth = 1; 
-        const tho = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]; 
-        for (const k in bc) { 
-            const gr = bc[k]; 
-            
-            // [Nâng cấp] Lấy ID từ bộ từ điển toàn cục (khắc phục độ trễ thẻ select)
-            let keyTimKiem = gr.tenn.trim().toLowerCase();
-            let maId = (window.PGV_MAP_TEN_ID && window.PGV_MAP_TEN_ID[keyTimKiem]) ? window.PGV_MAP_TEN_ID[keyTimKiem] : "Chưa xác định";
-            
-            let dr = `<tr>
-                <td class="text-center align-middle">${stth++}</td>
-                <td class="ps-3 align-middle">
-                    <div class="fw-bold text-primary text-uppercase" style="font-size: 13px;">${window.pgvEsc(gr.tenn)}</div>
-                    <div class="text-secondary mt-1" style="font-size: 11px; font-style: italic;">
-                        <i class="bi bi-person-vcard me-1"></i>ID: ${window.pgvEsc(maId)}
-                    </div>
-                </td>`; 
-            tho.forEach(m => { 
-                let v = gr.thangs[m], chuh = '-'; 
-                if (v && String(v).trim() !== "") chuh = `<div class="voBocYk"><div class="ndYk">${window.pgvEsc(v)}</div></div>`; 
-                dr += `<td class="p-2 align-middle">${chuh}</td>`; 
-            }); 
-            tb.append(dr + '</tr>'); 
-        } 
-    }
+    // Tách ý kiến thành ba phần: của bản thân, bản thân phản hồi lại giám sát, của lãnh đạo và giám sát.
+    // Máy chủ v9 đã tách sẵn theo mã người ghi; máy chủ cũ thì tách theo ký tự phân cách ẩn \u200B
+    window.pgvTachYkien = function(r, chu) {
+        if (r && r.giamSat !== undefined) return { banThan: r.banThan || "", phanHoi: r.phanHoi || "", giamSat: r.giamSat || "" };
+        let p = String(chu || "").split("\u200B");
+        return { banThan: p[0].trim(), phanHoi: "", giamSat: p.slice(1).join("\n").trim() };
+    };
+    // Tách chữ thành từng dòng, bỏ dòng trống và dấu gạch đầu dòng người viết đã gõ
+    window.pgvDongYkien = function(chu) {
+        return String(chu || "").split(/\r?\n|\s+•\s*/).map(d => d.trim().replace(/^[-*•+–—]\s*/, '').replace(/^(\[[^\[\]]+\]:)\s*[-*•+–—]\s*/, '$1 ').trim()).filter(Boolean);
+    };
 
     function veBangNghi() { 
         if (!Array.isArray(dlNghiGoc)) dlNghiGoc = [];
@@ -1787,7 +1761,7 @@ function taiTepDangXem() {
               <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2 pb-1 border-bottom">
                   <div>
                       <h4 class="text-danger fw-bold text-uppercase m-0" style="font-size: 16px; letter-spacing: 0.5px;">
-                          <i class="bi bi-chat-square-quote-fill me-1"></i> Tổng hợp ý kiến tham mưu, đánh giá của Lãnh đạo và ban giám sát
+                          <i class="bi bi-chat-square-quote-fill me-1"></i> Tổng hợp ý kiến của bản thân và ý kiến của lãnh đạo, ban giám sát
                       </h4>
                       <small class="text-muted" id="chuThichCheDoYkien">
                           <i class="bi bi-info-circle me-1"></i>Đang xem: <b>Thời gian thực</b> (Dữ liệu tháng hiện tại)
@@ -1824,17 +1798,18 @@ function taiTepDangXem() {
 
               <!-- BẢNG HIỂN THỊ DỮ LIỆU -->
               <div class="table-responsive bg-white rounded shadow-sm border p-0 pgv-vua-man-hinh" style="max-height: calc(100vh - 120px); overflow-y: auto;">
-                <table class="table table-hover table-bordered mb-0" id="bangYkienGiamSat">
+                <table class="table table-hover table-bordered mb-0" id="bangYkienGiamSat" style="min-width: 720px;">
                     <thead class="table-light">
                         <tr>
                             <th class="text-center align-middle" style="width: 5%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">STT</th>
-                            <th class="text-center align-middle" style="width: 20%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Họ và tên</th>
-                            <th class="text-center align-middle" style="width: 15%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Kết quả tự đánh giá</th>
-                            <th class="text-center align-middle" style="width: 60%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Nội dung ý kiến đánh giá</th>
+                            <th class="text-center align-middle" style="width: 18%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Họ và tên</th>
+                            <th class="text-center align-middle" style="width: 13%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Kết quả tự đánh giá</th>
+                            <th class="text-center align-middle" style="width: 32%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Ý kiến của bản thân</th>
+                            <th class="text-center align-middle" style="width: 32%; background-color: #0d6efd !important; color: white !important; position: sticky; top: 0; z-index: 10; border: none;">Ý kiến của lãnh đạo, giám sát</th>
                         </tr>
                     </thead>
                       <tbody>
-                          <tr><td colspan="4" class="text-center text-muted py-4 fst-italic">Vui lòng đợi, đang tải dữ liệu...</td></tr>
+                          <tr><td colspan="5" class="text-center text-muted py-4 fst-italic">Vui lòng đợi, đang tải dữ liệu...</td></tr>
                       </tbody>
                   </table>
               </div>
@@ -1996,6 +1971,22 @@ function taiTepDangXem() {
       return { rank: rank, diem: diem };
   }
 
+  // Đổi email/tên viết tắt của người ghi sang Mã ID (chỉ có dữ liệu khi tài khoản dòng 1-4 đăng nhập)
+  function doiNhanYkien(chu) {
+      return String(chu || "").replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
+          let key = String(p1 || "").trim().toLowerCase();
+          return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
+      });
+  }
+
+  // Một nhóm ý kiến thành danh sách gạch đầu dòng, không có chữ thì trả về rỗng
+  function veDongYkien(chu) {
+      let cacDong = window.pgvDongYkien(doiNhanYkien(chu));
+      if (cacDong.length === 0) return "";
+      return '<ul style="margin: 0; padding-left: 1.2rem; list-style-type: square; color: #212529; line-height: 1.6;">'
+          + cacDong.map(d => `<li style="margin-bottom: 6px; overflow-wrap: anywhere; white-space: normal;">${window.pgvEsc(d)}</li>`).join('') + '</ul>';
+  }
+
   // KẾT XUẤT NỘI DUNG RA BẢNG HIỂN THỊ (SẮP XẾP TỪ CAO XUỐNG THẤP THEO MỨC XẾP LOẠI VÀ ĐIỂM SỐ)
   function veBangYkienGiamSat(duLieu) {
       let tbody = document.querySelector("#bangYkienGiamSat tbody");
@@ -2004,7 +1995,7 @@ function taiTepDangXem() {
       
       if (!duLieu || !Array.isArray(duLieu) || duLieu.length === 0) {
           duLieuYkienHienHanh = [];
-          tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-5 fst-italic">Không tìm thấy ý kiến giám sát nào trong khoảng thời gian này.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-5 fst-italic">Không tìm thấy ý kiến nào trong khoảng thời gian này.</td></tr>';
           return;
       }
 
@@ -2031,24 +2022,10 @@ function taiTepDangXem() {
       let stt = 1;
       
       duLieuSapXep.forEach(item => {
-          let rawYkien = String(item.ykien || "").trim();
-          let arrYkien = rawYkien.split(/\r?\n/);
-          
-          let formattedYkien = '<ul style="margin: 0; padding-left: 1.2rem; list-style-type: square; color: #212529; line-height: 1.6;">';
-          
-          arrYkien.forEach(dong => {
-              let strDong = dong.trim();
-              if (strDong !== "") {
-                  strDong = window.pgvEsc(strDong.replace(/^[-*•+]\s*/, ''));
-                  // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID (chỉ có dữ liệu khi tài khoản dòng 1-4 đăng nhập)
-                  strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
-                      let key = String(p1 || "").trim().toLowerCase();
-                      return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
-                  });
-                  formattedYkien += `<li style="margin-bottom: 6px; word-wrap: break-word; white-space: normal;">${strDong}</li>`;
-              }
-          });
-          formattedYkien += '</ul>';
+          let yk = window.pgvTachYkien(item, item.ykien);
+          let phanHoi = veDongYkien(yk.phanHoi);
+          let oBanThan = (veDongYkien(yk.banThan) + (phanHoi ? `<div class="fw-bold text-primary mt-1">Phản hồi ý kiến giám sát:</div>${phanHoi}` : '')) || '<i class="text-muted">Chưa có ý kiến</i>';
+          let oGiamSat = veDongYkien(yk.giamSat) || '<i class="text-muted">Chưa có ý kiến</i>';
 
           // Ánh xạ đối chiếu Mã ID của Cán bộ (chống nhầm lẫn giữa Tên và ID)
           let maIdChuan = item.maId || "";
@@ -2076,8 +2053,13 @@ function taiTepDangXem() {
                       <div class="fw-bold text-danger" style="font-size: 14.5px;">${window.pgvEsc(diemHienThi)}</div>
                   </td>
                   <td class="align-middle p-3">
+                      <div style="background-color: #f8f9fa; border-left: 4px solid #0d6efd; padding: 12px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                          ${oBanThan}
+                      </div>
+                  </td>
+                  <td class="align-middle p-3">
                       <div style="background-color: #f8f9fa; border-left: 4px solid #dc3545; padding: 12px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                          ${formattedYkien}
+                          ${oGiamSat}
                       </div>
                   </td>
               </tr>
@@ -2134,34 +2116,9 @@ function taiTepDangXem() {
               }
           }
 
-          let rawYkien = String(item.ykien || "").trim();
-          // Chuẩn hóa ngắt dòng: tách các ý kiến ghép nếu có
-          rawYkien = rawYkien.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-          rawYkien = rawYkien.replace(/\s+-\s*\[/g, '\n['); // Tách ý kiến có mã định danh [Ten]:
-          rawYkien = rawYkien.replace(/\s+•\s*/g, '\n');    // Tách các ký tự bullet tròn
-
-          let arrYkien = rawYkien.split('\n');
-          let dsDongYkien = [];
-          
-          arrYkien.forEach(dong => {
-              let strDong = dong.trim();
-              if (strDong !== "") {
-                  // Xóa ký tự gạch hoặc bullet cũ ở đầu dòng nếu có
-                  strDong = strDong.replace(/^[-*•+–—]\s*/, '');
-                  // Ánh xạ đối chiếu Email/Tên viết tắt sang Mã ID (chỉ có dữ liệu khi tài khoản dòng 1-4 đăng nhập)
-                  strDong = strDong.replace(/\[([^\[\]]+)\]:/g, function(match, p1) {
-                      let key = String(p1 || "").trim().toLowerCase();
-                      return (window.PGV_MAP_EMAIL_ID && window.PGV_MAP_EMAIL_ID[key]) ? `[${window.PGV_MAP_EMAIL_ID[key]}]:` : match;
-                  });
-                  strDong = strDong.replace(/:\s*[-*•+–—]\s*/, ': ');
-                  strDong = strDong.trim();
-                  if (strDong !== "") {
-                      dsDongYkien.push("- " + strDong);
-                  }
-              }
-          });
-
-          let ndYkienXuat = dsDongYkien.join('\n');
+          let yk = window.pgvTachYkien(item, item.ykien);
+          let gachDong = chu => window.pgvDongYkien(doiNhanYkien(chu)).map(d => "- " + d).join('\n');
+          let phanHoi = gachDong(yk.phanHoi);
 
           dsHang.push({
               stt: stt++,
@@ -2169,7 +2126,8 @@ function taiTepDangXem() {
               maId: maIdChuan || "Chưa xác định",
               thang: String(item.thang || "").trim() || "Chưa rõ tháng",
               diemTuCham: String(item.diemTuCham || "").trim() || "Chưa đánh giá",
-              ykien: ndYkienXuat
+              banThan: [gachDong(yk.banThan), phanHoi ? "Phản hồi ý kiến giám sát:\n" + phanHoi : ""].filter(Boolean).join('\n'),
+              giamSat: gachDong(yk.giamSat)
           });
       });
 
@@ -2264,15 +2222,16 @@ function taiTepDangXem() {
           '   <Column ss:Width="90"/>\r\n' +
           '   <Column ss:Width="85"/>\r\n' +
           '   <Column ss:Width="160"/>\r\n' +
-          '   <Column ss:Width="420"/>\r\n' +
+          '   <Column ss:Width="300"/>\r\n' +
+          '   <Column ss:Width="300"/>\r\n' +
           '   <Row ss:Height="30">\r\n' +
-          '    <Cell ss:MergeAcross="5" ss:StyleID="Title"><Data ss:Type="String">TỔNG HỢP Ý KIẾN THAM MƯU, ĐÁNH GIÁ CỦA LÃNH ĐẠO VÀ BAN GIÁM SÁT</Data></Cell>\r\n' +
+          '    <Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">TỔNG HỢP Ý KIẾN CỦA BẢN THÂN VÀ Ý KIẾN CỦA LÃNH ĐẠO, BAN GIÁM SÁT</Data></Cell>\r\n' +
           '   </Row>\r\n' +
           '   <Row ss:Height="20">\r\n' +
-          '    <Cell ss:MergeAcross="5" ss:StyleID="SubTitle"><Data ss:Type="String">Thời gian: ' + escapeXmlText(chuThichThoiGian) + '</Data></Cell>\r\n' +
+          '    <Cell ss:MergeAcross="6" ss:StyleID="SubTitle"><Data ss:Type="String">Thời gian: ' + escapeXmlText(chuThichThoiGian) + '</Data></Cell>\r\n' +
           '   </Row>\r\n' +
           '   <Row ss:Height="20">\r\n' +
-          '    <Cell ss:MergeAcross="5" ss:StyleID="SubTitle"><Data ss:Type="String">Ngày xuất: ' + escapeXmlText(thoiGianXuat) + '</Data></Cell>\r\n' +
+          '    <Cell ss:MergeAcross="6" ss:StyleID="SubTitle"><Data ss:Type="String">Ngày xuất: ' + escapeXmlText(thoiGianXuat) + '</Data></Cell>\r\n' +
           '   </Row>\r\n' +
           '   <Row ss:Height="8"></Row>\r\n' +
           '   <Row ss:Height="26">\r\n' +
@@ -2281,7 +2240,8 @@ function taiTepDangXem() {
           '    <Cell ss:StyleID="Header"><Data ss:Type="String">Mã ID</Data></Cell>\r\n' +
           '    <Cell ss:StyleID="Header"><Data ss:Type="String">Thời gian</Data></Cell>\r\n' +
           '    <Cell ss:StyleID="Header"><Data ss:Type="String">Kết quả tự đánh giá</Data></Cell>\r\n' +
-          '    <Cell ss:StyleID="Header"><Data ss:Type="String">Nội dung ý kiến đánh giá</Data></Cell>\r\n' +
+          '    <Cell ss:StyleID="Header"><Data ss:Type="String">Ý kiến của bản thân</Data></Cell>\r\n' +
+          '    <Cell ss:StyleID="Header"><Data ss:Type="String">Ý kiến của lãnh đạo, giám sát</Data></Cell>\r\n' +
           '   </Row>\r\n';
 
       dsHang.forEach(r => {
@@ -2291,7 +2251,8 @@ function taiTepDangXem() {
               '    <Cell ss:StyleID="CellCenter"><Data ss:Type="String">' + escapeXmlText(r.maId) + '</Data></Cell>\r\n' +
               '    <Cell ss:StyleID="CellCenter"><Data ss:Type="String">' + escapeXmlText(r.thang) + '</Data></Cell>\r\n' +
               '    <Cell ss:StyleID="CellScore"><Data ss:Type="String">' + escapeXmlText(r.diemTuCham) + '</Data></Cell>\r\n' +
-              '    <Cell ss:StyleID="CellBorder"><Data ss:Type="String">' + escapeXmlText(r.ykien) + '</Data></Cell>\r\n' +
+              '    <Cell ss:StyleID="CellBorder"><Data ss:Type="String">' + escapeXmlText(r.banThan) + '</Data></Cell>\r\n' +
+              '    <Cell ss:StyleID="CellBorder"><Data ss:Type="String">' + escapeXmlText(r.giamSat) + '</Data></Cell>\r\n' +
               '   </Row>\r\n';
       });
 

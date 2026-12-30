@@ -5,12 +5,19 @@
       width: 100%; 
       height: 100%; 
   }
-  .ndYk { 
+  /* Mỗi nhóm ý kiến rút gọn 2 dòng riêng, để nhóm giám sát không bị nhóm bản thân che mất */
+  .nhomYk { 
       display: -webkit-box; 
       -webkit-line-clamp: 2; 
       -webkit-box-orient: vertical; 
       overflow: hidden; 
       text-overflow: ellipsis; 
+  }
+  #bangYkien .ndYk { display: block; } /* .ndYk dùng chung với tab Nghỉ, tab Báo cáo */
+  .nhanYk { display: block; }
+  .nhomYk + .nhanYk { margin-top: 4px; }
+  .voBocYk:hover .nhomYk { display: block; }
+  .ndYk { 
       font-size: 0.85rem; 
       color: #333; 
       cursor: help; 
@@ -34,7 +41,6 @@
       white-space: pre-wrap !important; /* Giữ nguyên các dòng xuống hàng của người viết */
       word-wrap: break-word !important;
       word-break: break-word !important;
-      -webkit-line-clamp: unset; 
       text-align: left; 
   }
   /* Kiểu dáng thanh cuộn thanh lịch */
@@ -214,44 +220,16 @@
 </div>
 
 <script>
-// Hàm xử lý tải TẤT CẢ ý kiến của mọi người, loại bỏ ID để ẩn danh và tạo (-) đầu dòng
 if (typeof window.pgvEsc !== 'function') {
     window.pgvEsc = function(v) { if (v === null || v === undefined) return ""; return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); };
 }
-function xuLyTatCaYkien(toanBoYkien) {
-    if (!toanBoYkien) return "";
-    let chu = String(toanBoYkien);
 
-    // 1. Chuyển đổi ký tự phân cách ẩn \u200B thành xuống dòng để lấy đầy đủ ý kiến của mọi người
-    chu = chu.replace(/\u200B/g, "\n");
-
-    // 2. Cắt bỏ định dạng ngoặc nhọn cũ {...} nếu có
-    chu = chu.replace(/\{[\s\S]+?\}$/, "");
-
-    // 3. Tách từng dòng ý kiến
-    let cacDong = chu.split(/\r?\n/);
-    let cacDongHopLe = [];
-
-    cacDong.forEach(dong => {
-        let d = dong.trim();
-        if (!d) return;
-
-        // Loại bỏ tag định danh/ID của người đánh giá ở đầu dòng (ví dụ: [ID]:, [Tên/ID]:, [ID], - [ID]:)
-        d = d.replace(/^[-*•+]?\s*\[[^\]]+\]:?\s*/, "").trim();
-
-        // Loại bỏ dấu gạch đầu dòng cũ nếu người viết đã gõ sẵn
-        d = d.replace(/^[-*•+]\s*/, "").trim();
-
-        if (d !== "") {
-            cacDongHopLe.push("- " + d);
-        }
-    });
-
-    return cacDongHopLe.join("\n");
+// Một nhóm ý kiến trong ô tháng: nhãn nhóm và từng dòng nội dung. Bỏ mã người ghi để ẩn danh
+function veNhomYkien(nhan, lop, chu) {
+    let cacDong = window.pgvDongYkien(String(chu || "").replace(/^\s*[-*•+]?\s*\[[^\[\]]+\]\s*:\s*/gm, ""));
+    if (cacDong.length === 0) return "";
+    return `<b class="nhanYk ${lop}">${nhan}:</b><div class="nhomYk">${cacDong.map(d => "- " + window.pgvEsc(d)).join("\n")}</div>`;
 }
-
-// Giữ lại alias locYkienChinhChu trỏ đến xuLyTatCaYkien để đảm bảo tính tương thích
-var locYkienChinhChu = xuLyTatCaYkien;
 
 function veBangYkien() { 
     if (!Array.isArray(dlYkienGoc)) dlYkienGoc = [];
@@ -263,7 +241,7 @@ function veBangYkien() {
         if (String(r.nam) !== nchon || !r.tenn) return; 
         if (!bc[r.tenn]) bc[r.tenn] = { tenn: r.tenn, thangs: {} }; 
         let mt = parseInt(String(r.thang).match(/(\d{1,2})/)?.[0]); 
-        if (mt) bc[r.tenn].thangs[mt] = r.ndung; 
+        if (mt) bc[r.tenn].thangs[mt] = window.pgvTachYkien(r, r.ndung); 
     }); 
     let stth = 1; 
     const tho = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]; 
@@ -283,9 +261,9 @@ function veBangYkien() {
             </td>`; 
         tho.forEach(m => { 
             let v = gr.thangs[m], chuh = '-'; 
-            let yk = xuLyTatCaYkien(v);
+            let yk = v ? veNhomYkien("Bản thân", "text-primary", v.banThan) + veNhomYkien("Giám sát", "text-danger", v.giamSat) + veNhomYkien("Bản thân phản hồi", "text-primary", v.phanHoi) : "";
             if (yk !== "") { 
-                chuh = `<div class="voBocYk"><div class="ndYk">${window.pgvEsc(yk)}</div></div>`; 
+                chuh = `<div class="voBocYk"><div class="ndYk">${yk}</div></div>`; 
             } 
             dr += `<td class="p-2 align-middle">${chuh}</td>`; 
         }); 
