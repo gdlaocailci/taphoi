@@ -35,6 +35,7 @@ function chuyenTab(tab) {
   if (tab === 'tabQuyen') { $('tkFilters').innerHTML = ''; moQuyen(); return; }
   if (tab === 'tabDe') { $('tkFilters').innerHTML = ''; moDe(); return; } // dùng lại danh sách vừa tải (≤60 giây)
   if (tab === 'tabBaiKT') { $('tkFilters').innerHTML = ''; moBaiKT(); return; }
+  if (tab === 'tabThiDua') { $('tkFilters').innerHTML = ''; moThiDua(); return; }
   if (tab === 'tabLopHS') { $('tkFilters').innerHTML = ''; moLopHS(); return; }
   moThongKe();
 }
@@ -45,12 +46,14 @@ $('btnTaiLai').onclick = () => {
   else if (t === 'tabQuyen') moQuyen(true);
   else if (t === 'tabDe') moDe(true);
   else if (t === 'tabBaiKT') moBaiKT(true);
+  else if (t === 'tabThiDua') moThiDua(true);
   else if (t === 'tabLopHS') moLopHS(true);
   else moThongKe(true);
 };
 $('namHoc').addEventListener('change', () => {
   if (TK.tab === 'tabDe') moDe(true);
   else if (TK.tab === 'tabBaiKT') moBaiKT(true);
+  else if (TK.tab === 'tabThiDua') moThiDua();
   else if (TK.tab === 'tabLopHS') moLopHS();
   else if (!['tabKhaoSat', 'tabQuyen', 'tabLopHS'].includes(TK.tab)) moThongKe();
 });
