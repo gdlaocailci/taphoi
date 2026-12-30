@@ -1,0 +1,314 @@
+/* =====================================================================
+ * THI ĐUA HẰNG NGÀY (máy chủ: ThiDua.gs, trang tính ThiDua)
+ * - 4 tiêu chí, mỗi tiêu chí 0, 1, 2 sao (điền sẵn 1 sao), tối đa 8 sao một lần chấm. Nghỉ có phép không tính.
+ * - Lần chấm đạt từ 6 sao được cắm một cờ. Chấm hằng ngày hoặc mỗi tuần một lần.
+ * - Mức tuần = % sao của những lần chấm trong tuần; tháng = trung bình các tuần đã xong; năm = trung bình các tháng.
+ * - Bậc: Mầm, Chồi, Hoa, Quả ngọt. Tuần đầu giảm giữ bậc, hai tuần liền giảm hạ một bậc, đạt lại mức cũ trả bậc ngay.
+ * - Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không đổi sao và không hạ bậc.
+ * - Luôn so em với chính em ở kỳ trước, không xếp hạng. Chỉ người được nhập điểm và quản trị xem, chấm.
+ * Phiếu một lần chấm: { họ tên: '2112' (sao từng tiêu chí) hoặc 'N' (nghỉ có phép) }. Em không có trong phiếu: chưa chấm.
+ * ===================================================================== */
+const TD = { hs: [], tuan: [], ks: {}, homNay: '', nam: '', lop: '', ai: null, luot: 0, kho: {}, xem: 'tuan', vt: { tuan: 0, thang: 0 }, ngay: 0, loc: '', chieu: false,
+  doi: 0, goc: '', dangLuu: false, loi: '' };
+const TD_THU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
+const TD_TC = [['Nề nếp', 'Nề nếp'], ['Học tập', 'Học tập trên lớp'], ['Tự học', 'Tự học và chuẩn bị bài'], ['Hợp tác', 'Hợp tác, giúp bạn']];
+const TD_CO = 6; // số sao để được cắm cờ
+const TD_BAC = [[0, '🌱', 'Mầm'], [40, '🌿', 'Chồi'], [60, '🌸', 'Hoa'], [80, '🍎', 'Quả ngọt']];
+const TD_LOAI = [['len', 'green', '▲', 'Tiến bộ'], ['giu', '', '＝', 'Giữ vững'], ['xuong', 'amber', '▼', 'Cần cố gắng']];
+const tdTB = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const tdNgay = (t, i) => congNgay(t.dau, i);
+const tdDM = iso => iso.slice(8) + '/' + iso.slice(5, 7);
+const tdDau = n => (n > 0 ? '+' : '') + n;
+const tdAi = () => AUTH.bat ? AUTH.email + '|' + AUTH.vaiTro : 'mo';
+const tdDuoc = () => AUTH.bat && !!AUTH.vaiTro && AUTH.exp - Date.now() > 30000;
+
+/* ---------- Tính mức ---------- */
+const tdPhieu = t => (t.kieu === 'tuan' ? [t.t] : t.d).filter(Boolean);
+const tdSao = (p, h) => !p[h] || p[h] === 'N' ? null : [...p[h]].reduce((a, b) => a + +b, 0);
+const tdSaoKy = (ds, h) => ds.flatMap(tdPhieu).map(p => tdSao(p, h)).filter(v => v !== null);
+const tdMucTuan = (t, h) => { const v = tdTB(tdSaoKy([t], h)); return v === null ? null : Math.round(v / 8 * 100); };
+const tdBacCua = m => TD_BAC.reduce((b, x, i) => m >= x[0] ? i : b, 0);
+const tdXong = t => tdNgay(t, 4) < TD.homNay || (t.kieu === 'tuan' ? !!t.t : !!t.d[4]);
+const tdThang = () => [...new Set(TD.tuan.map(t => t.thang))];
+const tdTuanCua = th => TD.tuan.filter(t => t.thang === th && tdPhieu(t).length);
+function tdMucThang(th, h) {
+  const ds = tdTuanCua(th), xong = ds.filter(tdXong);
+  const v = tdTB((xong.length ? xong : ds).map(t => tdMucTuan(t, h)).filter(x => x !== null));
+  return v === null ? null : Math.round(v);
+}
+/** Giá trị gần nhất trước vị trí i (bỏ qua tuần nghỉ, tháng nghỉ không chấm). */
+const tdTruoc = (ds, i, muc) => { for (let j = i - 1; j >= 0; j--) { const v = muc(ds[j]); if (v !== null) return v; } return null; };
+/** Bậc sau tuần thứ i; tuần chưa xong không làm giảm bậc. canh: 0 không, 1 mới giảm, 2 giảm hai tuần liền. */
+function tdBacTuan(i, h) {
+  let bac = null, canh = 0, p1 = null, p2 = null;
+  for (const t of TD.tuan.slice(0, i + 1)) {
+    const m = tdMucTuan(t, h); if (m === null) continue;
+    const goc = tdBacCua(m);
+    if (!tdXong(t)) { if (bac === null || goc > bac) bac = goc; continue; }
+    canh = p1 === null ? 0 : p2 !== null && m < p1 && p1 < p2 && p2 - m >= 10 ? 2 : p1 - m >= 10 ? 1 : 0;
+    if (bac === null || goc >= bac) bac = goc; else if (canh === 2) bac--;
+    p2 = p1; p1 = m;
+  }
+  return { bac, canh };
+}
+/** Mức, mức kỳ trước, số sao, số cờ, bậc của em h ở kỳ đang xem. */
+function tdKy(h) {
+  let muc, truoc, ds, nguong = 5, bac, canh = 0;
+  const th = tdThang();
+  if (TD.xem === 'tuan') {
+    const i = TD.vt.tuan;
+    ds = [TD.tuan[i]]; muc = tdMucTuan(ds[0], h); truoc = tdTruoc(TD.tuan, i, t => tdMucTuan(t, h)); nguong = 10;
+    ({ bac, canh } = tdBacTuan(i, h));
+  } else if (TD.xem === 'thang') {
+    const i = TD.vt.thang;
+    ds = tdTuanCua(th[i]); muc = tdMucThang(th[i], h); truoc = tdTruoc(th, i, x => tdMucThang(x, h));
+  } else {
+    const m = th.map(x => tdMucThang(x, h)).filter(x => x !== null);
+    ds = TD.tuan; muc = m.length ? Math.round(tdTB(m)) : null; truoc = m.length > 1 ? m[0] : null;
+  }
+  if (TD.xem !== 'tuan') bac = muc === null ? null : tdBacCua(muc);
+  const sao = tdSaoKy(ds, h), doi = muc === null || truoc === null ? null : muc - truoc;
+  return { muc, truoc, doi, bac, canh, sao: sao.reduce((a, b) => a + b, 0), co: sao.filter(v => v >= TD_CO).length,
+    loai: doi === null ? 'giu' : doi >= nguong ? 'len' : doi <= -nguong ? 'xuong' : 'giu' };
+}
+/** Các môn dưới 5 ở tháng khảo sát gần nhất tính đến kỳ đang xem, ví dụ "Toán 4". */
+function tdYeu(h) {
+  const den = TD.xem === 'tuan' ? TD.tuan[TD.vt.tuan].thang : TD.xem === 'thang' ? tdThang()[TD.vt.thang] : '';
+  const ds = state.dm.thang, i = den ? ds.indexOf(den) : ds.length - 1;
+  const t = ds.slice(0, i + 1).reverse().find(x => TD.ks[x]);
+  return t ? TD.ks[t][h] || '' : '';
+}
+
+/* ---------- Tải dữ liệu ---------- */
+/** Các tuần học từ thứ Hai đầu tiên tính từ 05/9 đến tuần này (hoặc hết tháng 5), ghép với phiếu đã lưu. */
+function tdLapTuan(nam, homNay, luu) {
+  const y = +String(nam).slice(0, 4), cuoi = `${y + 1}-05-31`, theo = Object.fromEntries(luu.map(x => [x.dau, x]));
+  let dau = `${y}-09-05`; while (new Date(dau + 'T00:00:00Z').getUTCDay() !== 1) dau = congNgay(dau, 1);
+  const kq = []; let kieu = 'ngay';
+  for (; dau <= homNay && dau <= cuoi; dau = congNgay(dau, 7)) {
+    const l = theo[dau]; if (l) kieu = l.kieu; // tuần chưa chấm theo kiểu của tuần gần nhất đã chấm
+    kq.push({ dau, ten: 'Tuần ' + tdDM(dau), thang: 'Tháng ' + congNgay(dau, 3).slice(5, 7), kieu, d: l ? l.d : [null, null, null, null, null], t: l ? l.t : null });
+  }
+  return kq;
+}
+async function moThiDua(lamMoi) {
+  if (!state.dm) return; // danh mục chưa về: bộ theo dõi cuối tệp sẽ gọi lại
+  const nam = $('namHoc').value, ai = tdAi();
+  if (!tdDuoc()) {
+    TD.ai = ai; TD.kho = {}; TD.hs = []; TD.tuan = []; TD.doi = 0; TD.luot++;
+    $('tkFilters').innerHTML = '';
+    const daDN = AUTH.email && AUTH.exp > Date.now();
+    $('tdKetQua').innerHTML = `<div class="empty">🔒 ${daDN ? 'Tài khoản ' + esc(AUTH.email) + ' chưa được cấp quyền. Chỉ người được nhập điểm và quản trị xem được thi đua của học sinh.' : 'Đăng nhập Google bằng email được nhập điểm để chấm và xem thi đua.'}
+      ${AUTH.clientId ? `<p><button class="btn primary" id="tdDN">${daDN ? 'Đổi tài khoản' : 'Đăng nhập'}</button></p>` : ''}</div>`;
+    if ($('tdDN')) $('tdDN').onclick = moDangNhap;
+    return;
+  }
+  if (TD.doi && TD.ai === ai && (lamMoi || TD.nam !== nam)) { $('namHoc').value = TD.nam; tdNhacLuu(); return; }
+  if (TD.ai !== ai) { TD.kho = {}; TD.doi = 0; }
+  TD.ai = ai; TD.nam = nam;
+  const dsLop = state.dm.lop.map(l => l.lop);
+  if (!dsLop.includes(TD.lop)) { let l = ''; try { l = localStorage.getItem('tdLop'); } catch (e) { /* bỏ qua */ } TD.lop = dsLop.includes(l) ? l : dsLop[0]; }
+  const khoa = nam + '|' + TD.lop, luot = ++TD.luot;
+  if (lamMoi) delete TD.kho[khoa];
+  let k = TD.kho[khoa];
+  if (!k) {
+    TD.hs = []; TD.tuan = []; TD.loi = ''; tdVe();
+    $('tdKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(8);
+    tai(true);
+    try {
+      const d = await api.post('layThiDua', { idToken: AUTH.token, namHoc: nam, lop: TD.lop });
+      k = { hs: d.hs, ks: d.ks, homNay: d.homNay, tuan: tdLapTuan(nam, d.homNay, d.tuan) };
+      TD.kho[khoa] = k;
+    } catch (e) {
+      if (luot === TD.luot) { $('tdKetQua').innerHTML = `<div class="empty">Không tải được thi đua: ${esc(e.message)}</div>`; xuLyLoiQuyen(e.message); }
+      return;
+    } finally { tai(false); }
+    if (luot !== TD.luot) return; // đã đổi lớp, năm học hoặc tài khoản trong lúc chờ
+  }
+  if (TD.tuan !== k.tuan) { Object.assign(TD, k); TD.vt = { tuan: TD.tuan.length - 1, thang: tdThang().length - 1 }; TD.loc = ''; TD.doi = 0; tdChonNgay(); }
+  if (TK.tab === 'tabThiDua') tdVe();
+}
+
+/* ---------- Vẽ ---------- */
+const tdNut = (nhom, ds, chon) => `<div class="td-doan" role="group">${ds.map(([v, t]) => `<button type="button" data-${nhom}="${v}" aria-pressed="${v === chon}">${t}</button>`).join('')}</div>`;
+const tdKyTruoc = () => TD.xem === 'nam' ? 'tháng đầu năm học' : TD.xem === 'thang' ? 'tháng trước' : 'tuần trước';
+const tdTenKy = () => { const t = TD.tuan[TD.vt.tuan]; return TD.xem === 'nam' ? 'Năm học ' + TD.nam : TD.xem === 'thang' ? tdThang()[TD.vt.thang] : `${tdDM(t.dau)} – ${tdDM(tdNgay(t, 4))}`; };
+const tdPhieuNay = () => { const t = TD.tuan[TD.vt.tuan]; return t.kieu === 'tuan' ? t.t : t.d[TD.ngay]; };
+function tdVe() {
+  const co = TD.tuan.length > 0 && TD.hs.length > 0, o = TD.xem, cuoi = (o === 'thang' ? tdThang() : TD.tuan).length - 1;
+  $('tkFilters').innerHTML = `<label class="field"><span>Lớp</span><select id="tdLop">${bktOpt(state.dm.lop.map(l => l.lop), TD.lop)}</select></label>`
+    + (!co ? '' : tdNut('xem', [['tuan', 'Tuần'], ['thang', 'Tháng'], ['nam', 'Năm học']], o)
+    + (o === 'nam' ? '' : `<div class="td-lui"><button type="button" data-lui="-1" aria-label="Kỳ trước"${TD.vt[o] ? '' : ' disabled'}>◀</button><span>${esc(tdTenKy())}</span><button type="button" data-lui="1" aria-label="Kỳ sau"${TD.vt[o] < cuoi ? '' : ' disabled'}>▶</button></div>`)
+    + `<label class="td-chieu"><input type="checkbox" id="tdChieu"${TD.chieu ? ' checked' : ''}> Chiếu cho học sinh xem</label>`);
+  if (!co) {
+    $('tdKetQua').innerHTML = `<div class="empty">${TD.hs.length ? 'Năm học này chưa bắt đầu, chưa có tuần nào để chấm.' : 'Lớp chưa có danh sách học sinh trong năm học này. Thêm ở tab Danh sách lớp.'}</div>`;
+    return;
+  }
+  const t = TD.tuan[TD.vt.tuan], cham = o === 'tuan' && !TD.chieu, phieu = tdPhieuNay();
+  const ky = TD.hs.map((h, i) => ({ h, stt: i + 1, ...tdKy(h) })), hien = ky.filter(k => !TD.loc || k.loai === TD.loc);
+  const cu = $('tdKetQua').querySelector('.td-lop'), cuon = cu ? cu.scrollTop : 0;
+  $('tdKetQua').innerHTML = `<div class="td-cham">
+    ${cham ? tdNut('kieu', [['ngay', 'Hằng ngày'], ['tuan', 'Mỗi tuần 1 lần']], t.kieu)
+      + (t.kieu === 'ngay' ? `<div class="td-ngay" role="group" aria-label="Chọn ngày chấm">${TD_THU.map((x, i) => `<button type="button" data-ngay="${i}" aria-label="${x}, ${tdDM(tdNgay(t, i))}${t.d[i] ? ', đã chấm' : ''}" title="${x}, ${tdDM(tdNgay(t, i))}" aria-pressed="${i === TD.ngay}"${tdNgay(t, i) > TD.homNay ? ' disabled' : ''}>T${i + 2}${t.d[i] ? ' ✓' : ''}</button>`).join('')}</div>` : '') : ''}
+    ${TD.chieu ? `<span class="chip">⭐ Cả lớp có <b>${ky.reduce((s, k) => s + k.sao, 0).toLocaleString('vi-VN')}</b> sao</span><span class="chip green"><i></i>▲ <b>${ky.filter(k => k.loai === 'len').length}</b> bạn tiến bộ hơn ${tdKyTruoc()}</span>`
+      : TD_LOAI.map(([l, m, k, ten]) => `<button type="button" class="chip ${m}${TD.loc === l ? ' active' : ''}" data-loc="${l}" aria-pressed="${TD.loc === l}"><i></i>${k} ${ten} <b>${ky.filter(x => x.loai === l).length}</b></button>`).join('')}
+    <span class="td-chugiai"><i></i>${tdKyTruoc()}</span>
+    ${TD.chieu ? '' : `<div class="td-viec"><button type="button" class="btn ghost" id="tdCach" title="Cách tính sao, cờ và bậc" aria-label="Cách tính">?</button><button type="button" class="btn ghost" id="tdIn" title="In phiếu gửi phụ huynh, mỗi em một phiếu">🖨 In phiếu</button>
+      ${TD.doi ? '<button type="button" class="btn ghost" id="tdHuy">Bỏ sửa</button>' : ''}${cham ? `<button type="button" class="btn primary" id="tdLuu"${!TD.dangLuu && (TD.doi || !phieu) ? '' : ' disabled'}>${TD.dangLuu ? '<span class="spin"></span> Đang lưu' : TD.doi || !phieu ? '💾 Lưu ' + (t.kieu === 'tuan' ? 'cả tuần' : 'T' + (TD.ngay + 2) + ', ' + tdDM(tdNgay(t, TD.ngay))) : '✓ Đã lưu'}</button>` : ''}</div>`}
+  </div>
+  <div class="td-lop${cham ? ' cham' : ' xem'}" tabindex="-1">${cham ? `<div class="td-hs td-dau"><span></span><span>Học sinh</span><div class="td-nut">${TD_TC.map(x => `<span title="${x[1]}">${x[0]}</span>`).join('')}<span title="Nghỉ có phép, không tính sao">Nghỉ</span></div><span>Thanh tiến độ cả tuần</span><span>Cờ</span><span>Thay đổi</span></div>` : ''}${hien.map(k => tdDong(k, cham, phieu)).join('') || '<p class="muted">Không có em nào trong nhóm này.</p>'}</div>`;
+  $('tdKetQua').querySelector('.td-lop').scrollTop = cuon;
+}
+const tdTenBac = b => b === null ? 'Chưa chấm' : TD_BAC[b][1] + ' ' + TD_BAC[b][2];
+function tdDong(k, cham, phieu) {
+  const v = phieu?.[k.h] || '1111', nghi = v === 'N', kin = TD.chieu && k.doi < 0, yeu = TD.chieu ? '' : tdYeu(k.h);
+  const nhan = kin || k.doi === null ? '' : TD_LOAI.find(x => x[0] === k.loai)[2] + ' ' + tdDau(k.doi);
+  const nhac = TD.chieu ? [] : [k.canh === 2 ? 'Giảm 2 tuần liền' : k.canh === 1 ? 'Mới giảm, giữ bậc' : '', yeu && 'Cần hỗ trợ ' + yeu].filter(Boolean);
+  const thu = TD.xem === 'thang' && k.muc !== null && (k.bac === 3 || k.loai === 'len');
+  return `<div class="td-hs ${kin ? 'giu' : k.loai}"><span class="stt">${k.stt}</span>
+    <button type="button" class="td-ten" data-hs="${esc(k.h)}"${TD.chieu ? ' tabindex="-1"' : ''}>${esc(k.h)}<small>${tdTenBac(k.bac)}${thu ? ' <b class="len">· 💌 Thư khen</b>' : ''}${nhac.map(x => ` <b>· ${esc(x)}</b>`).join('')}</small></button>
+    ${cham ? `<div class="td-nut" data-em="${esc(k.h)}">${TD_TC.map((x, i) => `<button type="button" class="s${nghi ? '' : v[i]}" data-tc="${i}"${nghi ? ' disabled' : ''} title="${x[1]}" aria-label="${x[1]}: ${nghi ? 'nghỉ' : v[i] + ' sao'}">${nghi ? '–' : ['☆', '★', '★★'][v[i]]}</button>`).join('')}<button type="button" class="nghi" data-tc="N" aria-pressed="${nghi}" title="Nghỉ có phép, không tính sao">Nghỉ</button></div>` : ''}
+    <div class="td-duong" title="${k.muc === null ? 'Chưa chấm' : 'Mức ' + k.muc + '%'}${kin || k.truoc === null ? '' : ', ' + tdKyTruoc() + ' ' + k.truoc + '%'}"><i style="width:${k.muc ?? 0}%"></i>${k.truoc === null || kin ? '' : `<u style="left:${k.truoc}%"></u>`}</div>
+    <span class="td-dem">🚩 ${k.co}</span><span class="td-doi">${nhan}</span></div>`;
+}
+
+/* ---------- Biểu đồ riêng của một em, cách tính, phiếu in ---------- */
+const tdChuoi = h => (TD.xem === 'tuan' ? TD.tuan.slice(0, TD.vt.tuan + 1).map(t => [tdDM(t.dau), tdMucTuan(t, h)])
+  : tdThang().slice(0, TD.xem === 'nam' ? 99 : TD.vt.thang + 1).map(x => [x, tdMucThang(x, h)])).filter(d => d[1] !== null);
+const tdCau = k => k.muc === null ? 'Em chưa được chấm trong kỳ này.' : k.doi === null ? 'Đây là kỳ đầu tiên của em. Cùng cố gắng nhé!'
+  : k.loai === 'len' ? `Em tiến bộ hơn ${tdKyTruoc()} ${k.doi} điểm %. Cố gắng giữ vững nhé!`
+    : k.loai === 'xuong' ? `Em lùi ${-k.doi} điểm % so với ${tdKyTruoc()}. Em chọn một việc nhỏ để làm tốt hơn nhé!`
+      : `Em đang giữ vững mức của ${tdKyTruoc()}.`;
+function tdMoEm(h) {
+  const k = tdKy(h), diem = tdChuoi(h);
+  const goiY = k.loai === 'len' ? 'khen em trước lớp, nói rõ em tiến bộ ở việc nào.' + (TD.xem === 'tuan' ? '' : ' Có thể gửi thư khen về gia đình, cho em chọn sách hoặc chọn trò chơi cho lớp.')
+    : k.canh === 2 ? 'em giảm hai tuần liền. Nên gặp riêng em, giao một mục tiêu nhỏ và trao đổi với gia đình.'
+      : k.loai === 'xuong' ? 'hỏi riêng em để tìm nguyên nhân, không nêu tên trước lớp. Cờ em đã có vẫn giữ nguyên.' : 'động viên em nhận thêm một việc mới để tiến lên.';
+  $('hopNoiDung').innerHTML = `<h3>${esc(h)} · lớp ${esc(TD.lop)}</h3><p class="td-loi">${tdCau(k)}</p><p class="muted">${tdTenBac(k.bac)} · ${k.sao} sao · ${k.co} cờ</p>
+    <div class="td-ve"><div class="td-hinh"></div><div class="td-chu" hidden></div></div>
+    <div class="td-goiy"><b>Gợi ý cho giáo viên:</b> ${goiY}</div><p><button type="button" class="btn ghost" id="tdInEm">🖨 In phiếu của em</button></p>`;
+  $('hopThoai').hidden = false;
+  $('tdInEm').onclick = () => tdInPhieu([h]);
+  const hinh = $('hopNoiDung').querySelector('.td-hinh'), chu = $('hopNoiDung').querySelector('.td-chu'), W = hinh.clientWidth, v = tdDuong(diem, W, 240);
+  hinh.innerHTML = v.svg;
+  hinh.onpointermove = ev => {
+    if (!diem.length) return;
+    const px = ev.clientX - hinh.getBoundingClientRect().left;
+    const i = diem.reduce((b, d, j) => Math.abs(v.x(j) - px) < Math.abs(v.x(b) - px) ? j : b, 0);
+    chu.hidden = false; chu.textContent = `${diem[i][0]}: ${diem[i][1]}%`;
+    chu.style.left = Math.max(50, Math.min(W - 50, v.x(i))) + 'px'; chu.style.top = Math.max(40, v.y(diem[i][1])) + 'px';
+  };
+  hinh.onpointerleave = () => { chu.hidden = true; };
+}
+function tdDuong(diem, W, H) {
+  const l = 44, r = 44, tr = 14, b = 28, n = diem.length, c = n - 1;
+  const x = i => n < 2 ? (l + W - r) / 2 : l + (W - l - r) * i / c, y = v => tr + (H - tr - b) * (1 - v / 100);
+  const buoc = Math.ceil(n / Math.max(2, Math.floor((W - l - r) / 74)));
+  return { x, y, svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Mức tiến bộ qua từng kỳ">`
+    + [0, 50, 100].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 50 ? '#94a3b8' : '#e2e8f0'}"${v === 50 ? ' stroke-dasharray="5 4"' : ''}/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`).join('')
+    + `<polyline fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" points="${diem.map((d, i) => x(i) + ',' + y(d[1])).join(' ')}"/>`
+    + diem.map((d, i) => `<circle cx="${x(i)}" cy="${y(d[1])}" r="${i === c ? 6 : 4}" fill="#2563eb" stroke="#fff" stroke-width="2"/>${(c - i) % buoc ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(d[0])}</text>`}`).join('')
+    + (n ? `<text class="cuoi" x="${x(c) + 10}" y="${y(diem[c][1]) + 5}">${diem[c][1]}%</text>` : '') + '</svg>' };
+}
+function tdMoCach() {
+  $('hopNoiDung').innerHTML = `<h3>Sao, cờ và bậc được tính thế nào?</h3><ul class="td-cach">
+    <li>Mỗi lần chấm có 4 tiêu chí: ${TD_TC.map(x => x[1].toLowerCase()).join('; ')}. Bấm vào ô để đổi: ★★ tiến bộ, ★ đạt, ☆ cần cố gắng. Phần mềm điền sẵn ★, thầy cô chỉ sửa em khác mức đó rồi bấm Lưu.</li>
+    <li>Thanh tiến độ là phần trăm số sao trong tuần, nên tự tiến khi em tích cực và tự lùi khi em giảm. Vạch đen là mức kỳ trước, vạch đứt là mức đạt (50%).</li>
+    <li>Lần chấm đạt từ ${TD_CO}/8 sao được cắm một cờ 🚩. Ngày nghỉ có phép không tính.</li>
+    <li>Thanh tháng là trung bình các tuần đã xong, thanh năm học là trung bình các tháng.</li>
+    <li>Bậc: ${TD_BAC.map((b, i) => `${b[1]} ${b[2]} ${i ? 'từ ' + b[0] + '%' : 'dưới ' + TD_BAC[1][0] + '%'}`).join(', ')}.</li>
+    <li>▲ Tiến bộ: tuần tăng từ 10 điểm %, tháng hoặc năm tăng từ 5 điểm % so với chính em kỳ trước. Phần mềm không xếp hạng các em.</li>
+    <li>Tuần đầu giảm từ 10 điểm %: giữ bậc và nhắc giáo viên. Hai tuần liền giảm và mức đã thấp hơn bậc đang giữ: hạ một bậc. Đạt lại mức cũ thì trả bậc ngay, cờ và sao đã có không bị trừ.</li>
+    <li>Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không hạ bậc.</li></ul>`;
+  $('hopThoai').hidden = false;
+}
+/** Phiếu gửi phụ huynh theo kỳ đang xem, hai phiếu một trang A4. Em chưa được chấm trong kỳ thì bỏ qua. */
+function tdInPhieu(ds) {
+  if (TD.doi) { tdNhacLuu(); return; }
+  const co = ds.map(h => ({ h, ...tdKy(h) })).filter(k => k.muc !== null);
+  if (!co.length) { bao('Chưa có em nào được chấm trong kỳ đang xem.', 'err'); return; }
+  const w = window.open('', '_blank');
+  if (!w) { bao('Trình duyệt đã chặn cửa sổ in. Hãy cho phép cửa sổ bật lên.', 'err'); return; }
+  const ky = TD.xem === 'tuan' ? 'Tuần ' + tdTenKy() : tdTenKy();
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Phiếu thi đua lớp ${esc(TD.lop)}</title><style>
+    @page{size:A4;margin:12mm}body{font:12.5pt "Times New Roman",serif;color:#000;margin:0}
+    .p{height:131mm;box-sizing:border-box;border:1px solid #000;padding:6mm 8mm;margin:0 1mm 6mm;break-inside:avoid;display:flex;flex-direction:column}
+    .p:nth-child(2n){margin-bottom:0;break-after:page}.p:last-child{break-after:auto}
+    h1{font-size:15pt;text-align:center;margin:0}p{margin:5px 0}.g{text-align:center}svg{display:block;margin:4px auto;max-width:100%}
+    text{font:11px "Times New Roman",serif}.cuoi{font-weight:bold;font-size:13px}.y{flex:1}.y span{display:block;border-bottom:1px dotted #000;height:7mm}.k{display:flex;justify-content:space-between;text-align:center}
+    .k div{width:45%;height:20mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${co.map(k => `<section class="p">
+      <h1>PHIẾU THEO DÕI SỰ TIẾN BỘ</h1><p class="g">${esc(ky)}${TD.xem === 'nam' ? '' : ' · Năm học ' + esc(TD.nam)}</p>
+      <p>Họ và tên: <b>${esc(k.h)}</b> · Lớp: <b>${esc(TD.lop)}</b></p>
+      <p>Bậc: <b>${tdTenBac(k.bac)}</b> · Số sao: <b>${k.sao}</b> · Số cờ: <b>${k.co}</b> · Mức đạt: <b>${k.muc}%</b></p>
+      <p><i>${tdCau(k)}</i></p>${tdDuong(tdChuoi(k.h), 620, 165).svg}
+      <p class="y">Ý kiến của gia đình:<span></span><span></span></p>
+      <div class="k"><div><b>Gia đình</b></div><div><b>Giáo viên chủ nhiệm</b></div></div></section>`).join('')}
+    <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ---------- Thao tác ---------- */
+function tdChonNgay() {
+  const t = TD.tuan[TD.vt.tuan]; if (!t) return;
+  let i = 4; while (i > 0 && tdNgay(t, i) > TD.homNay) i--;
+  TD.ngay = i;
+}
+const tdNhacLuu = () => bao('Bạn chưa lưu phần vừa chấm. Hãy bấm Lưu hoặc Bỏ sửa trước.', 'err');
+/** Rời chỗ đang chấm: phần chưa lưu thì nhắc, không tự bỏ. */
+function tdRoi(lam) { if (TD.doi || TD.dangLuu) { tdNhacLuu(); tdVe(); } else { lam(); tdVe(); } }
+/** Ghi nhận một thay đổi trên phiếu; lần đầu thì giữ bản gốc để còn Bỏ sửa. */
+function tdSua(lam) {
+  const t = TD.tuan[TD.vt.tuan];
+  if (!TD.doi) TD.goc = JSON.stringify(t);
+  if (!tdPhieuNay()) { const p = Object.fromEntries(TD.hs.map(h => [h, '1111'])); if (t.kieu === 'tuan') t.t = p; else t.d[TD.ngay] = p; }
+  lam(tdPhieuNay()); TD.doi++;
+}
+async function tdLuu() {
+  if (!TD.doi) tdSua(() => {}); // cả lớp ở mức đạt: lưu phiếu điền sẵn
+  const t = TD.tuan[TD.vt.tuan], lan = TD.doi, tk = TD.tuan;
+  TD.dangLuu = true; tdVe(); tai(true);
+  try {
+    await api.post('luuThiDua', { idToken: AUTH.token, namHoc: TD.nam, lop: TD.lop, dau: t.dau, kieu: t.kieu, ngay: TD.ngay, phieu: tdPhieuNay() });
+    if (TD.tuan === tk && TD.doi === lan) TD.doi = 0; // còn sửa thêm trong lúc chờ thì vẫn cần lưu tiếp
+    bao(`Đã lưu thi đua lớp ${TD.lop}.`);
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); }
+  finally { TD.dangLuu = false; tai(false); if (TK.tab === 'tabThiDua' && TD.tuan.length) tdVe(); }
+}
+function tdBam(ev) {
+  const b = ev.target.closest('button'); if (!b || TK.tab !== 'tabThiDua') return;
+  const d = b.dataset, t = TD.tuan[TD.vt.tuan];
+  if (d.tc !== undefined) {
+    const h = b.parentElement.dataset.em;
+    tdSua(p => {
+      if (d.tc === 'N') p[h] = p[h] === 'N' ? '1111' : 'N';
+      else { const v = [...(p[h] || '1111')]; v[d.tc] = (+v[d.tc] + 1) % 3; p[h] = v.join(''); }
+    });
+    tdVe();
+    [...$('tdKetQua').querySelectorAll('.td-nut')].find(x => x.dataset.em === h)?.querySelector(`[data-tc="${d.tc}"]`)?.focus({ preventScroll: true });
+  } else if (d.hs) { if (!TD.chieu) tdMoEm(d.hs); }
+  else if (d.loc) { TD.loc = TD.loc === d.loc ? '' : d.loc; tdVe(); }
+  else if (d.xem) tdRoi(() => { TD.xem = d.xem; TD.loc = ''; });
+  else if (d.lui) tdRoi(() => { TD.vt[TD.xem] += +d.lui; if (TD.xem === 'tuan') tdChonNgay(); });
+  else if (d.ngay) tdRoi(() => { TD.ngay = +d.ngay; });
+  else if (d.kieu) tdRoi(() => { t.kieu = d.kieu; });
+  else if (b.id === 'tdCach') tdMoCach();
+  else if (b.id === 'tdIn') tdInPhieu(TD.hs);
+  else if (b.id === 'tdLuu') tdLuu();
+  else if (b.id === 'tdHuy' && !TD.dangLuu) { Object.assign(t, JSON.parse(TD.goc)); TD.doi = 0; tdVe(); }
+}
+$('tkFilters').addEventListener('click', tdBam);
+$('tdKetQua').addEventListener('click', tdBam);
+$('tkFilters').addEventListener('change', ev => {
+  if (ev.target.id === 'tdChieu') { const v = ev.target.checked; tdRoi(() => { TD.chieu = v; TD.loc = ''; }); }
+  if (ev.target.id === 'tdLop') {
+    if (TD.doi || TD.dangLuu) { tdNhacLuu(); ev.target.value = TD.lop; return; }
+    TD.lop = ev.target.value; try { localStorage.setItem('tdLop', TD.lop); } catch (e) { /* bỏ qua */ }
+    moThiDua();
+  }
+});
+window.addEventListener('beforeunload', ev => { if (TD.doi) ev.preventDefault(); });
+/** Danh mục vừa về, đăng nhập, đăng xuất, đổi tài khoản khi đang mở tab: vẽ lại theo quyền mới. */
+setInterval(() => {
+  if (TK.tab !== 'tabThiDua' || !state.dm || TD.dangLuu) return;
+  if (tdDuoc() ? TD.ai !== tdAi() || $('tdDN') : TD.ai !== tdAi() || TD.tuan.length) moThiDua();
+}, 1500);

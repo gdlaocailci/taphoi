@@ -36,6 +36,7 @@
     <button class="tab" data-tab="tabLich">📅 Lịch khảo sát</button>
     <button class="tab" data-tab="tabDe">📝 Đề kiểm tra</button>
     <button class="tab" data-tab="tabBaiKT">📄 Bài kiểm tra</button>
+    <button class="tab" data-tab="tabThiDua">🚩 Thi đua</button>
     <button class="tab" data-tab="tabLopHS">👥 Danh sách lớp</button>
     <button class="tab" data-tab="tabQuyen" id="nutTabQuyen" hidden>🔐 Phân quyền</button>
   </nav>
@@ -140,6 +141,11 @@
    <div id="bktKetQua"></div>
  </div>
 
+ <!-- Thi đua hằng ngày: chấm sao, cắm cờ, thanh tiến độ (thidua.js) -->
+ <div id="tabThiDua" class="tabpane vua-man" hidden>
+   <div id="tdKetQua"></div>
+ </div>
+
  <!-- Danh sách lớp: thêm, xoá học sinh; nhập danh sách toàn trường từ Excel -->
  <div id="tabLopHS" class="tabpane" hidden>
    <div class="lh-thanh">
@@ -200,5 +206,6 @@
 <script src="chambai.js"></script>
 <script src="nhapdiemtep.js"></script>
 <script src="baikiemtra.js"></script>
+<script src="thidua.js"></script>
 </body>
 </html>
