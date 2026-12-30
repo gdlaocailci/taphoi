@@ -5,11 +5,11 @@
  * - Mức tuần = % sao của những lần chấm trong tuần; tháng = trung bình các tuần đã xong; năm = trung bình các tháng.
  * - Bậc: Mầm, Chồi, Hoa, Quả ngọt. Tuần đầu giảm giữ bậc, hai tuần liền giảm hạ một bậc, đạt lại mức cũ trả bậc ngay.
  * - Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không đổi sao và không hạ bậc.
- * - Luôn so em với chính em ở kỳ trước, không xếp hạng. Chỉ người được nhập điểm và quản trị xem, chấm.
+ * - Luôn so em với chính em ở kỳ trước, không xếp hạng. Chỉ email được giao lớp (tab Phân quyền) chấm được lớp đó; quản trị xem mọi lớp.
  * Phiếu một lần chấm: { họ tên: '2112' (sao từng tiêu chí) hoặc 'N' (nghỉ có phép) }. Em không có trong phiếu: chưa chấm.
  * ===================================================================== */
 const TD = { hs: [], tuan: [], ks: {}, homNay: '', nam: '', lop: '', ai: null, luot: 0, kho: {}, xem: 'tuan', vt: { tuan: 0, thang: 0 }, ngay: 0, loc: '', chieu: false,
-  doi: 0, goc: '', dangLuu: false, loi: '' };
+  dsLop: [], cham: [], doi: 0, goc: '', dangLuu: false, quyen: null, sua: '' };
 const TD_THU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
 const TD_TC = [['Nề nếp', 'Nề nếp'], ['Học tập', 'Học tập trên lớp'], ['Tự học', 'Tự học và chuẩn bị bài'], ['Hợp tác', 'Hợp tác, giúp bạn']];
 const TD_CO = 6; // số sao để được cắm cờ
@@ -20,7 +20,7 @@ const tdNgay = (t, i) => congNgay(t.dau, i);
 const tdDM = iso => iso.slice(8) + '/' + iso.slice(5, 7);
 const tdDau = n => (n > 0 ? '+' : '') + n;
 const tdAi = () => AUTH.bat ? AUTH.email + '|' + AUTH.vaiTro : 'mo';
-const tdDuoc = () => AUTH.bat && !!AUTH.vaiTro && AUTH.exp - Date.now() > 30000;
+const tdDuoc = () => AUTH.bat && !!AUTH.email && AUTH.exp - Date.now() > 30000;
 
 /* ---------- Tính mức ---------- */
 const tdPhieu = t => (t.kieu === 'tuan' ? [t.t] : t.d).filter(Boolean);
@@ -97,33 +97,33 @@ async function moThiDua(lamMoi) {
   if (!tdDuoc()) {
     TD.ai = ai; TD.kho = {}; TD.hs = []; TD.tuan = []; TD.doi = 0; TD.luot++;
     $('tkFilters').innerHTML = '';
-    const daDN = AUTH.email && AUTH.exp > Date.now();
-    $('tdKetQua').innerHTML = `<div class="empty">🔒 ${daDN ? 'Tài khoản ' + esc(AUTH.email) + ' chưa được cấp quyền. Chỉ người được nhập điểm và quản trị xem được thi đua của học sinh.' : 'Đăng nhập Google bằng email được nhập điểm để chấm và xem thi đua.'}
-      ${AUTH.clientId ? `<p><button class="btn primary" id="tdDN">${daDN ? 'Đổi tài khoản' : 'Đăng nhập'}</button></p>` : ''}</div>`;
+    $('tdKetQua').innerHTML = `<div class="empty">🔒 Đăng nhập Google bằng email được giao lớp để chấm và xem thi đua.
+      ${AUTH.clientId ? `<p><button class="btn primary" id="tdDN">Đăng nhập</button></p>` : ''}</div>`;
     if ($('tdDN')) $('tdDN').onclick = moDangNhap;
     return;
   }
   if (TD.doi && TD.ai === ai && (lamMoi || TD.nam !== nam)) { $('namHoc').value = TD.nam; tdNhacLuu(); return; }
-  if (TD.ai !== ai) { TD.kho = {}; TD.doi = 0; }
+  if (TD.ai !== ai) { TD.kho = {}; TD.doi = 0; TD.dsLop = []; TD.cham = []; }
   TD.ai = ai; TD.nam = nam;
-  const dsLop = state.dm.lop.map(l => l.lop);
-  if (!dsLop.includes(TD.lop)) { let l = ''; try { l = localStorage.getItem('tdLop'); } catch (e) { /* bỏ qua */ } TD.lop = dsLop.includes(l) ? l : dsLop[0]; }
-  const khoa = nam + '|' + TD.lop, luot = ++TD.luot;
+  if (!TD.lop) try { TD.lop = localStorage.getItem('tdLop') || ''; } catch (e) { /* bỏ qua */ }
+  let khoa = nam + '|' + TD.lop; const luot = ++TD.luot;
   if (lamMoi) delete TD.kho[khoa];
   let k = TD.kho[khoa];
   if (!k) {
-    TD.hs = []; TD.tuan = []; TD.loi = ''; tdVe();
+    TD.hs = []; TD.tuan = []; tdVe();
     $('tdKetQua').innerHTML = '<div class="row skeleton"></div>'.repeat(8);
     tai(true);
     try {
       const d = await api.post('layThiDua', { idToken: AUTH.token, namHoc: nam, lop: TD.lop });
       k = { hs: d.hs, ks: d.ks, homNay: d.homNay, tuan: tdLapTuan(nam, d.homNay, d.tuan) };
+      if (luot !== TD.luot) return; // đã đổi lớp, năm học hoặc tài khoản trong lúc chờ
+      if (!d.dsLop) throw new Error('máy chủ chưa có bản ThiDua.gs mới. Quản trị dán ThiDua.gs rồi triển khai Phiên bản mới');
+      TD.lop = d.lop; TD.dsLop = d.dsLop; TD.cham = d.cham; khoa = nam + '|' + d.lop; // máy chủ chọn lớp nếu lớp cũ không được giao
       TD.kho[khoa] = k;
     } catch (e) {
       if (luot === TD.luot) { $('tdKetQua').innerHTML = `<div class="empty">Không tải được thi đua: ${esc(e.message)}</div>`; xuLyLoiQuyen(e.message); }
       return;
     } finally { tai(false); }
-    if (luot !== TD.luot) return; // đã đổi lớp, năm học hoặc tài khoản trong lúc chờ
   }
   if (TD.tuan !== k.tuan) { Object.assign(TD, k); TD.vt = { tuan: TD.tuan.length - 1, thang: tdThang().length - 1 }; TD.loc = ''; TD.doi = 0; tdChonNgay(); }
   if (TK.tab === 'tabThiDua') tdVe();
@@ -136,7 +136,7 @@ const tdTenKy = () => { const t = TD.tuan[TD.vt.tuan]; return TD.xem === 'nam' ?
 const tdPhieuNay = () => { const t = TD.tuan[TD.vt.tuan]; return t.kieu === 'tuan' ? t.t : t.d[TD.ngay]; };
 function tdVe() {
   const co = TD.tuan.length > 0 && TD.hs.length > 0, o = TD.xem, cuoi = (o === 'thang' ? tdThang() : TD.tuan).length - 1;
-  $('tkFilters').innerHTML = `<label class="field"><span>Lớp</span><select id="tdLop">${bktOpt(state.dm.lop.map(l => l.lop), TD.lop)}</select></label>`
+  $('tkFilters').innerHTML = !TD.dsLop.length ? '' : `<label class="field"><span>Lớp</span><select id="tdLop">${bktOpt(TD.dsLop, TD.lop)}</select></label>`
     + (!co ? '' : tdNut('xem', [['tuan', 'Tuần'], ['thang', 'Tháng'], ['nam', 'Năm học']], o)
     + (o === 'nam' ? '' : `<div class="td-lui"><button type="button" data-lui="-1" aria-label="Kỳ trước"${TD.vt[o] ? '' : ' disabled'}>◀</button><span>${esc(tdTenKy())}</span><button type="button" data-lui="1" aria-label="Kỳ sau"${TD.vt[o] < cuoi ? '' : ' disabled'}>▶</button></div>`)
     + `<label class="td-chieu"><input type="checkbox" id="tdChieu"${TD.chieu ? ' checked' : ''}> Chiếu cho học sinh xem</label>`);
@@ -144,12 +144,13 @@ function tdVe() {
     $('tdKetQua').innerHTML = `<div class="empty">${TD.hs.length ? 'Năm học này chưa bắt đầu, chưa có tuần nào để chấm.' : 'Lớp chưa có danh sách học sinh trong năm học này. Thêm ở tab Danh sách lớp.'}</div>`;
     return;
   }
-  const t = TD.tuan[TD.vt.tuan], cham = o === 'tuan' && !TD.chieu, phieu = tdPhieuNay();
+  const t = TD.tuan[TD.vt.tuan], duocCham = TD.cham.includes(TD.lop), cham = o === 'tuan' && !TD.chieu && duocCham, phieu = tdPhieuNay();
   const ky = TD.hs.map((h, i) => ({ h, stt: i + 1, ...tdKy(h) })), hien = ky.filter(k => !TD.loc || k.loai === TD.loc);
   const cu = $('tdKetQua').querySelector('.td-lop'), cuon = cu ? cu.scrollTop : 0;
   $('tdKetQua').innerHTML = `<div class="td-cham">
     ${cham ? tdNut('kieu', [['ngay', 'Hằng ngày'], ['tuan', 'Mỗi tuần 1 lần']], t.kieu)
       + (t.kieu === 'ngay' ? `<div class="td-ngay" role="group" aria-label="Chọn ngày chấm">${TD_THU.map((x, i) => `<button type="button" data-ngay="${i}" aria-label="${x}, ${tdDM(tdNgay(t, i))}${t.d[i] ? ', đã chấm' : ''}" title="${x}, ${tdDM(tdNgay(t, i))}" aria-pressed="${i === TD.ngay}"${tdNgay(t, i) > TD.homNay ? ' disabled' : ''}>T${i + 2}${t.d[i] ? ' ✓' : ''}</button>`).join('')}</div>` : '') : ''}
+    ${!duocCham && !TD.chieu ? '<span class="chip" title="Lớp này chưa giao cho tài khoản của bạn. Quản trị giao lớp ở tab Phân quyền.">👁 Chỉ xem</span>' : ''}
     ${TD.chieu ? `<span class="chip">⭐ Cả lớp có <b>${ky.reduce((s, k) => s + k.sao, 0).toLocaleString('vi-VN')}</b> sao</span><span class="chip green"><i></i>▲ <b>${ky.filter(k => k.loai === 'len').length}</b> bạn tiến bộ hơn ${tdKyTruoc()}</span>`
       : TD_LOAI.map(([l, m, k, ten]) => `<button type="button" class="chip ${m}${TD.loc === l ? ' active' : ''}" data-loc="${l}" aria-pressed="${TD.loc === l}"><i></i>${k} ${ten} <b>${ky.filter(x => x.loai === l).length}</b></button>`).join('')}
     <span class="td-chugiai"><i></i>${tdKyTruoc()}</span>
@@ -307,6 +308,50 @@ $('tkFilters').addEventListener('change', ev => {
   }
 });
 window.addEventListener('beforeunload', ev => { if (TD.doi) ev.preventDefault(); });
+/* ---------- Bảng giao lớp ở tab Phân quyền (chỉ quản trị) ---------- */
+async function moQuyenThiDua() {
+  try { TD.quyen = (await api.post('dsQuyenThiDua', { idToken: AUTH.token })).ds; TD.sua = ''; tdVeQuyen(); }
+  catch (e) { $('tdQuyen').innerHTML = `<div class="empty">Không tải được danh sách người chấm thi đua: ${esc(e.message)}</div>`; }
+}
+function tdVeQuyen() {
+  const ds = TD.quyen, sua = ds.find(x => x.email === TD.sua), khoi = new Map();
+  state.dm.lop.forEach(l => khoi.set(l.khoi, [...(khoi.get(l.khoi) || []), l.lop]));
+  const trong = state.dm.lop.map(l => l.lop).filter(l => !ds.some(x => x.lop.includes(l)));
+  $('tdQuyen').innerHTML = `<section class="q-card"><header><h3>Người chấm thi đua <span class="q-dem">${ds.length}</span></h3>
+      <p class="muted">Email nào được giao lớp nào thì chỉ xem và chấm thi đua lớp đó. Người nhập điểm và quản trị không tự có quyền chấm; quản trị chỉ xem.</p></header>
+    <form id="tdQForm"><div class="q-them"><input type="text" name="email" placeholder="Nhập email, nhiều email cách nhau bằng dấu phẩy" autocomplete="off" aria-label="Email người chấm thi đua"${sua ? ` value="${esc(sua.email)}" readonly` : ''}>
+        <button class="btn primary small" type="submit">💾 ${sua ? 'Lưu lớp' : 'Giao lớp'}</button>${sua ? '<button class="btn ghost small" type="button" id="tdQHuy">Thôi sửa</button>' : ''}</div>
+      <div class="td-qlop">${[...khoi].map(([k, ls]) => `<fieldset><legend>${esc(k)}</legend>${ls.map(l => `<label><input type="checkbox" name="lop_${esc(l)}" value="${esc(l)}"${sua && sua.lop.includes(l) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</fieldset>`).join('')}</div></form>
+    ${ds.length ? `<div class="scroll-x"><table class="tbl td-qbang"><thead><tr><th>Email</th><th>Lớp được chấm</th><th></th></tr></thead><tbody>${ds.map(x => `<tr${x.email === TD.sua ? ' class="sub"' : ''}><td>${esc(x.email)}</td><td>${x.lop.map(l => `<em class="q-pv">${esc(l)}</em>`).join(' ')}</td>
+      <td><button type="button" class="btn ghost small" data-sua="${esc(x.email)}">Sửa</button> <button type="button" class="q-xoa" data-xoa="${esc(x.email)}" title="Bỏ quyền chấm của email này" aria-label="Bỏ quyền chấm của ${esc(x.email)}">✕</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${trong.length ? `<p class="muted td-qtrong"><b>Chưa có người chấm (${trong.length} lớp):</b> ${trong.map(esc).join(', ')}</p>` : ''}</section>`;
+  const f = $('tdQForm');
+  if (!sua) khoiPhucNhap(f, 'q_td');
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const o = f.elements.email, emails = tachEmail(o.value), sai = emails.filter(e => !emailHopLe(e)), lop = [...f.querySelectorAll('.td-qlop input:checked')].map(i => i.value);
+    if (!emails.length) { o.focus(); return; }
+    if (sai.length) { bao('Email không hợp lệ: ' + sai.join(', '), 'err'); return; }
+    if (!lop.length) { bao('Bạn chọn ít nhất một lớp. Muốn bỏ quyền thì bấm ✕ ở dòng của email.', 'err'); return; }
+    tdGuiQuyen({ thaoTac: sua ? 'dat' : 'them', emails, lop }, f.querySelector('[type=submit]'));
+  };
+  if (sua) $('tdQHuy').onclick = () => { TD.sua = ''; tdVeQuyen(); };
+  $('tdQuyen').querySelectorAll('[data-sua]').forEach(b => b.onclick = () => { TD.sua = b.dataset.sua; tdVeQuyen(); $('tdQuyen').scrollIntoView({ block: 'start' }); });
+  $('tdQuyen').querySelectorAll('[data-xoa]').forEach(b => b.onclick = () => {
+    if (confirm(`Bỏ quyền chấm thi đua của ${b.dataset.xoa}? Kết quả đã chấm vẫn giữ nguyên.`)) tdGuiQuyen({ thaoTac: 'xoa', emails: [b.dataset.xoa] }, b);
+  });
+}
+async function tdGuiQuyen(noiDung, btn) {
+  btn.disabled = true; tai(true);
+  try {
+    TD.quyen = (await api.post('capNhatQuyenThiDua', { idToken: AUTH.token, ...noiDung })).ds;
+    if (noiDung.thaoTac === 'them') xoaNhap('q_td');
+    if (!TD.doi) TD.ai = null; // quyền của chính mình có thể vừa đổi: tab Thi đua tải lại
+    TD.sua = ''; tdVeQuyen(); bao('Đã cập nhật người chấm thi đua.');
+  } catch (e) { bao(e.message, 'err'); xuLyLoiQuyen(e.message); btn.disabled = false; }
+  finally { tai(false); }
+}
+
 /** Danh mục vừa về, đăng nhập, đăng xuất, đổi tài khoản khi đang mở tab: vẽ lại theo quyền mới. */
 setInterval(() => {
   if (TK.tab !== 'tabThiDua' || !state.dm || TD.dangLuu) return;
