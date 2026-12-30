@@ -874,3 +874,16 @@ body.entry .chan-trang{display:none}
   .vua-man>#tdKetQua{flex:1 1 0}
   #tdKetQua>.td-lop{flex:0 1 auto;min-height:0;overflow-y:auto}
 }
+/* Bảng giao lớp chấm thi đua (tab Phân quyền) */
+#tdQuyen{margin-top:16px}
+.td-qlop{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.td-qlop fieldset{border:1px solid var(--line);border-radius:10px;margin:0;padding:2px 10px 6px;display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0}
+.td-qlop legend{font-size:.8rem;font-weight:600;color:#475569;padding:0 4px}
+.td-qlop label{display:flex;align-items:center;gap:5px;font-size:.9rem;padding:4px 0;cursor:pointer}
+.td-qlop input{width:17px;height:17px;padding:0;accent-color:var(--blue)}
+.scroll-x{overflow-x:auto}
+#tdQuyen .td-qbang th{position:static;text-align:left}
+.td-qbang td:nth-child(2){white-space:normal}.td-qbang td:last-child{text-align:right}
+.td-qbang .q-pv{font-style:normal;background:#eff6ff;color:var(--navy);border-radius:999px;padding:1px 9px;display:inline-block;margin:1px 0}
+.td-qtrong{margin:10px 0 0;font-size:.88rem}
+@media (max-width:720px){#tdQuyen .q-them{flex-wrap:wrap}#tdQuyen .q-them input{flex-basis:100%}}

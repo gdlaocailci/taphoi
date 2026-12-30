@@ -32,6 +32,7 @@ async function moQuyen(lamMoi) {
   tai(true);
   moMon();
   moQuyenBai();
+  moQuyenThiDua();
   try {
     const [d, cb] = await Promise.all([api.post('dsQuyen', { idToken: AUTH.token }),
       api.post('dsQuyenChamBai', { idToken: AUTH.token }).catch(() => null)]); // máy chủ chưa có: ẩn ô tích
