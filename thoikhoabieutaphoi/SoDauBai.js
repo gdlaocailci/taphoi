@@ -1455,6 +1455,8 @@ async function thucThiTaiDuLieuVaVeLuoi(vungHienThi, cheDoTaiNgam = false, epLam
             } else if (dinhDanhMoiNhat !== '') {
                 window.anhXaQuyenNhanhKhiDoiTaiKhoan(dinhDanhMoiNhat);
             }
+        } else if (cheDoTaiNgam && daHienThiTuCache && trangThaiKhungPPCT.dangMo) {
+            window._vanTayPhanHoiSDB = ''; // Đang mở danh sách chọn Tiết PPCT: không vẽ lại lưới (mất lượt chọn), để lần tải ngầm sau cập nhật
         } else if (cheDoTaiNgam && daHienThiTuCache) {
             window.veLaiGiuViTriCuonSDB(() => khoiTaoDuLieuSoDauBai(duLieuSever));
         } else {
@@ -3004,9 +3006,9 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
                         let onfocusLogic = `moKhungTruotPPCT(event, this, '${khoiChon}', '${monHocAnToan}', this.value || ${parseInt(tietPPCT) || (boDemTietPPCT[monPPCT] || 1)})`;
                         
                         let laKTO = window.laTietKiemTraSDB(tietPPCT);
-                        theTietPPCT = `<input type="text" onclick="${onfocusLogic}" readonly ${trangThaiKhoa} 
+                        theTietPPCT = `<input type="text" onclick="this.select(); ${onfocusLogic}" ${window.thuocTinhNhapTietPPCTSDB(khoiChon, monHocAnToan)} ${trangThaiKhoa} 
                                         class="w-full text-center outline-none ${cssNenKhoa} font-extrabold ${laKTO ? 'text-amber-700' : 'text-blue-700'} placeholder-blue-300 transition-all cursor-pointer hover:bg-blue-50" 
-                                        title="${laKTO ? 'Tiết kiểm tra: không tính số tiết PPCT. Bấm để bỏ hoặc đổi.' : 'Bấm để chọn tiết PPCT hoặc đặt là tiết kiểm tra (KT)'}"
+                                        title="${laKTO ? 'Tiết kiểm tra: không tính số tiết PPCT. Bấm để bỏ hoặc đổi.' : 'Gõ số tiết PPCT rồi Enter, hoặc bấm chọn trong danh sách (có mục tiết kiểm tra KT)'}"
                                         placeholder="..." value="${tietPPCT}">`;
                                               
                         let optTot = (xepLoai === 'Tốt') ? 'selected' : '';
@@ -3865,6 +3867,7 @@ function chonMucPPCT(soTiet, tenBai, event) {
     }
     if (trangThaiKhungPPCT.inputTiet) {
         trangThaiKhungPPCT.inputTiet.value = soTiet;
+        trangThaiKhungPPCT.inputTiet.dataset.tietCu = soTiet;
         window.toMauOTietPPCTSDB(trangThaiKhungPPCT.inputTiet);
         coThayDoiChuaLuu_SDB = true; 
         daThayDoi = true;
@@ -4011,6 +4014,58 @@ window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi, gomTietGvK
     return soDongDaDoi;
 };
 
+// [GÕ SỐ TIẾT PPCT]: Gõ số vào ô Tiết -> danh sách nhảy tới bài đó; Enter hoặc rời ô -> chốt như khi chọn trong danh sách
+window.thuocTinhNhapTietPPCTSDB = function(khoi, monAnToan) {
+    return `inputmode="numeric" maxlength="3" autocomplete="off" onfocus="this.dataset.tietCu = this.value; this.select();" ` +
+        `oninput="goSoTietPPCTSDB(this, '${khoi}', '${monAnToan}')" onchange="chotSoTietPPCTSDB(this, '${khoi}', '${monAnToan}')" ` +
+        `onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"`;
+};
+
+function ganOTietDangNhapSDB(inp, khoi, mon) {
+    let tr = inp.closest('tr');
+    trangThaiKhungPPCT.inputTiet = inp;
+    trangThaiKhungPPCT.khoi = String(khoi || '').trim();
+    trangThaiKhungPPCT.mon = String(mon || '').trim();
+    trangThaiKhungPPCT.inputTenBai = tr ? tr.querySelector('td[data-loai="tenBai"] textarea') : null;
+}
+
+function goSoTietPPCTSDB(inp, khoi, mon) {
+    if (window.laTietKiemTraSDB(inp.dataset.tietCu) && window.dongDaKyTenSDB(inp.closest('tr'))) {
+        inp.value = inp.dataset.tietCu;
+        alert(window.THONG_BAO_KT_DA_KY_SDB);
+        return;
+    }
+    let so = /^\d+$/.test(inp.value.trim()) ? parseInt(inp.value, 10) : 0;
+    if (so < 1) return;
+    ganOTietDangNhapSDB(inp, khoi, mon);
+    veGiaoDienKhungTruot(inp, khoi, mon, so, so, so + 10);
+}
+
+function chotSoTietPPCTSDB(inp, khoi, mon) {
+    let giaTriCu = String(inp.dataset.tietCu || '').trim();
+    let giaTriMoi = inp.value.trim().toUpperCase();
+    inp.value = giaTriCu; // Trả lại giá trị cũ để các hàm chọn bên dưới tự kiểm tra tiết KT/đã ký
+    ganOTietDangNhapSDB(inp, khoi, mon);
+    if (giaTriMoi === giaTriCu.toUpperCase()) {
+        dongKhungTruotPPCT();
+    } else if (window.laTietKiemTraSDB(giaTriMoi)) {
+        chonTietKiemTraSDB();
+    } else if (/^\d+$/.test(giaTriMoi) && parseInt(giaTriMoi, 10) > 0) {
+        let so = parseInt(giaTriMoi, 10);
+        let tenBai = timTenBaiChuanSDB(trangThaiKhungPPCT.khoi, trangThaiKhungPPCT.mon, so);
+        // Môn có PPCT mà không có tiết này -> nhiều khả năng gõ nhầm; môn không có PPCT (Thư viện, TC...) thì nhận số tự do
+        if (!tenBai && timTenBaiChuanSDB(trangThaiKhungPPCT.khoi, trangThaiKhungPPCT.mon, 1)) {
+            dongKhungTruotPPCT();
+            window.hienThongBaoNoiHeThong(`Tiết ${so} không có trong PPCT môn ${mon}. Đã giữ lại số cũ.`, 'loi');
+        } else {
+            chonMucPPCT(so, tenBai || 'Chưa có dữ liệu bài dạy');
+        }
+    } else {
+        dongKhungTruotPPCT();
+        window.hienThongBaoNoiHeThong('Tiết PPCT phải là số từ 1 trở lên (hoặc KT). Đã giữ lại số cũ.', 'loi');
+    }
+}
+
 // Bấm mục "Đặt là tiết kiểm tra" / "Bỏ tiết kiểm tra" trong khung chọn Tiết PPCT
 function chonTietKiemTraSDB(event) {
     if (event) event.stopPropagation();
@@ -4042,6 +4097,7 @@ function chonTietKiemTraSDB(event) {
         let baiPPCT = timTenBaiChuanSDB(khoi, mon, soMoc);
         if (taTenBai && !taTenBai.disabled && baiPPCT !== '' && (tenBaiCu === '' || /^kiểm tra/i.test(tenBaiCu))) taTenBai.value = baiPPCT;
     }
+    inp.dataset.tietCu = inp.value;
     window.toMauOTietPPCTSDB(inp);
     if (taTenBai) {
         taTenBai.style.height = 'auto';
@@ -4749,6 +4805,7 @@ function veGiaoDienKhungTruot(theInputTiet, khoi, mon, tietTrungTam, tietBatDau,
                          ↓ Tải các tiết sau...
                      </li></ul>`;
 
+    dongKhungTruotPPCT(); // Bấm "Tải các tiết trước/sau": gỡ khung cũ, tránh chồng 2 khung làm chọn xong vẫn còn danh sách
     let divKhung = document.createElement('div');
     divKhung.id = 'khungHienThiPPCT_Dong';
     divKhung.className = 'absolute mt-1 z-50';
@@ -4759,8 +4816,10 @@ function veGiaoDienKhungTruot(theInputTiet, khoi, mon, tietTrungTam, tietBatDau,
         tdContainer.style.position = 'relative';
     }
     
-    divKhung.addEventListener('mousedown', function(e) { e.stopPropagation(); });
+    divKhung.addEventListener('mousedown', function(e) { e.stopPropagation(); e.preventDefault(); }); // Giữ con trỏ ở ô Tiết để không mất cú bấm chọn
     tdContainer.appendChild(divKhung);
+    let mucDangChon = divKhung.querySelector('li.bg-blue-100'); // Cuộn sẵn tới tiết hiện tại để thấy ngay, khỏi phải tìm
+    if (mucDangChon) mucDangChon.parentNode.scrollTop = mucDangChon.offsetTop - 40;
     trangThaiKhungPPCT.dangMo = true;
 }
 
@@ -5133,7 +5192,7 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
                                 } else if (loai === 'tiet') {
                                     let monHocAnToan = monHocMoi.replace(/'/g, "\\'"); 
                                     let onfocusLogic = `moKhungTruotPPCT(event, this, '${khoiChon}', '${monHocAnToan}', this.value || 1)`;
-                                    td.innerHTML = `<input type="text" onclick="${onfocusLogic}" readonly ${trangThaiKhoa} class="w-full text-center outline-none ${cssNenKhoa} font-extrabold text-blue-700 placeholder-blue-300 transition-all cursor-pointer hover:bg-blue-50" placeholder="..." value="${giaTriMoi}">`;
+                                    td.innerHTML = `<input type="text" onclick="this.select(); ${onfocusLogic}" ${window.thuocTinhNhapTietPPCTSDB(khoiChon, monHocAnToan)} ${trangThaiKhoa} class="w-full text-center outline-none ${cssNenKhoa} font-extrabold text-blue-700 placeholder-blue-300 transition-all cursor-pointer hover:bg-blue-50" placeholder="..." value="${giaTriMoi}">`;
                                     window.toMauOTietPPCTSDB(td.querySelector('input'));
                                 }
                                 
