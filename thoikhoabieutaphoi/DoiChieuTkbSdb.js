@@ -242,6 +242,25 @@
         return chuanHoaChuoi(String(monStr).replace(/[0-9\(\)]/g, ''));
     }
 
+    // Số tiết PPCT lũy kế từng môn của các tuần trước (< tuanSo). Trình duyệt chỉ giữ vài tuần gần nhất nên phải cộng
+    // mốc lũy kế máy chủ gửi kèm (tinhBoDemTietPPCTTheoThuTu). Trả về null khi thiếu mốc, tránh đếm lại từ đầu năm.
+    function layBoDemPPCTTruocTuan(lopUpper, tuanSo) {
+        if (typeof window.tinhBoDemTietPPCTTheoThuTu !== 'function') return null;
+        let luyKeTuan = window.ppctLuyKeTheoTuanSDB && window.ppctLuyKeTheoTuanSDB[tuanSo];
+        let tuanDauCuaSo = (window.daLocGanDaySDB && window.tuanCuaSoDaTaiSDB) ? (parseInt(window.tuanCuaSoDaTaiSDB.tu, 10) || 1) : 1;
+        if (tuanSo > 1 && tuanDauCuaSo > 1 && !(luyKeTuan && luyKeTuan[lopUpper])) {
+            let coMocTruocCuaSo = Object.keys(window.ppctLuyKeTruocCuaSoSDB || {}).length > 0;
+            if (tuanSo < tuanDauCuaSo || !coMocTruocCuaSo) return null;
+        }
+        let ketQua = {};
+        let boDem = window.tinhBoDemTietPPCTTheoThuTu(lopUpper, tuanSo) || {};
+        Object.keys(boDem).forEach(mon => {
+            let mNorm = chuanHoaMonHoc(mon);
+            ketQua[mNorm] = (ketQua[mNorm] || 0) + boDem[mon];
+        });
+        return ketQua;
+    }
+
     function timTenBaiChuanLinhHoat(khoi, monHoc, tietPPCT) {
         if (typeof window.timTenBaiChuanSDB !== 'function' || !monHoc) return '';
         let kq = window.timTenBaiChuanSDB(khoi, monHoc, tietPPCT);
@@ -939,23 +958,7 @@
                     return (parseInt(String(pA[pA.length - 1] || '').replace(/\D/g, ''), 10) || 0) - (parseInt(String(pB[pB.length - 1] || '').replace(/\D/g, ''), 10) || 0);
                 });
 
-                let boDemPPCT = {};
-                if (typeof duLieuTKBGopDaMap !== 'undefined') {
-                    duLieuTKBGopDaMap.forEach(d => {
-                        let tTruoc = parseInt(String(d['Tuần'] || '').replace(/\D/g, ''), 10) || 0;
-                        let lTruoc = String(d['Mã Lớp'] || '').trim().toUpperCase();
-                        if (lTruoc === lop && tTruoc < tuan && d.DaLuu === true) {
-                            let m = String(d['Môn Học'] || '').trim();
-                            if (m !== '') {
-                                let mNorm = chuanHoaMonHoc(m);
-                                let tietLuu = parseInt(String(d['TietPPCT_Thuc'] || '').replace(/\D/g, ''), 10) || 0;
-                                if (tietLuu > 0) boDemPPCT[mNorm] = Math.max(boDemPPCT[mNorm] || 0, tietLuu);
-                                else boDemPPCT[mNorm] = (boDemPPCT[mNorm] || 0) + 1;
-                            }
-                        }
-                    });
-                }
-
+                let boDemPPCT = layBoDemPPCTTruocTuan(lop, tuan); // null = thiếu mốc lũy kế -> không kết luận lệch Tiết PPCT
                 let demMonTrongTuanTKB = {};
 
                 dsKhoaSorted.forEach(khoa => {
@@ -985,7 +988,7 @@
                     let laTietKTCungMon = monTKB !== '' && chuanHoaChuoi(monTKB) === chuanHoaChuoi(monSDB) && window.laTietKiemTraSDB(tietPpctSDB);
                     if (laTietKTCungMon) {
                         tietPpctKyVong = 'KT'; // Tiết kiểm tra GV đã đặt: không chiếm số PPCT, không đòi tên bài theo PPCT
-                    } else if (monTKB !== '') {
+                    } else if (monTKB !== '' && boDemPPCT) {
                         let mNorm = chuanHoaMonHoc(monTKB);
                         demMonTrongTuanTKB[mNorm] = (demMonTrongTuanTKB[mNorm] || 0) + 1;
                         tietPpctKyVong = String((boDemPPCT[mNorm] || 0) + demMonTrongTuanTKB[mNorm]);
@@ -1269,22 +1272,9 @@
         // 2. Tính mốc Tiết PPCT tích lũy của các tuần trước (< tuanSo) cho lớp này
         const matchKhoi = lopUpper.match(/\d+/);
         const khoiChon = matchKhoi ? matchKhoi[0] : '';
-        const boDemPPCT = {};
-
-        if (typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap)) {
-            duLieuTKBGopDaMap.forEach(d => {
-                let tTruoc = parseInt(String(d['Tuần'] || '').replace(/\D/g, ''), 10) || 0;
-                let lTruoc = String(d['Mã Lớp'] || '').trim().toUpperCase();
-                if (lTruoc === lopUpper && tTruoc < tuanSo && d.DaLuu === true) {
-                    let m = String(d['Môn Học'] || '').trim();
-                    if (m !== '') {
-                        let mNorm = chuanHoaMonHoc(m);
-                        let tietLuu = parseInt(String(d['TietPPCT_Thuc'] || '').replace(/\D/g, ''), 10) || 0;
-                        if (tietLuu > 0) boDemPPCT[mNorm] = Math.max(boDemPPCT[mNorm] || 0, tietLuu);
-                        else boDemPPCT[mNorm] = (boDemPPCT[mNorm] || 0) + 1;
-                    }
-                }
-            });
+        const boDemPPCT = layBoDemPPCTTruocTuan(lopUpper, tuanSo);
+        if (!boDemPPCT) {
+            return alert(`⚠️ Chưa có số tiết PPCT lũy kế của các tuần trước Tuần ${tuanSo} (Lớp ${lopUpper}) nên chưa thể tự động khắc phục.\n\nĐồng chí hãy mở Tuần ${tuanSo} trên Sổ đầu bài, chờ tải xong rồi thực hiện lại.`);
         }
 
         // 3. Quét toàn bộ các slot của Lớp trong Tuần mục tiêu để đối chiếu và sửa trực tiếp trên duLieuTKBGopDaMap
