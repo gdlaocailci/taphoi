@@ -2844,6 +2844,7 @@ function pgvMcDocODien() {
 function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
     if (!moTaMuc || moTaMuc !== layMucTieuMucDiemCuaDong(dong, '', 'max')) return '';
     let phan = pgvMcTachMoTa(moTaMuc), thieu = [], thuTu = 0, tran = pgvMcLaDiemTranMuc(dong, moTaMuc, dong.querySelector('.chonKq').value);
+    let mien = tran ? new Set() : pgvMcOMien(phan); // chưa nhận điểm tối đa thì chỗ "nếu có" được nhập thiếu
     if (phan.filter(x => x.k === 'tyle').length !== cacTyLe.length) return '';
     phan.forEach((x, i) => {
         if (x.k !== 'tyle') return;
@@ -2851,7 +2852,7 @@ function pgvMcNhacTyLe(dong, moTaMuc, cacTyLe) {
         thuTu++;
         let sau = (phan[i + 1] && phan[i + 1].k === 'chu') ? phan[i + 1].t.split('. ')[0] : '';
         let m = sau.match(/(\d+)\s*%/), nguong = m ? +m[1] : 100;
-        if (b > 0 && (a > 0 || tran) && a * 100 < nguong * b) thieu.push(`${a}/${b} ${pgvMcNhanSo(phan, i).sau} (cần ${nguong}%)`);
+        if (b > 0 && !mien.has(i) && (a > 0 || tran) && a * 100 < nguong * b) thieu.push(`${a}/${b} ${pgvMcNhanSo(phan, i).sau} (cần ${nguong}%)`);
     });
     return thieu.join(', ');
 }
