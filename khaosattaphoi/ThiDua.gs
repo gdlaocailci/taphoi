@@ -5,8 +5,10 @@
  *
  * Trang tính ThiDua (tự tạo): mỗi dòng là một tuần của một lớp. Ô Thứ 2 ... Thứ 6, Cả tuần chứa phiếu chấm dạng
  * {"Họ tên":"2112"}: số sao (0, 1, 2) của nề nếp, học tập trên lớp, tự học và chuẩn bị bài, hợp tác; "N" là nghỉ có phép.
- * Quyền (nhà trường chốt 30/12/2026): chỉ email được giao lớp ở bảng "Người chấm thi đua" (tab Phân quyền) mới xem và chấm lớp đó.
- *  Người nhập điểm và quản trị không tự có quyền chấm. Quản trị lập bảng và xem được mọi lớp; muốn chấm thì tự thêm email của mình vào bảng.
+ * Quyền chấm (nhà trường chốt 30/12/2026): chỉ email được giao lớp ở bảng "Người chấm thi đua" (tab Phân quyền) mới chấm lớp đó.
+ *  Người nhập điểm và quản trị không tự có quyền chấm. Quản trị lập bảng; muốn chấm thì tự thêm email của mình vào bảng.
+ * Quyền xem (nhà trường chốt 31/12/2026): ai cũng xem được mọi lớp, không cần đăng nhập. Người không được giao lớp (trừ quản trị) nhận
+ *  bản công khai: chỉ tổng số sao mỗi lần chấm, không có điểm khảo sát, sao từng tiêu chí, lý do nghỉ.
  *  Bảng lưu ở Script Property TD_NGUOI_CHAM dạng {"email":["3A1","3B1"]}.
  * Dùng chung với Code.gs: ss_, xacThucToken_, vaiTro_, readDM_, readData_, trangThaiLop_, anhThangLop_, monYeu_, dsNghi_, chuanTen_, isoHomNay_,
  * canQuanTri_.
@@ -26,12 +28,14 @@ function tdBangCham_() {
   Object.keys(b || {}).forEach(e => { const ds = lop.filter(l => b[e].includes(l)); if (ds.length) kq[e] = ds; });
   return kq;
 }
-/** Người gọi, các lớp được chấm và các lớp được xem. */
+/** Người gọi và các lớp được chấm; không đăng nhập thì là khách, chỉ xem. */
 function tdNguoi_(req) {
-  if (!req.idToken) throw new Error('Cần đăng nhập Google bằng email được giao lớp để dùng mục Thi đua.');
-  const u = xacThucToken_(req.idToken), cham = tdBangCham_()[u.email] || [];
-  return { ...u, cham, xem: vaiTro_(u.email) === 'admin' ? readDM_().lop.map(l => l.lop) : cham };
+  if (!req.idToken) return { email: '', cham: [], quanTri: false };
+  const u = xacThucToken_(req.idToken);
+  return { ...u, cham: tdBangCham_()[u.email] || [], quanTri: vaiTro_(u.email) === 'admin' };
 }
+/** Phiếu cho người xem công khai: chỉ còn tổng số sao, ví dụ "2112" thành "6"; bỏ em nghỉ. */
+const tdPhieuCongKhai_ = p => p && Object.fromEntries(Object.entries(p).filter(([, v]) => v !== 'N').map(([ten, v]) => [ten, String([...v].reduce((a, x) => a + Number(x), 0))]));
 /** Ghi thay đổi quyền vào trang nhật ký chung. */
 function tdNhatKy_(nguoi, moTa) {
   const sh = ss_().getSheetByName(CFG.SHEET.NHAT_KY);
@@ -93,27 +97,29 @@ function tdDoc_(sh, namHoc, lop) {
   return dong.map(d => { const r = v[d - dau]; return { dong: d, dau: r[2], kieu: r[3] === 'tuan' ? 'tuan' : 'ngay', d: r.slice(4, 9).map(doc), t: doc(r[9]) }; });
 }
 
-/** Trả kèm dsLop (lớp được xem), cham (lớp được chấm). req.lop trống hoặc ngoài quyền: lấy lớp đầu tiên được giao.
+/** Trả kèm dsLop (mọi lớp), cham (lớp được chấm), congKhai (bản rút gọn cho người xem). req.lop trống hoặc không còn: lấy lớp đầu tiên được giao, khách thì lớp đầu danh mục.
  * Học sinh, điểm khảo sát dưới 5 theo tháng và các tuần đã chấm của một lớp. */
 function layThiDua(req) {
-  const u = tdNguoi_(req);
-  if (!u.xem.length) throw new Error('Tài khoản ' + u.email + ' chưa được giao lớp nào để chấm thi đua. Liên hệ quản trị để được giao lớp.');
-  const { dm, namHoc, lop } = tdLop_({ ...req, lop: u.xem.includes(String(req.lop || '')) ? req.lop : u.cham[0] || u.xem[0] }), homNay = isoHomNay_();
+  const u = tdNguoi_(req), dsLop = readDM_().lop.map(l => l.lop);
+  const { dm, namHoc, lop } = tdLop_({ ...req, lop: dsLop.includes(String(req.lop || '')) ? req.lop : u.cham[0] || dsLop[0] }), homNay = isoHomNay_();
+  const congKhai = !u.quanTri && !u.cham.includes(lop), phieu = p => congKhai ? tdPhieuCongKhai_(p) : p;
   const cua = readData_(namHoc).filter(r => r.lop === lop);
   const nay = 'Tháng ' + homNay.slice(5, 7), nghi = dsNghi_(namHoc, dm.thang.includes(nay) ? nay : dm.thang[dm.thang.length - 1]);
   const hs = !cua.length ? [] : trangThaiLop_(dm, cua).hocSinh
     .filter(h => !nghi.has(lop + '|' + chuanTen_(h.hoTen).toLowerCase())).sort((a, b) => a.stt - b.stt).map(h => h.hoTen);
   const ks = {};
-  dm.thang.forEach(th => {
+  if (!congKhai) dm.thang.forEach(th => {
     const ds = anhThangLop_(dm, cua, th).filter(h => h.coDiemThang && Object.keys(h.diem).some(m => h.diem[m] !== null));
     if (ds.length) ks[th] = Object.fromEntries(ds.filter(h => monYeu_(h).length)
       .map(h => [h.hoTen, monYeu_(h).map(m => m + ' ' + String(h.diem[m]).replace('.', ',')).join(', ')]));
   });
-  return { lop, dsLop: u.xem, cham: u.cham, hs, ks, homNay, tuan: tdDoc_(tdSheet_(false), namHoc, lop).map(({ dau, kieu, d, t }) => ({ dau, kieu, d, t })) };
+  return { lop, dsLop, cham: u.cham, congKhai, hs, ks, homNay,
+    tuan: tdDoc_(tdSheet_(false), namHoc, lop).map(({ dau, kieu, d, t }) => ({ dau, kieu, d: d.map(phieu), t: phieu(t) })) };
 }
 
 /** Lưu MỘT lần chấm: req { namHoc, lop, dau: thứ Hai yyyy-MM-dd, kieu: 'ngay'|'tuan', ngay: 0..4, phieu }. */
 function luuThiDua(req) {
+  if (!req.idToken) throw new Error('Cần đăng nhập Google bằng email được giao lớp để chấm thi đua.');
   const u = tdNguoi_(req), { namHoc, lop } = tdLop_(req);
   if (!u.cham.includes(lop)) throw new Error('Tài khoản ' + u.email + ' chưa được giao chấm thi đua lớp ' + lop + '.');
   const dau = String(req.dau || ''), kieu = req.kieu === 'tuan' ? 'tuan' : 'ngay', ngay = Number(req.ngay), y = Number(namHoc.slice(0, 4));
