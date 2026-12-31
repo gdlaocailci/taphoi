@@ -91,6 +91,9 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
+                            <button id="btnKhacPhucToanTruong" type="button" onclick="moKhacPhucToanTruong()" class="hidden bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1.5 transition cursor-pointer" title="Sửa Tiết PPCT và tên bài lệch của mọi lớp trong tuần đang chọn, xem danh sách trước khi lưu">
+                                <span>⚡ Khắc phục toàn trường</span>
+                            </button>
                             <button onclick="xuatExcelBaoCaoDoiChieu()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1.5 transition cursor-pointer" title="Xuất danh sách chênh lệch ra file Excel">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                                 <span>Xuất Excel</span>
@@ -772,6 +775,7 @@
         khoiTaoGiaoDienDoiChieu();
         const modal = document.getElementById('modalDoiChieuTkbSdb');
         if (modal) modal.classList.remove('hidden');
+        document.getElementById('btnKhacPhucToanTruong')?.classList.toggle('hidden', !coToanQuyenSDB);
 
         const coDuLieuSdbRAM = (typeof duLieuTKBGopDaMap !== 'undefined' && Array.isArray(duLieuTKBGopDaMap) && duLieuTKBGopDaMap.length > 0);
         if (!coDuLieuSdbRAM && typeof taiDuLieuSoDauBaiTuMayChu === 'function') {
@@ -1643,6 +1647,211 @@
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'DoiChieu_TKB_SDB');
         XLSX.writeFile(wb, `BaoCao_DoiChieu_TKB_SoDauBai_Tuan_${document.getElementById('locTuanDoiChieu')?.value || 'All'}.xlsx`);
+    };
+
+    // -------------------------------------------------------------------------
+    // 10. KHẮC PHỤC TOÀN TRƯỜNG: SỬA LỆCH TIẾT PPCT / TÊN BÀI CỦA MỌI LỚP TRONG 1 TUẦN, LƯU MỘT LƯỢT
+    // Chỉ xử lý loại LECH_PPCT. Giữ chữ ký, nhận xét, xếp loại, chuyên cần, tiết KT và tên bài GV tự gõ.
+    // Lệch môn, thiếu/dư tiết, lệch giáo viên, lớp chưa lưu sổ: chỉ báo, không tự sửa.
+    // -------------------------------------------------------------------------
+    const SO_DONG_MOI_LUOT_LUU = 300;
+    let dsKhacPhucToanTruong = [];
+    let tuanKhacPhucToanTruong = 0;
+    const maHoaHtml = (s) => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    // Tên các bài có trong PPCT, gom theo khối + môn (để phân biệt với tên GV tự gõ)
+    function lapTuDienTenBaiPPCT() {
+        let monDaChuan = {}, ketQua = {};
+        Object.keys(tuDienPPCTToanCuc).forEach(k => {
+            let p = k.split('_');
+            if (monDaChuan[p[1]] === undefined) monDaChuan[p[1]] = chuanHoaMonHoc(p[1]);
+            let khoa = `${p[0]}_${monDaChuan[p[1]]}`;
+            (ketQua[khoa] = ketQua[khoa] || new Set()).add(chuanHoaChuoi(tuDienPPCTToanCuc[k]));
+        });
+        return ketQua;
+    }
+
+    // Tải lại tuần cần sửa từ máy chủ để không ghi đè nhận xét, chữ ký GV vừa lưu
+    async function taiMoiTuanTruocKhiSua(tuan) {
+        let luyKeCu = window.ppctLuyKeTheoTuanSDB && window.ppctLuyKeTheoTuanSDB[tuan];
+        let tuanDauCuaSo = (window.daLocGanDaySDB && window.tuanCuaSoDaTaiSDB) ? (parseInt(window.tuanCuaSoDaTaiSDB.tu, 10) || 1) : 1;
+        if (window.dsTuanDaNapSDB) window.dsTuanDaNapSDB.delete(tuan);
+        await window.taiBoSungTuanCuSoDauBai(tuan);
+        if (!window.dsTuanDaNapSDB || !window.dsTuanDaNapSDB.has(tuan)) throw new Error('không tải được dữ liệu mới nhất của tuần này');
+        if (tuan >= tuanDauCuaSo && window.ppctLuyKeTheoTuanSDB) { // Tuần trong cửa sổ: vẫn đếm lũy kế như bảng đối chiếu
+            if (luyKeCu) window.ppctLuyKeTheoTuanSDB[tuan] = luyKeCu;
+            else delete window.ppctLuyKeTheoTuanSDB[tuan];
+        }
+    }
+
+    function lapDanhSachKhacPhucToanTruong(tuan) {
+        let tenTheoMon = lapTuDienTenBaiPPCT();
+        return ketQuaDoiChieuToanCuc.filter(x => x.loaiLoi === 'LECH_PPCT' && x.tuan === tuan).map(x => {
+            let d = duLieuTKBGopDaMap[window._mapKhoaTkbGopSDB.get(`${tuan}_${x.lop}_${x.thu.toLowerCase()}_${chuanHoaBuoi(x.buoi)}_${x.tiet}`)];
+            if (!d || d.DaLuu !== true || !/^\d+$/.test(String(x.tkbTietPPCT))) return null;
+            let khoi = (x.lop.match(/\d+/) || [''])[0];
+            let tapTen = tenTheoMon[`${khoi}_${chuanHoaMonHoc(x.sdbMon)}`] || new Set();
+            let tenCu = String(d['TenBai_Thuc'] || '').trim();
+            let giuTenGV = tenCu !== '' && !tapTen.has(chuanHoaChuoi(tenCu));
+            return {
+                d: d, lop: x.lop, thu: x.thu, buoi: x.buoi, tiet: x.tiet, mon: String(d['Môn Học']).trim(),
+                soCu: String(d['TietPPCT_Thuc'] || '').trim(), soMoi: String(x.tkbTietPPCT),
+                tenCu: tenCu, tenMoi: (giuTenGV || !x.tkbTenBai) ? tenCu : String(x.tkbTenBai).replace(/\r?\n/g, ' ').trim(), giuTenGV: giuTenGV
+            };
+        }).filter(x => x && (x.soCu !== x.soMoi || x.tenCu !== x.tenMoi));
+    }
+
+    window.moKhacPhucToanTruong = async function() {
+        const btn = document.getElementById('btnKhacPhucToanTruong');
+        if (!coToanQuyenSDB) return alert('⛔ Chỉ tài khoản quản trị được khắc phục toàn trường vì chức năng này sửa cả tiết của giáo viên khác.');
+        const tuan = parseInt(document.getElementById('locTuanDoiChieu')?.value, 10) || 0;
+        if (!tuan) return alert('Vui lòng chọn một tuần cụ thể ở ô "Tuần" trước khi khắc phục toàn trường.');
+        if (coThayDoiChuaLuu_SDB) return alert('⚠️ Sổ đầu bài đang mở có dữ liệu chưa lưu. Hãy lưu lại trước khi khắc phục toàn trường.');
+
+        const chuGoc = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<div class="dong-ho-quay dhq-nho text-white"></div><span>Đang tải...</span>'; }
+        try {
+            await taiMoiTuanTruocKhiSua(tuan);
+            if (window.kiemTraTuanDaKhoa(tuan)) return alert(`⛔ Sổ đầu bài Tuần ${tuan} đã bị khóa toàn trường. Vui lòng mở khóa trước khi khắc phục!`);
+            thucThiQuetDoiChieuTrenRAM();
+            dsKhacPhucToanTruong = lapDanhSachKhacPhucToanTruong(tuan);
+            tuanKhacPhucToanTruong = tuan;
+            if (dsKhacPhucToanTruong.length === 0) return alert(`Tuần ${tuan} không còn tiết nào lệch Tiết PPCT / Tên bài cần sửa.`);
+            veHopKhacPhucToanTruong();
+        } catch (loi) {
+            alert('Chưa khắc phục được: ' + loi.message);
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = chuGoc; }
+        }
+    };
+
+    function veHopKhacPhucToanTruong() {
+        window.dongKhacPhucToanTruong();
+        let theoLop = {};
+        dsKhacPhucToanTruong.forEach(x => { (theoLop[x.lop] = theoLop[x.lop] || []).push(x); });
+        let soChiBao = ketQuaDoiChieuToanCuc.filter(x => x.loaiLoi !== 'LECH_PPCT').length;
+        let soGiuTen = dsKhacPhucToanTruong.filter(x => x.giuTenGV).length;
+
+        let htmlLop = Object.keys(theoLop).map(lop => `
+            <details class="bg-white border border-slate-300 rounded-lg mb-1.5">
+                <summary class="px-3 py-1.5 cursor-pointer text-sm font-bold text-slate-800">
+                    <label class="cursor-pointer"><input type="checkbox" class="chon-lop-kptt" value="${maHoaHtml(lop)}" checked onchange="capNhatSoKhacPhucToanTruong()"> Lớp ${maHoaHtml(lop)}</label>
+                    <span class="text-slate-600 font-semibold">(${theoLop[lop].length} tiết)</span>
+                </summary>
+                <div class="overflow-auto px-3 pb-2"><table class="w-full border-collapse text-xs">
+                    <tr class="bg-slate-100"><th class="border border-slate-300 p-1">Tiết</th><th class="border border-slate-300 p-1">Môn</th><th class="border border-slate-300 p-1">Tiết PPCT</th><th class="border border-slate-300 p-1 text-left">Tên bài sau khi sửa</th></tr>
+                    ${theoLop[lop].map(x => `<tr>
+                        <td class="border border-slate-300 p-1 text-center whitespace-nowrap">${x.thu}, ${x.buoi} T${maHoaHtml(x.tiet)}</td>
+                        <td class="border border-slate-300 p-1 text-center">${maHoaHtml(x.mon)}</td>
+                        <td class="border border-slate-300 p-1 text-center font-bold whitespace-nowrap">${maHoaHtml(x.soCu || 'trống')} → ${x.soMoi}</td>
+                        <td class="border border-slate-300 p-1">${maHoaHtml(x.tenMoi)}${x.giuTenGV ? ' <b class="text-amber-700">(giữ tên GV gõ)</b>' : ''}</td></tr>`).join('')}
+                </table></div>
+            </details>`).join('');
+
+        document.body.insertAdjacentHTML('beforeend', `
+            <div id="hopKhacPhucToanTruong" class="fixed inset-0 bg-black/60 flex items-center justify-center p-2 font-sans" style="z-index: 130;">
+                <div class="bg-white rounded-xl shadow-2xl w-full flex flex-col overflow-hidden border border-slate-300" style="max-width: 820px; max-height: 88vh;">
+                    <div class="bg-teal-700 text-white px-4 py-3 font-extrabold text-base flex-none">Khắc phục toàn trường: Tuần ${tuanKhacPhucToanTruong}</div>
+                    <div class="px-4 py-2.5 text-sm text-slate-700 border-b border-slate-300 flex-none">
+                        <p>Sửa số Tiết PPCT và tên bài. Giữ nguyên chữ ký, nhận xét, xếp loại, chuyên cần và tiết KT.</p>
+                        ${soGiuTen > 0 ? `<p class="text-amber-700 font-semibold">${soGiuTen} tiết có tên bài giáo viên tự gõ: chỉ sửa số, giữ tên.</p>` : ''}
+                        ${soChiBao > 0 ? `<p class="text-red-700 font-semibold">${soChiBao} mục lệch môn, giáo viên hoặc lớp chưa lưu sổ không sửa ở đây, xem trong bảng đối chiếu.</p>` : ''}
+                        <label class="font-bold cursor-pointer"><input type="checkbox" id="chonHetLopKPTT" checked onchange="document.querySelectorAll('.chon-lop-kptt').forEach(o => { o.checked = this.checked; }); capNhatSoKhacPhucToanTruong();"> Chọn tất cả ${Object.keys(theoLop).length} lớp</label>
+                    </div>
+                    <div class="flex-1 overflow-auto bg-slate-50 p-3">${htmlLop}</div>
+                    <div class="px-4 py-2.5 bg-slate-100 border-t border-slate-300 flex justify-end items-center gap-2 flex-none">
+                        <button type="button" id="btnHuyKPTT" onclick="dongKhacPhucToanTruong()" class="bg-slate-600 hover:bg-slate-700 text-white font-bold px-4 py-1.5 rounded-lg text-sm cursor-pointer">Hủy</button>
+                        <button type="button" id="btnLuuKPTT" onclick="luuKhacPhucToanTruong()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-4 py-1.5 rounded-lg text-sm cursor-pointer"></button>
+                    </div>
+                </div>
+            </div>`);
+        window.capNhatSoKhacPhucToanTruong();
+    }
+
+    window.dongKhacPhucToanTruong = function() {
+        document.getElementById('hopKhacPhucToanTruong')?.remove();
+    };
+
+    function layDongDaChonKPTT() {
+        let lopChon = new Set(Array.from(document.querySelectorAll('.chon-lop-kptt:checked')).map(o => o.value));
+        return dsKhacPhucToanTruong.filter(x => lopChon.has(x.lop));
+    }
+
+    window.capNhatSoKhacPhucToanTruong = function() {
+        let ds = layDongDaChonKPTT();
+        let btn = document.getElementById('btnLuuKPTT');
+        btn.disabled = ds.length === 0;
+        btn.innerText = `Sửa và lưu ${ds.length} tiết (${new Set(ds.map(x => x.lop)).size} lớp)`;
+    };
+
+    function taiExcelSoLieuCuKPTT(ds) {
+        const ws = XLSX.utils.json_to_sheet(ds.map(x => ({
+            'Tuần': tuanKhacPhucToanTruong, 'Lớp': x.lop, 'Thứ': x.thu, 'Buổi': x.buoi, 'Tiết': x.tiet, 'Môn': x.mon,
+            'Tiết PPCT cũ': x.soCu, 'Tên bài cũ': x.tenCu, 'Tiết PPCT mới': x.soMoi, 'Tên bài mới': x.tenMoi, 'Chữ ký GV': x.d['ChuKy_Thuc'] || ''
+        })));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'SoLieuCu');
+        XLSX.writeFile(wb, `SoLieuCu_TietPPCT_Tuan_${tuanKhacPhucToanTruong}.xlsx`);
+    }
+
+    window.luuKhacPhucToanTruong = async function() {
+        let ds = layDongDaChonKPTT();
+        if (ds.length === 0) return;
+        if (typeof XLSX === 'undefined') return alert('Chưa tải được thư viện Excel để lưu bản số liệu cũ. Hãy tải lại trang rồi thử lại.');
+        const btn = document.getElementById('btnLuuKPTT');
+        const btnHuy = document.getElementById('btnHuyKPTT');
+        btn.disabled = true; btnHuy.disabled = true;
+
+        const tuan = tuanKhacPhucToanTruong;
+        const namHoc = namHocHeThongSDB || ((typeof thongSoHocVu !== 'undefined' && thongSoHocVu.NAM_HOC) ? thongSoHocVu.NAM_HOC : '');
+        let soDaLuu = 0;
+        try {
+            // Tải lại lần nữa ngay trước khi ghi: người dùng có thể xem danh sách khá lâu, GV khác vừa lưu thêm
+            btn.innerText = 'Đang kiểm tra dữ liệu mới nhất...';
+            const khoaDong = (x) => `${x.lop}_${x.thu}_${x.buoi}_${x.tiet}_${x.mon}_${x.soMoi}`;
+            const daXem = new Set(ds.map(khoaDong));
+            await taiMoiTuanTruocKhiSua(tuan);
+            if (window.kiemTraTuanDaKhoa(tuan)) throw new Error('tuần này vừa bị khóa');
+            thucThiQuetDoiChieuTrenRAM();
+            ds = lapDanhSachKhacPhucToanTruong(tuan).filter(x => daXem.has(khoaDong(x)));
+            if (ds.length === 0) throw new Error('các tiết đã chọn vừa được người khác sửa xong');
+            taiExcelSoLieuCuKPTT(ds);
+            for (let i = 0; i < ds.length; i += SO_DONG_MOI_LUOT_LUU) {
+                let lo = ds.slice(i, i + SO_DONG_MOI_LUOT_LUU);
+                btn.innerText = `Đang lưu ${soDaLuu}/${ds.length} tiết...`;
+                const phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', body: JSON.stringify({
+                    thaoTac: 'luuSoDauBaiDongBo', tuan: String(tuan), namHoc: namHoc, lop: 'TOAN_TRUONG',
+                    emailTruyCap: window.dinhDanhGiaoVienToanCuc || maGvDangNhapHeThong,
+                    duLieu: lo.map(x => ({
+                        maLuuTru: `${namHoc ? namHoc + '_' : ''}${tuan}_${x.lop}_${x.thu}_${x.buoi}_${x.tiet}`, namHoc: namHoc,
+                        tuan: tuan, maLop: x.lop, thu: x.thu, ngay: x.d['Ngày'] || '', buoi: x.buoi, tiet: x.tiet, mon: x.mon,
+                        tietPPCT: x.soMoi, tenBai: x.tenMoi,
+                        nhanXet: x.d['NhanXet_Thuc'] || '', xepLoai: x.d['XepLoai_Thuc'] || '', chuKy: x.d['ChuKy_Thuc'] || '',
+                        chuyenCan: x.d['ChuyenCan_Thuc'] || '', chiTietChuyenCan: x.d['ChiTietChuyenCan'] || null
+                    }))
+                }) });
+                const ketQua = await phanHoi.json();
+                if (ketQua.trangThai !== 'thanh_cong') throw new Error(ketQua.thongBao || 'máy chủ từ chối');
+                lo.forEach(x => {
+                    x.d['TietPPCT_Thuc'] = x.soMoi;
+                    x.d['TenBai_Thuc'] = x.tenMoi;
+                    delete x.d._tietPpctChuanKhoa;
+                    delete x.d._tenBaiChuanKhoa;
+                });
+                soDaLuu += lo.length;
+            }
+            alert(`✅ Đã sửa và lưu ${soDaLuu} tiết của ${new Set(ds.map(x => x.lop)).size} lớp (Tuần ${tuan}).\n\nSố liệu cũ nằm trong tệp Excel vừa tải về máy.`);
+        } catch (loi) {
+            alert(`Lưu chưa xong: ${loi.message}\n\nĐã lưu ${soDaLuu}/${ds.length} tiết. Bấm "Khắc phục toàn trường" lần nữa để làm tiếp phần còn lại.`);
+        } finally {
+            window.dongKhacPhucToanTruong();
+            if (soDaLuu > 0) {
+                if (typeof window.xayDungChiMucNhanhSDB === 'function') window.xayDungChiMucNhanhSDB();
+                capNhatSnapshotCacheSoDauBai();
+                if (document.getElementById('chonLopSo')?.value && !coThayDoiChuaLuu_SDB) thucThiKetXuatSoDauBaiLenLuoi();
+            }
+            thucThiQuetDoiChieuTrenRAM();
+        }
     };
 
     if (document.readyState === 'loading') {
