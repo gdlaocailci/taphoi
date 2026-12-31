@@ -3885,7 +3885,7 @@ function chonMucPPCT(soTiet, tenBai, event) {
         danhDauDongThayDoi(trHienTai);
 
         // [NÂNG CẤP]: Tự động tịnh tiến số tiết PPCT và tên bài dạy cho các tiết liền sau cùng môn trong tuần
-        // (bỏ qua tiết KT; tiết đã ký giữ nguyên số)
+        // (bỏ qua tiết KT; tiết đã ký vẫn được tịnh tiến)
         let tietBatDauTinhTien = parseInt(soTiet, 10);
         if (!isNaN(tietBatDauTinhTien)) {
             window.danhLaiSoPPCTSauDongSDB(trHienTai, tietBatDauTinhTien, trangThaiKhungPPCT.mon, trangThaiKhungPPCT.khoi);
@@ -3961,8 +3961,9 @@ window.laySoPPCTTruocDongSDB = function(tr) {
 
 // Đánh số lại Tiết PPCT (và tên bài theo PPCT) cho các tiết cùng môn phía sau dòng mốc trong tuần đang mở.
 // soMoc = số PPCT của tiết thường gần nhất tính tới dòng mốc. Tiết KT không chiếm số;
-// tiết đã ký hoặc không có quyền sửa giữ nguyên số, các tiết sau nối tiếp từ số đó.
-// gomTietGvKhac = true (đặt/bỏ KT): tiết chưa ký của GV khác dạy cùng môn cũng được lùi số.
+// - Chọn số tay (mặc định): tịnh tiến/lùi liên tục mọi tiết sau mà người dùng sửa được, kể cả tiết đã ký; bỏ qua tiết của GV khác.
+// - gomTietGvKhac = true (đặt/bỏ KT): tiết chưa ký của GV khác dạy cùng môn cũng được lùi số;
+//   tiết đã ký giữ nguyên số, các tiết sau nối tiếp từ số đó.
 window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi, gomTietGvKhac) {
     if (!trMoc) return 0;
     let monChuan = chuanMonPPCTSDB(monGoc || window.layMonCuaDongSDB(trMoc));
@@ -3982,7 +3983,8 @@ window.danhLaiSoPPCTSauDongSDB = function(trMoc, soMoc, monGoc, khoi, gomTietGvK
         let inpTietSau = trSau.querySelector('td[data-loai="tiet"] input');
         let giaTriSau = docTietPPCTCuaDongSDB(trSau);
         if (window.laTietKiemTraSDB(giaTriSau)) continue;
-        if (!inpTietSau || (inpTietSau.disabled && !gomTietGvKhac) || window.dongDaKyTenSDB(trSau)) {
+        if (!gomTietGvKhac && (!inpTietSau || inpTietSau.disabled)) continue;
+        if (gomTietGvKhac && (!inpTietSau || window.dongDaKyTenSDB(trSau))) {
             dem = parseInt(giaTriSau, 10) || (dem + 1); // Giữ nguyên số đã có và nối tiếp từ đó (tránh trùng số)
             continue;
         }
