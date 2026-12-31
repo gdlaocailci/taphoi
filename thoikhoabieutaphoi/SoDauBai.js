@@ -2701,8 +2701,9 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             if (laTietKT) {
                 dong['TietPPCT_Thuc'] = 'KT'; // Tiết kiểm tra: giữ "KT" và tên bài GV đã ghi, không chiếm số PPCT
             } else if (!dong['TietPPCT_Thuc'] || dong.DaDongBoTKB || dong['DaLuu'] !== true) {
+                let tenBaiTheoSoCu = timTenBaiChuanSDB(khoiChon, mon, dong['TietPPCT_Thuc']); // Tên đang là tên PPCT của số cũ thì đổi theo số mới; tên GV tự gõ giữ nguyên
                 dong['TietPPCT_Thuc'] = tietPPCTChuan;
-                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB) {
+                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB || dong['TenBai_Thuc'] === tenBaiTheoSoCu) {
                     dong['TenBai_Thuc'] = timTenBaiChuanSDB(khoiChon, mon, tietPPCTChuan);
                 }
             } else {
@@ -3312,6 +3313,116 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
     }, 50);
 }
 
+// =========================================================================
+// [LAN SỐ TIẾT PPCT SANG TUẦN SAU]: Lưu tuần N có đổi số Tiết PPCT của môn nào thì các tiết môn đó
+// ở những tuần sau ĐÃ LƯU SỔ được đánh số nối tiếp (kèm tên bài theo PPCT), kể cả tiết đã ký; chữ ký, nhận xét giữ nguyên.
+// Không đụng: tiết KT (không chiếm số), tiết GV khác và tiết ở tuần đã khóa (vẫn chiếm số, giữ nguyên giá trị).
+// =========================================================================
+
+// Số PPCT của tiết cuối cùng thuộc một môn trên lưới (tiết không có quyền sửa chỉ tính là chiếm 1 số)
+function laySoPPCTCuoiLuoiSDB(monChuan) {
+    let dem = 0;
+    document.querySelectorAll('#vungHienThiSoDauBai .bang-so-dau-bai-container table tbody tr').forEach(tr => {
+        if (chuanMonPPCTSDB(window.layMonCuaDongSDB(tr)) !== monChuan) return;
+        let giaTri = docTietPPCTCuaDongSDB(tr);
+        if (window.laTietKiemTraSDB(giaTri)) return;
+        let inp = tr.querySelector('td[data-loai="tiet"] input');
+        dem = (dem > 0 && (!inp || inp.disabled)) ? dem + 1 : (parseInt(giaTri, 10) || dem + 1);
+    });
+    return dem;
+}
+
+// Từ gói dữ liệu mới tải của các tuần sau, lập danh sách dòng cần ghi lại số tiết/tên bài
+function lapDanhSachLanPPCTSDB(goiMoi, lop, tuanSo, soCuoiTheoMon, quyenQuanTri, maGvLC) {
+    let khoi = (lop.match(/\d+/) || [''])[0];
+    let khoaSlot = (tuan, thu, buoi, tiet) => `${parseInt(String(tuan).replace(/\D/g, ''), 10) || 0}_${lop}_${String(thu || '').trim().toLowerCase()}_${String(buoi || '').trim().toLowerCase() === 'sáng' ? 'sáng' : 'chiều'}_${String(tiet || '').trim()}`;
+    let laLopNay = (ma) => String(ma || '').trim().toUpperCase() === lop;
+
+    let tkb = {};
+    [goiMoi.DATA_TKB, goiMoi.TKB_HIEN_TAI].forEach(ds => (ds || []).forEach(d => {
+        if (laLopNay(d['G'])) tkb[khoaSlot(d['C'], d['D'], d['E'], d['F'])] = d;
+    }));
+    let banDoTiet = {}; // Sheet có thể có dòng trùng ô tiết: lấy dòng cuối như khi nạp sổ
+    (goiMoi.SO_DAU_BAI || []).forEach(d => {
+        if (laLopNay(d['C']) && /^(thứ|chủ)/i.test(String(d['D'] || '').trim()) && String(d['G'] || '').trim() !== '') banDoTiet[khoaSlot(d['B'], d['D'], d['F'], d['G'])] = d;
+    });
+    const thuTu = { 'thứ 2': 2, 'thứ 3': 3, 'thứ 4': 4, 'thứ 5': 5, 'thứ 6': 6, 'thứ 7': 7, 'chủ nhật': 8 };
+    let dsTiet = Object.keys(banDoTiet).map(khoa => {
+        let p = khoa.split('_');
+        return { khoa: khoa, d: banDoTiet[khoa], tuan: +p[0], thuTu: +p[0] * 1000 + (thuTu[p[2]] || 9) * 100 + (p[3] === 'sáng' ? 0 : 50) + (parseInt(p[4], 10) || 0) };
+    }).filter(x => x.tuan > tuanSo).sort((a, b) => a.thuTu - b.thuTu);
+    let tuanDaLuu = new Set(dsTiet.map(x => x.tuan));
+
+    let dem = { ...soCuoiTheoMon };
+    let ketQua = [];
+    for (let x of dsTiet) {
+        let lienMach = true; // Tuần ở giữa chưa lưu sổ thì chưa đủ căn cứ nối số cho tuần sau nó
+        for (let t = tuanSo + 1; t < x.tuan; t++) if (!tuanDaLuu.has(t)) lienMach = false;
+        if (!lienMach) break;
+
+        let mon = String(x.d['H'] || '').trim();
+        let monChuan = chuanMonPPCTSDB(mon);
+        if (!(monChuan in dem) || window.laTietKiemTraSDB(x.d['I'])) continue;
+        dem[monChuan]++;
+
+        let gvTkb = tkb[x.khoa] && chuanMonPPCTSDB(tkb[x.khoa]['H']) === monChuan ? window.chuanHoaDinhDanhGiaoVien(tkb[x.khoa]['I']) : '';
+        let duocSua = quyenQuanTri || (maGvLC !== '' && gvTkb.split(/[,;&]/).map(g => g.trim()).includes(maGvLC));
+        if (!duocSua || window.kiemTraTuanDaKhoa(x.tuan) || String(x.d['I'] || '').trim() === String(dem[monChuan])) continue;
+
+        ketQua.push({
+            khoa: x.khoa, soCu: String(x.d['I'] || '').trim(),
+            dong: {
+                maLuuTru: x.d['A'] || '', tuan: x.tuan, maLop: lop,
+                thu: x.d['D'], ngay: x.d['E'] || '', buoi: x.d['F'], tiet: x.d['G'], mon: mon,
+                tietPPCT: String(dem[monChuan]),
+                tenBai: timTenBaiChuanSDB(khoi, mon, dem[monChuan]).replace(/\r?\n/g, ' ').trim() || x.d['J'] || '',
+                nhanXet: x.d['K'] || '', xepLoai: x.d['L'] || '', chuKy: x.d['M'] || '', chuyenCan: x.d['N'] || '',
+                chiTietChuyenCan: null
+            }
+        });
+    }
+    return ketQua;
+}
+
+async function lanSoPPCTSangTuanSauSDB(soCuoiTheoMon, lopChon, tuanSo, namHoc, emailTruyCap, quyenQuanTri, maGvLC) {
+    let lop = String(lopChon).trim().toUpperCase();
+    let tuanCuoi = duLieuTKBGopDaMap.reduce((m, d) => (d.DaLuu === true && String(d['Mã Lớp']).trim().toUpperCase() === lop) ? Math.max(m, parseInt(String(d['Tuần']).replace(/\D/g, ''), 10) || 0) : m, 0);
+    if (tuanCuoi <= tuanSo) return;
+
+    try {
+        // Tải lại dữ liệu mới nhất trước khi ghi để không đè nhận xét, chữ ký GV khác vừa lưu
+        let url = `${CAU_HINH_FRONTEND.URL_API_MAY_CHU}?thaoTac=layDuLieuSoDauBai&emailTruyCap=${encodeURIComponent(emailTruyCap)}&taiToanBo=false&tuanTu=${tuanSo + 1}&tuanDen=${tuanCuoi}`;
+        let goiMoi = await (await fetchVoiCoCheThuLai(url, {}, 2, 45000)).json();
+        if (!goiMoi || !Array.isArray(goiMoi.SO_DAU_BAI)) throw new Error((goiMoi && goiMoi.thongBao) || 'không tải được dữ liệu các tuần sau');
+        if (goiMoi.TRANG_THAI_KHOA) duLieuKhoaSoToanCuc = goiMoi.TRANG_THAI_KHOA;
+
+        let ds = lapDanhSachLanPPCTSDB(goiMoi, lop, tuanSo, soCuoiTheoMon, quyenQuanTri, maGvLC);
+        if (ds.length === 0) return;
+        ds.forEach(x => { x.dong.namHoc = namHoc; x.dong.chiTietChuyenCan = (goiMoi.DIEM_DANH_SDB || {})[`${x.dong.tuan}_${lop}_${String(x.dong.thu).trim()}_${x.khoa.split('_')[3]}_${String(x.dong.tiet).trim()}`] || null; });
+
+        let moTa = ds.slice(0, 12).map(x => `- Tuần ${x.dong.tuan}, ${x.dong.thu} (${x.dong.buoi}) tiết ${x.dong.tiet}, ${x.dong.mon}: ${x.soCu || 'trống'} → ${x.dong.tietPPCT}. ${x.dong.tenBai}`).join('\n');
+        if (!confirm(`✅ Đã lưu Tuần ${tuanSo}.\n\nSố Tiết PPCT vừa sửa làm ${ds.length} tiết cùng môn ở các tuần sau của lớp ${lop} phải đổi theo:\n\n${moTa}${ds.length > 12 ? `\n... và ${ds.length - 12} tiết khác.` : ''}\n\nChữ ký và nhận xét giữ nguyên. Bấm [OK] để cập nhật luôn các tuần sau, [Hủy] để giữ như cũ.`)) return;
+
+        let phanHoi = await fetchVoiCoCheThuLai(CAU_HINH_FRONTEND.URL_API_MAY_CHU, { method: 'POST', body: JSON.stringify({
+            thaoTac: 'luuSoDauBaiDongBo', tuan: String(ds[0].dong.tuan), namHoc: namHoc, lop: lopChon, duLieu: ds.map(x => x.dong), emailTruyCap: emailTruyCap
+        }) });
+        let ketQua = await phanHoi.json();
+        if (ketQua.trangThai !== 'thanh_cong') throw new Error(ketQua.thongBao);
+
+        ds.forEach(x => {
+            let d = duLieuTKBGopDaMap[window._mapKhoaTkbGopSDB ? window._mapKhoaTkbGopSDB.get(x.khoa) : -1];
+            if (!d) return;
+            d['TietPPCT_Thuc'] = x.dong.tietPPCT;
+            d['TenBai_Thuc'] = x.dong.tenBai;
+            delete d._tietPpctChuanKhoa;
+            delete d._tenBaiChuanKhoa;
+        });
+        window.hienThongBaoNoiHeThong(`Đã cập nhật số Tiết PPCT và tên bài cho ${ds.length} tiết ở các tuần sau.`);
+    } catch (loi) {
+        alert(`Tuần ${tuanSo} đã lưu, nhưng CHƯA cập nhật được số Tiết PPCT ở các tuần sau: ${loi.message}`);
+    }
+}
+
 async function luuSoDauBaiSangMayChu() {
     let daDangNhap = (typeof window.dinhDanhGiaoVienToanCuc !== 'undefined' && window.dinhDanhGiaoVienToanCuc !== '') || (maGvDangNhapHeThong !== '');
     if (!daDangNhap) {
@@ -3397,6 +3508,8 @@ async function luuSoDauBaiSangMayChu() {
     let duLieuQuetDuoc = [];
     let danhSachThongBao = []; 
     let soDongCoThayDoi = 0; 
+    let monDoiSoPPCT = new Set(); // Môn có Tiết PPCT vừa đổi số -> lan sang các tuần sau khi lưu xong
+    let monDoiKTPPCT = new Set(); // Môn vừa đặt/bỏ tiết KT: giữ quy tắc chỉ đánh số lại trong tuần
     let canThiTietThieuTenBai = false; 
     let loiPhanQuyen = false;
 
@@ -3561,6 +3674,12 @@ async function luuSoDauBaiSangMayChu() {
                         delete window.duLieuDiemDanhSDB[khoaDD];
                     }
 
+                    if (indexTrongRam !== -1 && isDaLuu) {
+                        let dongCu = duLieuTKBGopDaMap[indexTrongRam];
+                        let soCu = String(dongCu['TietPPCT_Thuc'] || '').trim();
+                        if (window.laTietKiemTraSDB(soCu) !== window.laTietKiemTraSDB(tietPPCT)) monDoiKTPPCT.add(chuanMonPPCTSDB(mon));
+                        else if (soCu !== tietPPCT || dongCu.DaDongBoTKB) monDoiSoPPCT.add(chuanMonPPCTSDB(mon));
+                    }
                     if (indexTrongRam !== -1) {
                         duLieuTKBGopDaMap[indexTrongRam]['Mã Lưu Trữ'] = maLuuTruDinhDanh; 
                         duLieuTKBGopDaMap[indexTrongRam]['Ngày'] = ngayHienTai;
@@ -3666,6 +3785,12 @@ async function luuSoDauBaiSangMayChu() {
                           
     if (!confirm(thongBaoGiaoDien)) return;
 
+    let soCuoiTheoMon = {};
+    monDoiSoPPCT.forEach(m => {
+        let soCuoi = monDoiKTPPCT.has(m) ? 0 : laySoPPCTCuoiLuoiSDB(m);
+        if (soCuoi > 0) soCuoiTheoMon[m] = soCuoi;
+    });
+
     const btn = document.getElementById('btnLuuSoDauBai');
     let textGoc = btn.innerHTML;
     btn.innerHTML = `<div class="dong-ho-quay dhq-nho text-white"></div><span class="ml-1">Đang lưu...</span>`;
@@ -3727,6 +3852,9 @@ async function luuSoDauBaiSangMayChu() {
             }
             if (typeof capNhatSoDauBaiNgamLenLuoi === 'function') {
                 capNhatSoDauBaiNgamLenLuoi(tuanChon, lopChon);
+            }
+            if (Object.keys(soCuoiTheoMon).length > 0) {
+                await lanSoPPCTSangTuanSauSDB(soCuoiTheoMon, lopChon, tuanSo, namHocLuu, payload.emailTruyCap, quyenQuanTri, maGvDangNhapLC);
             }
         } else throw new Error(ketQua.thongBao);
     } catch (loi) { 
@@ -4917,7 +5045,7 @@ function veGiaoDienKhungTruot(theInputTiet, khoi, mon, tietTrungTam, tietBatDau,
 
     for (let i = tietBatDau; i <= tietKetThuc; i++) {
         let baiDay = tuDienPPCTToanCuc[`${khoi}_${monGocChuan}_${i}`] || tuDienPPCTToanCuc[`${khoi}_${monPPCT}_${i}`] || 'Chưa có dữ liệu bài dạy';
-        let baiDayAnToan = baiDay.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        let baiDayAnToan = baiDay.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/'/g, "\\'").replace(/"/g, '&quot;');
         
         let cssDangChon = (i === tietTrungTam) ? "bg-blue-100 border-l-4 border-blue-600 font-bold" : "hover:bg-slate-100 border-l-4 border-transparent";
         htmlDanhSach += `<li class="p-2 cursor-pointer border-b border-slate-100 ${cssDangChon}" 
@@ -5153,8 +5281,9 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
             if (laTietKT) {
                 dong['TietPPCT_Thuc'] = 'KT'; // Tiết kiểm tra: giữ "KT" và tên bài GV đã ghi, không chiếm số PPCT
             } else if (!dong['TietPPCT_Thuc'] || dong.DaDongBoTKB || dong['DaLuu'] !== true) {
+                let tenBaiTheoSoCu = timTenBaiChuanSDB(khoiChon, mon, dong['TietPPCT_Thuc']); // Tên đang là tên PPCT của số cũ thì đổi theo số mới; tên GV tự gõ giữ nguyên
                 dong['TietPPCT_Thuc'] = tietPPCTChuan;
-                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB) {
+                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB || dong['TenBai_Thuc'] === tenBaiTheoSoCu) {
                     dong['TenBai_Thuc'] = timTenBaiChuanSDB(khoiChon, mon, tietPPCTChuan);
                 }
             } else {
