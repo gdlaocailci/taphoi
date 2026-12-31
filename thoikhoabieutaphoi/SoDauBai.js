@@ -2575,6 +2575,8 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         dinhMucLopHoacKhoi = { ...(dinhMucKhungCT[khoiChon] || {}) };
     }
 
+    window._nguCanhLechPPCTSDB = { tuan: maxTuanChon, lop: lopChonUpper, demTiet: demTietTienDo, dinhMuc: dinhMucLopHoacKhoi };
+
     let canhBaoHtml = ''; 
     let hasCanhBao = false;
 
@@ -3215,7 +3217,7 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         ? `<button type="button" onclick="window.denTietCuaToiSDB(this)" class="nut-tiet-cua-toi-sdb hide-on-print px-2.5 py-0.5 rounded border text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-xs" title="Bấm để cuộn tới tiết của bạn (ưu tiên tiết chưa ký); bấm tiếp để sang tiết sau">📍 <span data-nhan>Tiết của tôi (${demTietCuaToiSDB})</span></button>`
         : '');
     // [CHỐNG CHỚP KHI TẢI NGẦM]: Lưới mới giống hệt lưới đang hiện (dữ liệu đổi ở lớp/tuần khác) -> giữ nguyên, không vẽ lại
-    let htmlLuoiMoiSDB = theTrangThaiHtml + thanhCanhBaoRender + theHienThiQuyen + htmlBang + htmlChuKy;
+    let htmlLuoiMoiSDB = theTrangThaiHtml + thanhCanhBaoRender + '<div id="canhBaoLechPPCTSDB" class="hide-on-print"></div>' + theHienThiQuyen + htmlBang + htmlChuKy;
     let giuLuoiCuSDB = !!window._dangVeNgamSDB && !coThayDoiChuaLuu_SDB && vungHienThi._htmlLuoiDaVeSDB === htmlLuoiMoiSDB
         && !!vungHienThi.querySelector('.bang-so-dau-bai-container');
     // Tải ngầm có dữ liệu mới: chỉ thay dòng/khối thật sự đổi (lưới cũ còn trên màn hình, không gõ dở)
@@ -3259,6 +3261,8 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
         }
     }
     
+    window.capNhatCanhBaoLechPPCTSDB();
+
     // =========================================================================
     // [KHỐI MỚI 3]: KHÓA NÚT LƯU VÀ ĐỒNG BỘ NẾU TUẦN ĐÃ KHÓA
     // =========================================================================
@@ -3957,6 +3961,62 @@ window.laySoPPCTTruocDongSDB = function(tr) {
     let lopChon = String(document.getElementById('chonLopSo')?.value || '').toUpperCase();
     let boDem = window.tinhBoDemTietPPCTTheoThuTu(lopChon, tuanChon);
     return (boDem[monChuan] || 0) + soDongChuaCoSo;
+};
+
+// [CẢNH BÁO LỆCH SỐ PPCT]: So Tiết PPCT đang ghi trên lưới với số theo thứ tự các tiết đã dạy. Chỉ báo, không sửa số.
+// Không báo khi độ lệch đúng bằng số tiết KT đã có (KT được tính 1 số) hoặc số PPCT đã khớp Khung CT × số tuần.
+window.capNhatCanhBaoLechPPCTSDB = function() {
+    let khung = document.getElementById('canhBaoLechPPCTSDB');
+    let nguCanh = window._nguCanhLechPPCTSDB;
+    if (!khung || !nguCanh) return;
+    let oDangGo = document.activeElement;
+    if (oDangGo && oDangGo.closest('td[data-loai="tiet"]') && oDangGo.dataset.tietCu !== undefined
+        && oDangGo.value !== oDangGo.dataset.tietCu) return; // Đang gõ dở số tiết -> chờ chốt
+
+    let theoMon = {};
+    let thu = '';
+    document.querySelectorAll('#vungHienThiSoDauBai .bang-so-dau-bai-container table tbody tr').forEach(tr => {
+        let oThu = tr.querySelector('td[rowspan] span');
+        if (oThu && /^(Thứ|Chủ)/.test(oThu.textContent.trim())) thu = oThu.textContent.trim();
+        let tenMon = window.layMonCuaDongSDB(tr);
+        let mon = chuanMonPPCTSDB(tenMon);
+        if (!mon) return;
+        if (!theoMon[mon]) theoMon[mon] = { ten: tenMon.replace(/[0-9\(\)]/g, '').trim(), dsTiet: [] };
+        theoMon[mon].dsTiet.push({ thu: thu, giaTri: docTietPPCTCuaDongSDB(tr) });
+    });
+
+    const congTheoMon = (bang) => {
+        let tong = {};
+        Object.keys(bang || {}).forEach(m => { let k = chuanMonPPCTSDB(m); tong[k] = (tong[k] || 0) + (parseInt(bang[m], 10) || 0); });
+        return tong;
+    };
+    let demTiet = congTheoMon(nguCanh.demTiet); // Số tiết đã có đến hết tuần này, gồm cả tiết KT
+    let dinhMuc = congTheoMon(nguCanh.dinhMuc);
+    let boDem = window.tinhBoDemTietPPCTTheoThuTu(nguCanh.lop, nguCanh.tuan);
+    const maHoa = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+    let htmlMon = '';
+    Object.keys(theoMon).forEach(mon => {
+        let { ten, dsTiet } = theoMon[mon];
+        let soThuTu = boDem[mon] || 0;
+        let soKT = Math.max(0, (demTiet[mon] || 0) - dsTiet.length - soThuTu); // Tiết KT của các tuần trước
+        let lechKhung = dinhMuc[mon] > 0 ? dinhMuc[mon] * nguCanh.tuan - (demTiet[mon] || 0) : 0;
+        let dsLech = [];
+        dsTiet.forEach(t => {
+            if (window.laTietKiemTraSDB(t.giaTri)) { soKT++; return; }
+            soThuTu++;
+            let so = parseInt(t.giaTri, 10);
+            if (isNaN(so) || [0, soKT, lechKhung].includes(so - soThuTu)) return;
+            dsLech.push(`ghi ${so}, theo thứ tự là ${soThuTu} (${t.thu})`);
+        });
+        if (dsLech.length === 0) return;
+        htmlMon += `<span title="${maHoa(dsLech.join('\n'))}" class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded border border-amber-300 shadow-xs text-xs">${maHoa(ten)}: ${dsLech[0]}${dsLech.length > 1 ? ` và ${dsLech.length - 1} tiết khác` : ''}</span>`;
+    });
+    let htmlMoi = htmlMon ? `<div class="mb-1.5 px-2.5 py-1 bg-white border-l-4 border-amber-500 shadow-sm text-xs flex flex-col md:flex-row md:items-center gap-2 w-full"><span class="font-extrabold text-amber-800 uppercase tracking-wide text-xs flex-none">Lệch số tiết PPCT:</span><div class="flex flex-wrap gap-2 flex-1">${htmlMon}</div></div>` : '';
+    if (khung._htmlDaVe !== htmlMoi) {
+        khung.innerHTML = htmlMoi;
+        khung._htmlDaVe = htmlMoi;
+    }
 };
 
 // Đánh số lại Tiết PPCT (và tên bài theo PPCT) cho các tiết cùng môn phía sau dòng mốc trong tuần đang mở.
@@ -5442,6 +5502,7 @@ async function thaoTacKhoaMoSoDauBai() {
 // HÀM CẬP NHẬT TỰ ĐỘNG THỐNG KÊ CUỐI TRANG SỔ ĐẦU BÀI TRÊN LƯỚI
 // =========================================================================
 window.capNhatThongKeSDBTrenLuoi = function() {
+    window.capNhatCanhBaoLechPPCTSDB();
     let vungThongKe = document.getElementById('khuVucThongKeSDB');
     if (!vungThongKe) return;
 
