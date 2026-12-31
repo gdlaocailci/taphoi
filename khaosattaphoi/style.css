@@ -839,6 +839,14 @@ body.entry .chan-trang{display:none}
 .td-duong{position:relative;height:16px;border-radius:4px;background:#eef2f7}
 .td-duong i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--blue);transition:width .35s}
 .td-hs.len .td-duong i{background:var(--green)}.td-hs.xuong .td-duong i{background:var(--amber)}
+/* Màn hình giáo viên: màu thanh là hạng trong lớp, số hạng đứng sau thanh */
+.h1{--mh:#f2b01e;--ch:#0f172a}.h2{--mh:#7c3aed;--ch:#fff}.h3{--mh:#db2777;--ch:#fff}.h4{--mh:#14a39a;--ch:#0f172a}.h5{--mh:#2563eb;--ch:#fff}
+.td-lop.hang .td-duong{margin-right:32px}
+.td-lop.hang .td-hs .td-duong i{background:var(--mh,#94a3b8)}
+.td-duong em,.td-mau i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mh);color:var(--ch);font-weight:700;font-size:.8rem;line-height:1;font-style:normal}
+.td-duong em{position:absolute;right:-32px;top:-3px}
+.td-mau{line-height:2}
+.td-tieude{display:flex;justify-content:space-between;gap:6px}.td-tieude b{font-weight:600;margin-left:auto}
 .td-duong::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:2px dashed #94a3b8}
 .td-duong u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:#0f172a;box-shadow:0 0 0 1.5px #fff;z-index:1}
 .td-dem{font-size:.86rem;font-weight:600;white-space:nowrap}
