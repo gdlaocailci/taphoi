@@ -7,8 +7,8 @@
  * - Bậc: Mầm, Chồi, Hoa, Quả ngọt. Tuần đầu giảm giữ bậc, hai tuần liền giảm hạ một bậc, đạt lại mức cũ trả bậc ngay.
  * - Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không đổi sao và không hạ bậc.
  * - Tiến bộ, giữ vững, cần cố gắng: luôn so em với chính em ở kỳ trước.
- * - Màn hình giáo viên tô màu thanh của 5 em dẫn đầu lớp theo hạng; màn chiếu và phiếu gửi phụ huynh không hiện hạng.
- * - Ai cũng xem được mọi lớp, không cần đăng nhập, theo cách hiện của màn chiếu (TD.congKhai). Chỉ email được giao lớp (tab Phân quyền) chấm được lớp đó.
+ * - Màn hình giáo viên và bản chỉ xem tô màu thanh của 5 em dẫn đầu lớp theo hạng; màn chiếu và phiếu gửi phụ huynh không hiện hạng.
+ * - Ai cũng xem được mọi lớp, không cần đăng nhập, không thấy em bị giảm và điểm yếu (TD.congKhai). Chỉ email được giao lớp (tab Phân quyền) chấm được lớp đó.
  * Phiếu một lần chấm: { họ tên: '2112' (sao từng tiêu chí) hoặc 'N' (nghỉ có phép) }. Em không có trong phiếu: chưa chấm.
  * ===================================================================== */
 const TD = { hs: [], tuan: [], ks: {}, homNay: '', nam: '', lop: '', ai: null, luot: 0, kho: {}, xem: 'tuan', vt: { tuan: 0, thang: 0 }, ngay: 0, loc: '', chieu: false,
@@ -25,7 +25,7 @@ const tdDM = iso => iso.slice(8) + '/' + iso.slice(5, 7);
 const tdDau = n => (n > 0 ? '+' : '') + n;
 const tdDuoc = () => AUTH.bat && !!AUTH.email && AUTH.exp - Date.now() > 30000;
 const tdAi = () => tdDuoc() ? AUTH.email + '|' + AUTH.vaiTro : 'khach';
-/** Không hiện hạng, em bị giảm, điểm yếu: khi chiếu cho học sinh và với người chỉ xem. */
+/** Không hiện em bị giảm, điểm yếu: khi chiếu cho học sinh và với người chỉ xem. */
 const tdKin = () => TD.chieu || TD.congKhai;
 
 /* ---------- Tính mức ---------- */
@@ -170,7 +170,7 @@ function tdVe() {
     return;
   }
   const t = TD.tuan[TD.vt.tuan], duocCham = TD.cham.includes(TD.lop), suaKieu = o === 'tuan' && !tdKin() && duocCham, cham = suaKieu && (t.kieu === 'tuan' || TD.ngay >= 0), phieu = tdPhieuNay();
-  const ky = TD.hs.map((h, i) => ({ h, stt: i + 1, ...tdKy(h) })), hien = ky.filter(k => !TD.loc || k.loai === TD.loc), hang = tdKin() ? new Map() : tdHang(ky);
+  const ky = TD.hs.map((h, i) => ({ h, stt: i + 1, ...tdKy(h) })), hien = ky.filter(k => !TD.loc || k.loai === TD.loc), hang = TD.chieu ? new Map() : tdHang(ky);
   const cu = $('tdKetQua').querySelector('.td-lop'), cuon = cu ? cu.scrollTop : 0;
   $('tdKetQua').innerHTML = `<div class="td-cham">
     ${suaKieu ? tdNut('kieu', [['ngay', 'Hằng ngày'], ['tuan', 'Mỗi tuần 1 lần']], t.kieu) : ''}
@@ -182,7 +182,7 @@ function tdVe() {
     ${tdKin() ? '' : `<div class="td-viec"><button type="button" class="btn ghost" id="tdCach" title="Cách tính sao, cờ và bậc" aria-label="Cách tính">?</button>${TD.doi ? '<button type="button" class="btn ghost" id="tdHuy">Bỏ sửa</button>'
       : `<button type="button" class="btn ghost" id="tdIn" title="In phiếu gửi phụ huynh theo kỳ đang xem (${esc(tdLaNgay() ? tdTenNgay() : tdTenKy())}), mỗi em một phiếu">🖨 In phiếu</button>`}${cham ? `<button type="button" class="btn primary" id="tdLuu"${!TD.dangLuu && (TD.doi || !phieu) ? '' : ' disabled'}>${TD.dangLuu ? '<span class="spin"></span> Đang lưu' : TD.doi || !phieu ? '💾 Lưu ' + (t.kieu === 'tuan' ? 'cả tuần' : 'T' + (TD.ngay + 2) + ', ' + tdDM(tdNgay(t, TD.ngay))) : '✓ Đã lưu'}</button>` : ''}</div>`}
   </div>
-  <div class="td-lop${cham ? ' cham' : ' xem'}${tdKin() ? '' : ' hang'}" tabindex="-1">${cham ? `<div class="td-hs td-dau"><span></span><span>Học sinh</span><div class="td-nut">${TD_TC.map(x => `<span title="${x[1]}">${x[0]}</span>`).join('')}<span title="Nghỉ có phép, không tính sao">Nghỉ</span></div><span class="td-tieude">Thanh tiến độ ${tdLaNgay() ? 'T' + (TD.ngay + 2) : 'tuần'}${phieu ? '' : ' (chưa chấm)'} <span class="td-chugiai"><i></i>${tdLaNgay() ? 'lần trước' : 'tuần trước'}</span><b>Hạng</b></span><span>Cờ</span><span>Thay đổi</span></div>` : ''}${hien.map(k => tdDong(k, cham, phieu, hang.get(k.h))).join('') || '<p class="muted">Không có em nào trong nhóm này.</p>'}</div>`;
+  <div class="td-lop${cham ? ' cham' : ' xem'}${TD.chieu ? '' : ' hang'}" tabindex="-1">${cham ? `<div class="td-hs td-dau"><span></span><span>Học sinh</span><div class="td-nut">${TD_TC.map(x => `<span title="${x[1]}">${x[0]}</span>`).join('')}<span title="Nghỉ có phép, không tính sao">Nghỉ</span></div><span class="td-tieude">Thanh tiến độ ${tdLaNgay() ? 'T' + (TD.ngay + 2) : 'tuần'}${phieu ? '' : ' (chưa chấm)'} <span class="td-chugiai"><i></i>${tdLaNgay() ? 'lần trước' : 'tuần trước'}</span><b>Hạng</b></span><span>Cờ</span><span>Thay đổi</span></div>` : ''}${hien.map(k => tdDong(k, cham, phieu, hang.get(k.h))).join('') || '<p class="muted">Không có em nào trong nhóm này.</p>'}</div>`;
   $('tdKetQua').querySelector('.td-lop').scrollTop = cuon;
 }
 const tdTenBac = b => b === null ? 'Chưa chấm' : TD_BAC[b][1] + ' ' + TD_BAC[b][2];
@@ -245,7 +245,7 @@ function tdMoCach() {
     <li>Thanh tháng là trung bình các tuần đã xong, thanh năm học là trung bình các tháng.</li>
     <li>Bậc: ${TD_BAC.map((b, i) => `${b[1]} ${b[2]} ${i ? 'từ ' + b[0] + '%' : 'dưới ' + TD_BAC[1][0] + '%'}`).join(', ')}.</li>
     <li>▲ Tiến bộ: ngày hoặc tuần tăng từ 10 điểm %, tháng hoặc năm tăng từ 5 điểm % so với chính em kỳ trước.</li>
-    <li>Màu thanh là hạng trong lớp ở kỳ đang xem: <span class="td-mau">${['vàng kim', 'tím', 'hồng', 'xanh ngọc', 'xanh dương'].map((m, i) => `<i class="h${i + 1}">${i + 1}</i> ${m}`).join(', ')}</span>, các em còn lại xám xanh. Các em bằng mức thì cùng hạng, cùng màu; nhóm bằng mức vượt quá ${TD_DAU} em dẫn đầu thì giữ màu xám xanh. Hạng chỉ hiện trên màn hình giáo viên, không hiện khi chiếu và trên phiếu gửi phụ huynh.</li>
+    <li>Màu thanh là hạng trong lớp ở kỳ đang xem: <span class="td-mau">${['vàng kim', 'tím', 'hồng', 'xanh ngọc', 'xanh dương'].map((m, i) => `<i class="h${i + 1}">${i + 1}</i> ${m}`).join(', ')}</span>, các em còn lại xám xanh. Các em bằng mức thì cùng hạng, cùng màu; nhóm bằng mức vượt quá ${TD_DAU} em dẫn đầu thì giữ màu xám xanh. Hạng hiện trên màn hình giáo viên và bản chỉ xem, không hiện khi chiếu và trên phiếu gửi phụ huynh.</li>
     <li>Tuần đầu giảm từ 10 điểm %: giữ bậc và nhắc giáo viên. Hai tuần liền giảm và mức đã thấp hơn bậc đang giữ: hạ một bậc. Đạt lại mức cũ thì trả bậc ngay, cờ và sao đã có không bị trừ.</li>
     <li>Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không hạ bậc.</li></ul>`;
   $('hopThoai').hidden = false;
