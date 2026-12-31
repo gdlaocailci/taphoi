@@ -1,7 +1,7 @@
 /**
  * THI ĐUA HẰNG NGÀY – tệp riêng trong dự án Apps Script (cạnh Code.gs, Config.gs, ChamBaiPDF.gs, BaiKiemTra.gs).
  * Cách cài: dự án Apps Script > dấu + > Tập lệnh > đặt tên ThiDua > dán toàn bộ tệp này > Lưu,
- * thay Code.gs bằng bản có PHIEN_BAN từ 2026-12-30.1 rồi Triển khai > Quản lý triển khai > Sửa > Phiên bản mới.
+ * thay Code.gs bằng bản có PHIEN_BAN từ 2026-12-31.1 rồi Triển khai > Quản lý triển khai > Sửa > Phiên bản mới.
  *
  * Trang tính ThiDua (tự tạo): mỗi dòng là một tuần của một lớp. Ô Thứ 2 ... Thứ 6, Cả tuần chứa phiếu chấm dạng
  * {"Họ tên":"2112"}: số sao (0, 1, 2) của nề nếp, học tập trên lớp, tự học và chuẩn bị bài, hợp tác; "N" là nghỉ có phép.
@@ -11,7 +11,7 @@
  *  bản công khai: chỉ tổng số sao mỗi lần chấm, không có điểm khảo sát, sao từng tiêu chí, lý do nghỉ.
  *  Bảng lưu ở Script Property TD_NGUOI_CHAM dạng {"email":["3A1","3B1"]}.
  * Dùng chung với Code.gs: ss_, xacThucToken_, vaiTro_, readDM_, readData_, trangThaiLop_, anhThangLop_, monYeu_, dsNghi_, chuanTen_, isoHomNay_,
- * canQuanTri_.
+ * canQuanTri_, nhoTam_, doiNho_, khoaGhi_.
  */
 const TD_SHEET_ = 'ThiDua';
 const TD_COT_ = ['Năm học', 'Lớp', 'Đầu tuần', 'Kiểu', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Cả tuần', 'Người chấm', 'Email', 'Cập nhật lúc'];
@@ -30,9 +30,9 @@ function tdBangCham_() {
 }
 /** Người gọi và các lớp được chấm; không đăng nhập thì là khách, chỉ xem. */
 function tdNguoi_(req) {
-  if (!req.idToken) return { email: '', cham: [], quanTri: false };
+  if (!req.idToken) return { email: '', cham: [] };
   const u = xacThucToken_(req.idToken);
-  return { ...u, cham: tdBangCham_()[u.email] || [], quanTri: vaiTro_(u.email) === 'admin' };
+  return { ...u, cham: tdBangCham_()[u.email] || [] };
 }
 /** Phiếu cho người xem công khai: chỉ còn tổng số sao, ví dụ "2112" thành "6"; bỏ em nghỉ. */
 const tdPhieuCongKhai_ = p => p && Object.fromEntries(Object.entries(p).filter(([, v]) => v !== 'N').map(([ten, v]) => [ten, String([...v].reduce((a, x) => a + Number(x), 0))]));
@@ -102,20 +102,35 @@ function tdDoc_(sh, namHoc, lop) {
 function layThiDua(req) {
   const u = tdNguoi_(req), dsLop = readDM_().lop.map(l => l.lop);
   const { dm, namHoc, lop } = tdLop_({ ...req, lop: dsLop.includes(String(req.lop || '')) ? req.lop : u.cham[0] || dsLop[0] }), homNay = isoHomNay_();
-  const congKhai = !u.quanTri && !u.cham.includes(lop), phieu = p => congKhai ? tdPhieuCongKhai_(p) : p;
-  const cua = readData_(namHoc).filter(r => r.lop === lop);
-  const nay = 'Tháng ' + homNay.slice(5, 7), nghi = dsNghi_(namHoc, dm.thang.includes(nay) ? nay : dm.thang[dm.thang.length - 1]);
-  const hs = !cua.length ? [] : trangThaiLop_(dm, cua).hocSinh
-    .filter(h => !nghi.has(lop + '|' + chuanTen_(h.hoTen).toLowerCase())).sort((a, b) => a.stt - b.stt).map(h => h.hoTen);
-  const ks = {};
-  if (!congKhai) dm.thang.forEach(th => {
-    const ds = anhThangLop_(dm, cua, th).filter(h => h.coDiemThang && Object.keys(h.diem).some(m => h.diem[m] !== null));
-    if (ds.length) ks[th] = Object.fromEntries(ds.filter(h => monYeu_(h).length)
-      .map(h => [h.hoTen, monYeu_(h).map(m => m + ' ' + String(h.diem[m]).replace('.', ',')).join(', ')]));
-  });
-  return { lop, dsLop, cham: u.cham, congKhai, hs, ks, homNay,
-    tuan: tdDoc_(tdSheet_(false), namHoc, lop).map(({ dau, kieu, d, t }) => ({ dau, kieu, d: d.map(phieu), t: phieu(t) })) };
+  const congKhai = !u.cham.includes(lop) && !(u.email && vaiTro_(u.email) === 'admin');
+  // Bản nhớ tạm dùng chung cho mọi lớp: một lần đọc DaTa phục vụ cả trường. Tên học sinh, điểm dưới 5 (chỉ người chấm, quản trị)
+  // và phiếu chấm (công khai, đầy đủ) nằm ở các khoá riêng nên khách không bao giờ chạm tới bản có điểm.
+  let theoLop = null;
+  const cua = l => {
+    if (!theoLop) { theoLop = {}; readData_(namHoc).forEach(r => (theoLop[r.lop] = theoLop[r.lop] || []).push(r)); }
+    return theoLop[l] || [];
+  };
+  const nay = 'Tháng ' + homNay.slice(5, 7);
+  const hs = nhoTam_('DATA', ['tdHs', namHoc, nay], () => {
+    const nghi = dsNghi_(namHoc, dm.thang.includes(nay) ? nay : dm.thang[dm.thang.length - 1]);
+    return Object.fromEntries(dsLop.map(l => [l, !cua(l).length ? [] : trangThaiLop_(dm, cua(l)).hocSinh
+      .filter(h => !nghi.has(l + '|' + chuanTen_(h.hoTen).toLowerCase())).sort((a, b) => a.stt - b.stt).map(h => h.hoTen)]));
+  })[lop];
+  const ks = congKhai ? {} : nhoTam_('DATA', ['tdKs', namHoc], () => Object.fromEntries(dsLop.map(l => {
+    const kq = {};
+    dm.thang.forEach(th => {
+      const ds = anhThangLop_(dm, cua(l), th).filter(h => h.coDiemThang && Object.keys(h.diem).some(m => h.diem[m] !== null));
+      if (ds.length) kq[th] = Object.fromEntries(ds.filter(h => monYeu_(h).length)
+        .map(h => [h.hoTen, monYeu_(h).map(m => m + ' ' + String(h.diem[m]).replace('.', ',')).join(', ')]));
+    });
+    return [l, kq];
+  })))[lop];
+  const phieu = p => congKhai ? tdPhieuCongKhai_(p) : p;
+  const tuan = nhoTam_(tdNhom_(namHoc, lop), [congKhai ? 'congKhai' : 'dayDu'], () => tdDoc_(tdSheet_(false), namHoc, lop)
+    .map(({ dau, kieu, d, t }) => ({ dau, kieu, d: d.map(phieu), t: phieu(t) })));
+  return { lop, dsLop, cham: u.cham, congKhai, hs, ks, homNay, tuan };
 }
+const tdNhom_ = (namHoc, lop) => 'ThiDua|' + namHoc + '|' + lop; // nhóm nhớ tạm: lưu lớp nào chỉ làm mới lớp đó
 
 /** Lưu MỘT lần chấm: req { namHoc, lop, dau: thứ Hai yyyy-MM-dd, kieu: 'ngay'|'tuan', ngay: 0..4, phieu }. */
 function luuThiDua(req) {
@@ -130,7 +145,7 @@ function luuThiDua(req) {
   if (d.toISOString().slice(0, 10) > isoHomNay_()) throw new Error('Không chấm trước cho ngày chưa đến.');
   const em = Object.entries(req.phieu || {});
   if (!em.length || em.length > 80 || em.some(([ten, v]) => !ten.trim() || ten.length > 80 || !/^([012]{4}|N)$/.test(v))) throw new Error('Phiếu chấm không hợp lệ.');
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  const lock = khoaGhi_();
   try {
     const sh = tdSheet_(true), ds = tdDoc_(sh, namHoc, lop), cu = ds.find(x => x.dau === dau);
     let dong = cu && cu.dong;
@@ -145,6 +160,6 @@ function luuThiDua(req) {
     sh.getRange(dong, kieu === 'tuan' ? 10 : 5 + ngay).setValue(JSON.stringify(Object.fromEntries(em)));
     sh.getRange(dong, 11, 1, 3).setValues([[String(u.ten || '').replace(/^[=+\s]+/, ''), u.email, Utilities.formatDate(new Date(), CFG.TIME_ZONE, 'dd/MM/yyyy HH:mm')]]);
     SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
+  } finally { doiNho_(tdNhom_(namHoc, lop)); lock.releaseLock(); }
   return { soEm: em.length };
 }

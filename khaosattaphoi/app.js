@@ -1,36 +1,42 @@
 /* ===== Lớp giao tiếp API ===== */
 /* Phiên bản Code.gs mà bản web này cần. Mỗi lần sửa Code.gs phải tăng số này ở CẢ HAI nơi
- * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ. */
+ * (PHIEN_BAN trong Code.gs và ở đây) để web báo ngay khi máy chủ chưa được triển khai đồng bộ.
+ * Máy chủ mới hơn số này thì không báo: Code.gs chỉ chạy nhanh hơn, không đổi cách gọi thì không cần tăng ở đây. */
 const PHIEN_BAN_CAN = '2026-12-30.1';
 const LOI_KET_NOI = 'Không kết nối được máy chủ Apps Script. Thường do Code.gs đang lỗi (dán trùng mã, thiếu tệp) '
   + 'hoặc chưa triển khai Phiên bản mới. Quản trị mở URL Web App trên trình duyệt để xem lỗi cụ thể.';
 const api = {
   async get(action, params = {}) {
     const q = new URLSearchParams({ action, key: API_KEY, ...params });
-    return unwrap(await goi(`${API_URL}?${q}`));
+    return goi(action, `${API_URL}?${q}`);
   },
   async post(action, body) {
     // text/plain để tránh preflight CORS với Apps Script
-    return unwrap(await goi(API_URL, {
+    return goi(action, API_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action, key: API_KEY, ...body })
-    }));
+    });
   }
 };
-async function goi(url, opt) {
-  try { return await fetch(url, opt); }
-  catch (e) { baoMayChu(LOI_KET_NOI); throw new Error(LOI_KET_NOI); }
-}
-async function unwrap(res) {
+/* Google từ chối khi quá nhiều người gọi cùng lúc: các hành động chỉ xem, và lưu thi đua (gửi lại vẫn ra đúng một phiếu),
+ * được tự thử lại 2 lần, giãn cách ngẫu nhiên để các máy không cùng gọi lại một lúc. Hành động ghi khác không tự gửi lại. */
+const THU_LAI = ['danhMuc', 'banDoKhaoSat', 'dsHocSinh', 'duLieuThongKe', 'layThiDua', 'luuThiDua'];
+async function goi(action, url, opt) {
   let j;
-  try { j = await res.json(); } catch (e) { baoMayChu(LOI_KET_NOI); throw new Error(LOI_KET_NOI); }
+  for (let con = THU_LAI.includes(action) ? 2 : 0; ; con--) {
+    try { j = await (await fetch(url, opt)).json(); break; }
+    catch (e) {
+      if (!con) { baoMayChu(LOI_KET_NOI); throw new Error(LOI_KET_NOI); }
+      await new Promise(r => setTimeout(r, 1000 + Math.random() * 3000));
+    }
+  }
   kiemPhienBan(j.v);
   if (!j.ok) throw new Error(j.error);
   return j.data;
 }
 /** Máy chủ chưa đồng bộ với web: hiện dải cảnh báo cố định ở đầu trang (một lần). */
 function kiemPhienBan(v) {
-  if (v === PHIEN_BAN_CAN) { const o = document.getElementById('canhBaoMayChu'); if (o && o.dataset.loai === 'pb') o.remove(); return; }
+  if (v && v.localeCompare(PHIEN_BAN_CAN, 'en', { numeric: true }) >= 0) { const o = document.getElementById('canhBaoMayChu'); if (o && o.dataset.loai === 'pb') o.remove(); return; }
   baoMayChu(`Máy chủ Apps Script đang chạy ${v ? 'phiên bản ' + v : 'bản cũ'}, bản web này cần phiên bản ${PHIEN_BAN_CAN}. `
     + 'Quản trị thay toàn bộ Code.gs bằng bản mới rồi Triển khai > Quản lý triển khai > Sửa > Phiên bản mới.', 'pb');
 }
