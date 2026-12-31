@@ -5,7 +5,9 @@
  * - Mức tuần = % sao của những lần chấm trong tuần; tháng = trung bình các tuần đã xong; năm = trung bình các tháng.
  * - Bậc: Mầm, Chồi, Hoa, Quả ngọt. Tuần đầu giảm giữ bậc, hai tuần liền giảm hạ một bậc, đạt lại mức cũ trả bậc ngay.
  * - Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không đổi sao và không hạ bậc.
- * - Luôn so em với chính em ở kỳ trước, không xếp hạng. Chỉ email được giao lớp (tab Phân quyền) chấm được lớp đó; quản trị xem mọi lớp.
+ * - Tiến bộ, giữ vững, cần cố gắng: luôn so em với chính em ở kỳ trước.
+ * - Màn hình giáo viên tô màu thanh của 5 em dẫn đầu lớp theo hạng; màn chiếu và phiếu gửi phụ huynh không hiện hạng.
+ * - Chỉ email được giao lớp (tab Phân quyền) chấm được lớp đó; quản trị xem mọi lớp.
  * Phiếu một lần chấm: { họ tên: '2112' (sao từng tiêu chí) hoặc 'N' (nghỉ có phép) }. Em không có trong phiếu: chưa chấm.
  * ===================================================================== */
 const TD = { hs: [], tuan: [], ks: {}, homNay: '', nam: '', lop: '', ai: null, luot: 0, kho: {}, xem: 'tuan', vt: { tuan: 0, thang: 0 }, ngay: 0, loc: '', chieu: false,
@@ -13,6 +15,7 @@ const TD = { hs: [], tuan: [], ks: {}, homNay: '', nam: '', lop: '', ai: null, l
 const TD_THU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
 const TD_TC = [['Nề nếp', 'Nề nếp'], ['Học tập', 'Học tập trên lớp'], ['Tự học', 'Tự học và chuẩn bị bài'], ['Hợp tác', 'Hợp tác, giúp bạn']];
 const TD_CO = 6; // số sao để được cắm cờ
+const TD_DAU = 5; // số em dẫn đầu được tô màu hạng (màu ở style.css: .td-lop.hang .h1 ... .h5)
 const TD_BAC = [[0, '🌱', 'Mầm'], [40, '🌿', 'Chồi'], [60, '🌸', 'Hoa'], [80, '🍎', 'Quả ngọt']];
 const TD_LOAI = [['len', 'green', '▲', 'Tiến bộ'], ['giu', '', '＝', 'Giữ vững'], ['xuong', 'amber', '▼', 'Cần cố gắng']];
 const tdTB = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
@@ -77,6 +80,17 @@ function tdYeu(h) {
   const ds = state.dm.thang, i = den ? ds.indexOf(den) : ds.length - 1;
   const t = ds.slice(0, i + 1).reverse().find(x => TD.ks[x]);
   return t ? TD.ks[t][h] || '' : '';
+}
+
+/** Hạng trong lớp theo mức của kỳ đang xem: Map họ tên → 1..5. Bằng mức thì cùng hạng (hai em hạng 3 thì em kế tiếp hạng 5);
+ * nhóm bằng mức không nằm trọn trong 5 em dẫn đầu thì cả nhóm không có hạng. */
+function tdHang(ky) {
+  const co = ky.filter(k => k.muc !== null), kq = new Map();
+  co.forEach(k => {
+    const hang = 1 + co.filter(x => x.muc > k.muc).length, bang = co.filter(x => x.muc === k.muc).length;
+    if (hang + bang - 1 <= TD_DAU) kq.set(k.h, hang);
+  });
+  return kq;
 }
 
 /* ---------- Tải dữ liệu ---------- */
@@ -145,31 +159,31 @@ function tdVe() {
     return;
   }
   const t = TD.tuan[TD.vt.tuan], duocCham = TD.cham.includes(TD.lop), cham = o === 'tuan' && !TD.chieu && duocCham, phieu = tdPhieuNay();
-  const ky = TD.hs.map((h, i) => ({ h, stt: i + 1, ...tdKy(h) })), hien = ky.filter(k => !TD.loc || k.loai === TD.loc);
+  const ky = TD.hs.map((h, i) => ({ h, stt: i + 1, ...tdKy(h) })), hien = ky.filter(k => !TD.loc || k.loai === TD.loc), hang = TD.chieu ? new Map() : tdHang(ky);
   const cu = $('tdKetQua').querySelector('.td-lop'), cuon = cu ? cu.scrollTop : 0;
   $('tdKetQua').innerHTML = `<div class="td-cham">
     ${cham ? tdNut('kieu', [['ngay', 'Hằng ngày'], ['tuan', 'Mỗi tuần 1 lần']], t.kieu)
       + (t.kieu === 'ngay' ? `<div class="td-ngay" role="group" aria-label="Chọn ngày chấm">${TD_THU.map((x, i) => `<button type="button" data-ngay="${i}" aria-label="${x}, ${tdDM(tdNgay(t, i))}${t.d[i] ? ', đã chấm' : ''}" title="${x}, ${tdDM(tdNgay(t, i))}" aria-pressed="${i === TD.ngay}"${tdNgay(t, i) > TD.homNay ? ' disabled' : ''}>T${i + 2}${t.d[i] ? ' ✓' : ''}</button>`).join('')}</div>` : '') : ''}
     ${!duocCham && !TD.chieu ? '<span class="chip" title="Lớp này chưa giao cho tài khoản của bạn. Quản trị giao lớp ở tab Phân quyền.">👁 Chỉ xem</span>' : ''}
     ${TD.chieu ? `<span class="chip">⭐ Cả lớp có <b>${ky.reduce((s, k) => s + k.sao, 0).toLocaleString('vi-VN')}</b> sao</span><span class="chip green"><i></i>▲ <b>${ky.filter(k => k.loai === 'len').length}</b> bạn tiến bộ hơn ${tdKyTruoc()}</span>`
-      : TD_LOAI.map(([l, m, k, ten]) => `<button type="button" class="chip ${m}${TD.loc === l ? ' active' : ''}" data-loc="${l}" aria-pressed="${TD.loc === l}"><i></i>${k} ${ten} <b>${ky.filter(x => x.loai === l).length}</b></button>`).join('')}
-    <span class="td-chugiai"><i></i>${tdKyTruoc()}</span>
+      : TD_LOAI.map(([l, m, k, ten]) => `<button type="button" class="chip ${m}${TD.loc === l ? ' active' : ''}" data-loc="${l}" aria-pressed="${TD.loc === l}"><span>${k}</span> ${ten} <b>${ky.filter(x => x.loai === l).length}</b></button>`).join('')}
+    ${cham ? '' : `<span class="td-chugiai"><i></i>${tdKyTruoc()}</span>`}
     ${TD.chieu ? '' : `<div class="td-viec"><button type="button" class="btn ghost" id="tdCach" title="Cách tính sao, cờ và bậc" aria-label="Cách tính">?</button><button type="button" class="btn ghost" id="tdIn" title="In phiếu gửi phụ huynh, mỗi em một phiếu">🖨 In phiếu</button>
       ${TD.doi ? '<button type="button" class="btn ghost" id="tdHuy">Bỏ sửa</button>' : ''}${cham ? `<button type="button" class="btn primary" id="tdLuu"${!TD.dangLuu && (TD.doi || !phieu) ? '' : ' disabled'}>${TD.dangLuu ? '<span class="spin"></span> Đang lưu' : TD.doi || !phieu ? '💾 Lưu ' + (t.kieu === 'tuan' ? 'cả tuần' : 'T' + (TD.ngay + 2) + ', ' + tdDM(tdNgay(t, TD.ngay))) : '✓ Đã lưu'}</button>` : ''}</div>`}
   </div>
-  <div class="td-lop${cham ? ' cham' : ' xem'}" tabindex="-1">${cham ? `<div class="td-hs td-dau"><span></span><span>Học sinh</span><div class="td-nut">${TD_TC.map(x => `<span title="${x[1]}">${x[0]}</span>`).join('')}<span title="Nghỉ có phép, không tính sao">Nghỉ</span></div><span>Thanh tiến độ cả tuần</span><span>Cờ</span><span>Thay đổi</span></div>` : ''}${hien.map(k => tdDong(k, cham, phieu)).join('') || '<p class="muted">Không có em nào trong nhóm này.</p>'}</div>`;
+  <div class="td-lop${cham ? ' cham' : ' xem'}${TD.chieu ? '' : ' hang'}" tabindex="-1">${cham ? `<div class="td-hs td-dau"><span></span><span>Học sinh</span><div class="td-nut">${TD_TC.map(x => `<span title="${x[1]}">${x[0]}</span>`).join('')}<span title="Nghỉ có phép, không tính sao">Nghỉ</span></div><span class="td-tieude">Thanh tiến độ <span class="td-chugiai"><i></i>tuần trước</span><b>Hạng</b></span><span>Cờ</span><span>Thay đổi</span></div>` : ''}${hien.map(k => tdDong(k, cham, phieu, hang.get(k.h))).join('') || '<p class="muted">Không có em nào trong nhóm này.</p>'}</div>`;
   $('tdKetQua').querySelector('.td-lop').scrollTop = cuon;
 }
 const tdTenBac = b => b === null ? 'Chưa chấm' : TD_BAC[b][1] + ' ' + TD_BAC[b][2];
-function tdDong(k, cham, phieu) {
+function tdDong(k, cham, phieu, hang) {
   const v = phieu?.[k.h] || '1111', nghi = v === 'N', kin = TD.chieu && k.doi < 0, yeu = TD.chieu ? '' : tdYeu(k.h);
   const nhan = kin || k.doi === null ? '' : TD_LOAI.find(x => x[0] === k.loai)[2] + ' ' + tdDau(k.doi);
   const nhac = TD.chieu ? [] : [k.canh === 2 ? 'Giảm 2 tuần liền' : k.canh === 1 ? 'Mới giảm, giữ bậc' : '', yeu && 'Cần hỗ trợ ' + yeu].filter(Boolean);
   const thu = TD.xem === 'thang' && k.muc !== null && (k.bac === 3 || k.loai === 'len');
-  return `<div class="td-hs ${kin ? 'giu' : k.loai}"><span class="stt">${k.stt}</span>
+  return `<div class="td-hs ${kin ? 'giu' : k.loai}${hang ? ' h' + hang : ''}"><span class="stt">${k.stt}</span>
     <button type="button" class="td-ten" data-hs="${esc(k.h)}"${TD.chieu ? ' tabindex="-1"' : ''}>${esc(k.h)}<small>${tdTenBac(k.bac)}${thu ? ' <b class="len">· 💌 Thư khen</b>' : ''}${nhac.map(x => ` <b>· ${esc(x)}</b>`).join('')}</small></button>
     ${cham ? `<div class="td-nut" data-em="${esc(k.h)}">${TD_TC.map((x, i) => `<button type="button" class="s${nghi ? '' : v[i]}" data-tc="${i}"${nghi ? ' disabled' : ''} title="${x[1]}" aria-label="${x[1]}: ${nghi ? 'nghỉ' : v[i] + ' sao'}">${nghi ? '–' : ['☆', '★', '★★'][v[i]]}</button>`).join('')}<button type="button" class="nghi" data-tc="N" aria-pressed="${nghi}" title="Nghỉ có phép, không tính sao">Nghỉ</button></div>` : ''}
-    <div class="td-duong" title="${k.muc === null ? 'Chưa chấm' : 'Mức ' + k.muc + '%'}${kin || k.truoc === null ? '' : ', ' + tdKyTruoc() + ' ' + k.truoc + '%'}"><i style="width:${k.muc ?? 0}%"></i>${k.truoc === null || kin ? '' : `<u style="left:${k.truoc}%"></u>`}</div>
+    <div class="td-duong" title="${k.muc === null ? 'Chưa chấm' : 'Mức ' + k.muc + '%'}${kin || k.truoc === null ? '' : ', ' + tdKyTruoc() + ' ' + k.truoc + '%'}"><i style="width:${k.muc ?? 0}%"></i>${k.truoc === null || kin ? '' : `<u style="left:${k.truoc}%"></u>`}${hang ? `<em title="Hạng ${hang} của lớp" aria-label="Hạng ${hang}">${hang}</em>` : ''}</div>
     <span class="td-dem">🚩 ${k.co}</span><span class="td-doi">${nhan}</span></div>`;
 }
 
@@ -218,7 +232,8 @@ function tdMoCach() {
     <li>Lần chấm đạt từ ${TD_CO}/8 sao được cắm một cờ 🚩. Ngày nghỉ có phép không tính.</li>
     <li>Thanh tháng là trung bình các tuần đã xong, thanh năm học là trung bình các tháng.</li>
     <li>Bậc: ${TD_BAC.map((b, i) => `${b[1]} ${b[2]} ${i ? 'từ ' + b[0] + '%' : 'dưới ' + TD_BAC[1][0] + '%'}`).join(', ')}.</li>
-    <li>▲ Tiến bộ: tuần tăng từ 10 điểm %, tháng hoặc năm tăng từ 5 điểm % so với chính em kỳ trước. Phần mềm không xếp hạng các em.</li>
+    <li>▲ Tiến bộ: tuần tăng từ 10 điểm %, tháng hoặc năm tăng từ 5 điểm % so với chính em kỳ trước.</li>
+    <li>Màu thanh là hạng trong lớp ở kỳ đang xem: <span class="td-mau">${['vàng kim', 'tím', 'hồng', 'xanh ngọc', 'xanh dương'].map((m, i) => `<i class="h${i + 1}">${i + 1}</i> ${m}`).join(', ')}</span>, các em còn lại xám xanh. Các em bằng mức thì cùng hạng, cùng màu; nhóm bằng mức vượt quá ${TD_DAU} em dẫn đầu thì giữ màu xám xanh. Hạng chỉ hiện trên màn hình giáo viên, không hiện khi chiếu và trên phiếu gửi phụ huynh.</li>
     <li>Tuần đầu giảm từ 10 điểm %: giữ bậc và nhắc giáo viên. Hai tuần liền giảm và mức đã thấp hơn bậc đang giữ: hạ một bậc. Đạt lại mức cũ thì trả bậc ngay, cờ và sao đã có không bị trừ.</li>
     <li>Điểm khảo sát dưới 5 chỉ nhắc giáo viên hỗ trợ, không hạ bậc.</li></ul>`;
   $('hopThoai').hidden = false;
