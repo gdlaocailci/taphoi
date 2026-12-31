@@ -2715,8 +2715,9 @@ function thucThiKetXuatSoDauBaiLenLuoi() {
             if (laTietKT) {
                 dong['TietPPCT_Thuc'] = 'KT'; // Tiết kiểm tra: giữ "KT" và tên bài GV đã ghi, không chiếm số PPCT
             } else if (!dong['TietPPCT_Thuc'] || dong.DaDongBoTKB || dong['DaLuu'] !== true) {
+                let tenBaiTheoSoCu = timTenBaiChuanSDB(khoiChon, mon, dong['TietPPCT_Thuc']); // Tên đang là tên PPCT của số cũ thì đổi theo số mới; tên GV tự gõ giữ nguyên
                 dong['TietPPCT_Thuc'] = tietPPCTChuan;
-                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB) {
+                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB || dong['TenBai_Thuc'] === tenBaiTheoSoCu) {
                     dong['TenBai_Thuc'] = timTenBaiChuanSDB(khoiChon, mon, tietPPCTChuan);
                 }
             } else {
@@ -4853,7 +4854,7 @@ function veGiaoDienKhungTruot(theInputTiet, khoi, mon, tietTrungTam, tietBatDau,
 
     for (let i = tietBatDau; i <= tietKetThuc; i++) {
         let baiDay = tuDienPPCTToanCuc[`${khoi}_${monGocChuan}_${i}`] || tuDienPPCTToanCuc[`${khoi}_${monPPCT}_${i}`] || 'Chưa có dữ liệu bài dạy';
-        let baiDayAnToan = baiDay.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        let baiDayAnToan = baiDay.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/'/g, "\\'").replace(/"/g, '&quot;');
         
         let cssDangChon = (i === tietTrungTam) ? "bg-blue-100 border-l-4 border-blue-600 font-bold" : "hover:bg-slate-100 border-l-4 border-transparent";
         htmlDanhSach += `<li class="p-2 cursor-pointer border-b border-slate-100 ${cssDangChon}" 
@@ -5089,8 +5090,9 @@ window.capNhatSoDauBaiNgamLenLuoi = function(tuanChon, lopChon) {
             if (laTietKT) {
                 dong['TietPPCT_Thuc'] = 'KT'; // Tiết kiểm tra: giữ "KT" và tên bài GV đã ghi, không chiếm số PPCT
             } else if (!dong['TietPPCT_Thuc'] || dong.DaDongBoTKB || dong['DaLuu'] !== true) {
+                let tenBaiTheoSoCu = timTenBaiChuanSDB(khoiChon, mon, dong['TietPPCT_Thuc']); // Tên đang là tên PPCT của số cũ thì đổi theo số mới; tên GV tự gõ giữ nguyên
                 dong['TietPPCT_Thuc'] = tietPPCTChuan;
-                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB) {
+                if (!dong['TenBai_Thuc'] || dong['TenBai_Thuc'].trim() === '' || dong.DaDongBoTKB || dong['TenBai_Thuc'] === tenBaiTheoSoCu) {
                     dong['TenBai_Thuc'] = timTenBaiChuanSDB(khoiChon, mon, tietPPCTChuan);
                 }
             } else {
