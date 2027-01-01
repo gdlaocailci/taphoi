@@ -2,6 +2,8 @@
 // GỢI Ý NHẬN XÉT GIỜ HỌC THEO XẾP LOẠI (CHỈ DÙNG CHO SỔ ĐẦU BÀI)
 // - Chọn Xếp loại (Tốt / Khá / TB / Yếu) của một tiết thì ô "Nhận xét của GV" được tự điền
 //   một câu mẫu mang đặc trưng của môn học đó.
+// - Tiết ôn tập, kiểm tra, thực hành, tiết 1, chào cờ, sinh hoạt lớp dùng câu riêng của loại bài đó
+//   (xem NhanXetLoaiBai.js); thiếu file này thì vẫn chạy theo môn như cũ.
 // - CHỈ tự điền khi ô nhận xét đang trống hoặc đang là câu tự động; KHÔNG BAO GIỜ ghi đè
 //   chữ giáo viên tự gõ. Giáo viên luôn sửa được trước khi bấm Lưu.
 // - Nút "↻ Gợi ý câu khác" đổi sang câu mẫu khác cùng mức.
@@ -129,7 +131,7 @@
     // -------------------------------------------------------------------------
     const BI_DANH_NHOM = [
         [/toan/, 'toan'],
-        [/tieng viet|^tv\b/, 'tieng viet'],
+        [/tieng viet|\btv\b/, 'tieng viet'],
         [/tieng anh|anh van|ngoai ngu|english|^ta\b/, 'tieng anh'],
         [/tin hoc|^tin\b/, 'tin hoc'],
         [/dao duc/, 'dao duc'],
@@ -155,22 +157,50 @@
         return khop[0] || '';
     }
 
-    // Câu của mức xếp loại: ưu tiên nhóm môn của tiết, không có thì dùng nhóm "Chung"
+    // Câu theo môn: ưu tiên nhóm môn của tiết, không có thì dùng nhóm "Chung"
+    function layCauTheoMon(xepLoai, khoa, bo) {
+        let ds = (khoa && bo[khoa] && bo[khoa][xepLoai]) || [];
+        return ds.length ? ds : ((bo['chung'] && bo['chung'][xepLoai]) || []);
+    }
+
+    // Câu theo loại bài: sheet NHANXET_MAU có nhóm "Loại bài: ..." thì dùng, không có thì dùng câu trong NhanXetLoaiBai.js
+    function layCauTheoLoai(xepLoai, loai, khoa, bo) {
+        let LB = window.NHAN_XET_LOAI_BAI_SDB;
+        let ten = khoa === 'tieng anh' ? loai + ' (Tiếng Anh)' : loai;
+        let tuSheet = bo[boDau(LB.TIEN_TO_NHOM + ten)];
+        if (tuSheet && tuSheet[xepLoai]) return tuSheet[xepLoai];
+        return (LB.BO_CAU[ten] && LB.BO_CAU[ten][xepLoai]) || [];
+    }
+
+    // Câu của mức xếp loại, đúng loại bài (ôn tập, kiểm tra, tiết 1...) và đúng nội dung bài của tiết
     function layDanhSachCau(xepLoai, ng) {
         let bo = layBoCau();
         let khoa = layKhoaNhom(ng.mon, bo);
-        let ds = (khoa && bo[khoa] && bo[khoa][xepLoai]) || [];
-        if (!ds.length) ds = (bo['chung'] && bo['chung'][xepLoai]) || [];
-        return ds.map(m => dienCho(m, ng));
+        let LB = window.NHAN_XET_LOAI_BAI_SDB;
+        if (!LB) return layCauTheoMon(xepLoai, khoa, bo).map(m => dienCho(m, ng, khoa));
+        let loai = LB.xacDinhLoai(ng, khoa);
+        // Tiết tăng cường dạy trí tuệ nhân tạo: nội dung không phải của môn Toán/Tiếng Việt
+        if (LB.laTietTangCuong(ng) && LB.laTietAI(ng)) khoa = '';
+        let ds = loai ? LB.locTheoMonThucHanh(layCauTheoLoai(xepLoai, loai, khoa, bo), khoa) : [];
+        if (!ds.length) ds = LB.locTheoChuDe(layCauTheoMon(xepLoai, khoa, bo), khoa, ng);
+        return ds.map(m => dienCho(m, ng, khoa));
     }
 
-    // Mọi câu tự động có thể có của tiết (mọi mức) để nhận ra câu tự động đã lưu trước đó
+    // Mọi câu tự động có thể có của tiết (mọi mức, mọi loại bài) để nhận ra câu tự động đã lưu trước đó,
+    // kể cả khi tên bài đã đổi sang loại khác
     function laCauMau(text, ng) {
-        return MUC_HOP_LE.some(xl => layDanhSachCau(xl, ng).indexOf(text) !== -1);
+        let bo = layBoCau();
+        let khoa = layKhoaNhom(ng.mon, bo);
+        let LB = window.NHAN_XET_LOAI_BAI_SDB;
+        let cacLoai = LB ? Object.keys(LB.BO_CAU).filter(l => l.indexOf('(Tiếng Anh)') === -1) : [];
+        let cacKhoa = khoa ? [khoa, ''] : [''];
+        return MUC_HOP_LE.some(xl => cacKhoa.some(k =>
+            [layCauTheoMon(xl, k, bo)].concat(cacLoai.map(l => layCauTheoLoai(xl, l, k, bo)))
+                .some(ds => ds.some(m => dienCho(m, ng, k) === text))));
     }
 
     // -------------------------------------------------------------------------
-    // NGỮ CẢNH TIẾT HỌC & ĐIỀN CHỖ TRỐNG (giữ tương thích nếu câu trên sheet có {lop} {mon} {bai})
+    // NGỮ CẢNH TIẾT HỌC & ĐIỀN CHỖ TRỐNG (giữ tương thích nếu câu trên sheet có {lop} {mon} {bai} {kn})
     // -------------------------------------------------------------------------
     function layTenMon(tr) {
         let td = tr.querySelector('td[data-loai="mon"]');
@@ -184,18 +214,21 @@
         let tdBai = tr.querySelector('td[data-loai="tenBai"]');
         let oBai = tdBai ? tdBai.querySelector('textarea, input') : null;
         let chonLop = document.getElementById('chonLopSo');
+        let oTiet = tr.querySelector('td[data-loai="tiet"] input');
         return {
             mon: layTenMon(tr),
             tenBai: chuanHoaKhoangTrang(oBai ? oBai.value : (tdBai ? tdBai.innerText : '')),
-            lop: chuanHoaKhoangTrang(chonLop ? chonLop.value : '')
+            lop: chuanHoaKhoangTrang(chonLop ? chonLop.value : ''),
+            tietPPCT: oTiet ? oTiet.value : ''
         };
     }
 
-    function dienCho(mau, ng) {
+    function dienCho(mau, ng, khoa) {
         if (mau.indexOf('{') === -1) return mau;
         let bai = 'bài học';
         if (ng.tenBai) bai = /^bài\b/i.test(ng.tenBai) ? ng.tenBai : `bài “${ng.tenBai}”`;
-        let s = mau.replace(/\{lop\}/g, ng.lop || '').replace(/\{mon\}/g, ng.mon || '').replace(/\{bai\}/g, bai);
+        let s = mau.replace(/\{lop\}/g, ng.lop || '').replace(/\{mon\}/g, ng.mon || '').replace(/\{bai\}/g, bai)
+            .replace(/\{kn\}/g, () => window.NHAN_XET_LOAI_BAI_SDB ? window.NHAN_XET_LOAI_BAI_SDB.layKyNang(khoa) : 'làm bài tập');
         return chuanHoaKhoangTrang(s.replace(/\s+([,;.])/g, '$1'));
     }
 
